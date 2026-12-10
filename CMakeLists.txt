@@ -52,9 +52,10 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
         add_test(NAME ${name} COMMAND ${name})
     endfunction()
 
-    mna_add_unit_test(test_spsc tests/unit/test_spsc.c)
-    mna_add_unit_test(test_dsp  tests/unit/test_dsp.c)
-    mna_add_unit_test(test_acid tests/unit/test_acid.c)
+    mna_add_unit_test(test_spsc  tests/unit/test_spsc.c)
+    mna_add_unit_test(test_dsp   tests/unit/test_dsp.c)
+    mna_add_unit_test(test_acid  tests/unit/test_acid.c)
+    mna_add_unit_test(test_drums tests/unit/test_drums.c)
 endif()
 
 # Offline tools

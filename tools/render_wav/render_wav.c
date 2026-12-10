@@ -1,5 +1,6 @@
 #include "mna/types.h"
 #include "mna/acid.h"
+#include "mna/drums.h"
 #include "mna_osc.h"
 #include "mna_filter.h"
 #include "mna_env.h"
@@ -135,6 +136,30 @@ int main(int argc, char **argv)
             float s = mna_acid_tick(&acid);
             buf[2u * n] = s;
             buf[2u * n + 1u] = s;
+        }
+    } else if (strcmp(voice, "drums_ab") == 0) {
+        mna_drums_kit_t kit;
+        mna_drums_init(&kit, (float)sr);
+        const uint32_t hit_len = sr / 2u; /* 0.5s per hit: 808 then 909 */
+        for (uint32_t n = 0; n < frames; ++n) {
+            uint32_t slot = n / hit_len;
+            uint32_t pos  = n % hit_len;
+            if (pos == 0u) {
+                if (slot == 0u) { kit.kick.params.style = MNA_STYLE_808; mna_kick_trigger(&kit.kick, true); }
+                if (slot == 1u) { kit.kick.params.style = MNA_STYLE_909; mna_kick_trigger(&kit.kick, true); }
+                if (slot == 2u) { kit.clap.params.style = MNA_STYLE_808; mna_clap_trigger(&kit.clap, true); }
+                if (slot == 3u) { kit.clap.params.style = MNA_STYLE_909; mna_clap_trigger(&kit.clap, true); }
+            }
+            float s = 0.0f;
+            if (slot <= 1u) s = mna_kick_tick(&kit.kick);
+            else            s = mna_clap_tick(&kit.clap);
+            if (n % (sr / 4u) == 0u && slot >= 2u) {
+                kit.hihats.params.style = (slot == 2u) ? MNA_STYLE_808 : MNA_STYLE_909;
+                mna_hihats_trigger(&kit.hihats, (n / (sr / 4u)) % 2u == 1u, false);
+            }
+            s += mna_hihats_tick(&kit.hihats) * 0.5f;
+            buf[2u * n] = s * 0.7f;
+            buf[2u * n + 1u] = s * 0.7f;
         }
     } else {
         fprintf(stderr, "render_wav: unknown voice '%s'\n", voice);
