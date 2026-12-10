@@ -1,0 +1,62 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "host",
+      "displayName": "Host Simulator & Tests",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/host",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "MNA_BUILD_HOST": "ON",
+        "MNA_BUILD_TESTS": "ON",
+        "MNA_BUILD_TOOLS": "ON",
+        "MNA_BUILD_WEB": "OFF"
+      }
+    },
+    {
+      "name": "test",
+      "displayName": "Headless Unit Tests Only",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/test",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MNA_BUILD_HOST": "OFF",
+        "MNA_BUILD_TESTS": "ON",
+        "MNA_BUILD_TOOLS": "ON",
+        "MNA_BUILD_WEB": "OFF"
+      }
+    },
+    {
+      "name": "web",
+      "displayName": "Emscripten WebAssembly",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/web",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MNA_BUILD_HOST": "OFF",
+        "MNA_BUILD_TESTS": "OFF",
+        "MNA_BUILD_TOOLS": "OFF",
+        "MNA_BUILD_WEB": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "host", "configurePreset": "host" },
+    { "name": "test", "configurePreset": "test" },
+    { "name": "web", "configurePreset": "web" }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "test",
+      "configurePreset": "test",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

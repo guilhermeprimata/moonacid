@@ -1,0 +1,103 @@
+cmake_minimum_required(VERSION 3.20)
+project(moonacid C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+option(MNA_BUILD_HOST "Build host simulator" ON)
+option(MNA_BUILD_TESTS "Build unit tests" ON)
+option(MNA_BUILD_TOOLS "Build offline tools" ON)
+option(MNA_BUILD_WEB "Build Emscripten WebAssembly target" OFF)
+
+# Strict C11 warnings
+if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-Wall -Wextra -Werror)
+endif()
+
+# Portable core library (zero platform headers allowed inside core/)
+file(GLOB_RECURSE MNA_CORE_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/*.c"
+)
+
+add_library(mna_core STATIC ${MNA_CORE_SOURCES})
+target_include_directories(mna_core PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/include"
+)
+if (UNIX AND NOT EMSCRIPTEN)
+    target_link_libraries(mna_core PUBLIC m)
+endif()
+
+# Headless test HAL + unit tests
+if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
+    enable_testing()
+    add_library(mna_hal_test STATIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/test/mna_hal_test.c"
+    )
+    target_include_directories(mna_hal_test PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/hal"
+    )
+
+    function(mna_add_unit_test name src)
+        add_executable(${name} "${CMAKE_CURRENT_SOURCE_DIR}/${src}")
+        target_include_directories(${name} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/mna_test"
+            "${CMAKE_CURRENT_SOURCE_DIR}/hal"
+        )
+        target_link_libraries(${name} PRIVATE mna_core mna_hal_test)
+        if (UNIX AND NOT APPLE)
+            target_link_libraries(${name} PRIVATE m)
+        endif()
+        add_test(NAME ${name} COMMAND ${name})
+    endfunction()
+
+    mna_add_unit_test(test_spsc tests/unit/test_spsc.c)
+endif()
+
+# Host simulator (SDL2 if available, otherwise Win32 native on Windows)
+if (MNA_BUILD_HOST AND NOT MNA_BUILD_WEB)
+    add_executable(moonacid_host
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/host-sdl/main_host.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/host-sdl/mna_hal_host.c"
+    )
+    target_include_directories(moonacid_host PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/hal"
+    )
+    target_link_libraries(moonacid_host PRIVATE mna_core)
+
+    find_package(SDL2 QUIET)
+    if (SDL2_FOUND)
+        target_compile_definitions(moonacid_host PRIVATE MNA_USE_SDL2=1)
+        if (TARGET SDL2::SDL2)
+            target_link_libraries(moonacid_host PRIVATE SDL2::SDL2)
+        else()
+            target_include_directories(moonacid_host PRIVATE ${SDL2_INCLUDE_DIRS})
+            target_link_libraries(moonacid_host PRIVATE ${SDL2_LIBRARIES})
+        endif()
+    elseif (WIN32)
+        target_link_libraries(moonacid_host PRIVATE winmm gdi32 user32)
+    endif()
+endif()
+
+# WebAssembly (Emscripten) target
+if (MNA_BUILD_WEB OR EMSCRIPTEN)
+    add_executable(moonacid_web
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/main_web.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/mna_hal_web.c"
+    )
+    target_include_directories(moonacid_web PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/hal"
+    )
+    target_link_libraries(moonacid_web PRIVATE mna_core)
+    target_compile_options(moonacid_web PRIVATE "-sUSE_SDL=2")
+    target_link_options(moonacid_web PRIVATE
+        "-sUSE_SDL=2"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap']"
+        "--shell-file" "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/shell.html"
+    )
+    set_target_properties(moonacid_web PROPERTIES
+        OUTPUT_NAME "moonacid"
+        SUFFIX ".html"
+    )
+endif()

@@ -1,0 +1,43 @@
+#ifndef MNA_ENGINE_H
+#define MNA_ENGINE_H
+
+#include "mna/types.h"
+#include "mna/spsc.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    MNA_CMD_NONE = 0,
+    MNA_CMD_SET_TEST_TONE,
+    MNA_CMD_SET_TEST_FREQ
+} mna_cmd_type_t;
+
+typedef struct {
+    mna_cmd_type_t type;
+    float          fval;
+    uint32_t       uval;
+} mna_cmd_t;
+
+#define MNA_CMD_QUEUE_CAP 64u
+
+typedef struct {
+    uint32_t   sample_rate;
+    float      test_phase;
+    float      test_freq_hz;
+    float      test_gain;
+    bool       test_tone_enabled;
+    mna_spsc_t cmd_queue;
+    mna_cmd_t  cmd_storage[MNA_CMD_QUEUE_CAP];
+} mna_engine_t;
+
+void mna_engine_init(mna_engine_t *eng, uint32_t sample_rate);
+bool mna_engine_post_cmd(mna_engine_t *eng, const mna_cmd_t *cmd);
+void mna_engine_process(mna_engine_t *eng, float *out_lr, uint32_t frames);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MNA_ENGINE_H */

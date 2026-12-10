@@ -1,0 +1,30 @@
+name: MOONACID CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  host-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libsdl2-dev
+      - name: Configure & Build (host)
+        run: cmake --preset host && cmake --build --preset host
+      - name: Run unit tests
+        run: ctest --preset host --output-on-failure
+
+  web-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Install ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure & Build (web)
+        run: cmake --preset web && cmake --build --preset web

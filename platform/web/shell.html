@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MOONACID Web</title>
+  <style>
+    body { background: #111; color: #eee; font-family: monospace; text-align: center; margin: 24px; }
+    canvas { border: 2px solid #0f0; image-rendering: pixelated; width: 480px; height: 480px; }
+  </style>
+</head>
+<body>
+  <h2>MOONACID Firmware (WASM)</h2>
+  <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+  <p>Click canvas or press a key to unlock browser audio.</p>
+  <script>
+    var Module = { canvas: document.getElementById('canvas') };
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>
