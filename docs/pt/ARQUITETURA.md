@@ -240,9 +240,8 @@ Alvo de referência do FM-1 (a confirmar na F0 em `docs/pt/HARDWARE_NOTES.md`):
 Conceito base da UI no display **240×240 RGB565**:
 - **Splash Screen** na inicialização com identidade visual do **MOONACID**.
 - **Teclas frontais:** funcionam prioritariamente como os **16 steps** do canal selecionado (página `1..16` / `17..32`), com feedback visual na tela (e LEDs se existirem). Modos secundários permitem tocar notas ao vivo nas `ACID A/B` ou disparar mutes dos 8 canais.
-- **Encoders:** mapeados dinamicamente para os parâmetros visíveis da página ativa (ex.: `Cutoff / Resonance`, `Env Mod / Decay`, `Accent / Drive`).
-- **Mod Wheel:** controla o **Cutoff da voz ACID ativa** em tempo real.
-- **Pitch Wheel:** controla **Filtro DJ (LP/HP)** ou **Accent/Glide boost** (configurável em `Global`).
+- **Encoders (7 no hardware):** 4 encoders principais mapeados dinamicamente aos parâmetros da página ativa; **1 encoder dedicado ao Cutoff da voz ACID ativa** e **1 encoder dedicado ao Filtro DJ (LP/HP)** (substituindo as rodas Mod/Pitch ausentes no FM-1); 1 encoder de seleção/navegação de páginas e bancos.
+- **Potenciômetro MASTER:** controle de volume analógico/digital conforme leitura ADC (`fm1_an.master`).
 - **Páginas principais:**
   1. `STEPS` — grade de 16/32 steps, nota/oitava/accent/slide/tie/condição do step selecionado
   2. `VOICE` — parâmetros do canal atual (ACID A/B ou peça 808/909)

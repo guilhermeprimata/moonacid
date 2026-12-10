@@ -29,7 +29,7 @@ Fonte: leitura direta de `third_party/felucca-bsp` (commit `eb01a61b0a0fb0a356aa
 ## Verificação de nome (MOONACID)
 Busca web: nenhum produto/marca de áudio/synth com esse nome; apenas homônimos não relacionados (jogo "Lunacid" mal-escrito, faixa musical). **Sem conflito sério.**
 
-## Bloqueios de ambiente nesta máquina
-- Docker: **não instalado**. WSL: **sem distro instalada** (`wsl --install` pendente, exige admin/reboot).
-- Sem compilador C (gcc/clang/cl) nem Emscripten; presentes: git, cmake 4.4, ninja, python, node.
-- Portanto a compilação do `hwtest` (`.fwsc`) e builds host/web ainda não são possíveis.
+## Decisões tomadas após revisão do usuário (2026-12-10)
+- **Controles:** Sem rodas Mod/Pitch; um encoder dedicado controla o **Cutoff da voz ACID ativa** e outro controla o **Filtro DJ** do Master. Os 12 botões sem nome no BSP serão identificados/mapeados na F7.
+- **Execução:** Single-core @ 360 MHz no v1.0 (Core 1 desabilitado por instabilidade em algumas unidades); orçamento bruto ~8.160 ciclos/frame a 44.117,6 Hz.
+- **Ambiente local:** GCC 16.2.0 (WinLibs UCRT) + CMake 4.4.1 + Ninja + Python 3.14.7 + Emscripten SDK instalados localmente. Docker/WSL não disponíveis neste host Windows (build FM-1 via `tools/docker/` pronto para execução em ambiente Linux/CI).
