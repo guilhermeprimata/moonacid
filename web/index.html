@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MOONACID — Open-Source Acid Groovebox Firmware</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>MOONACID <span class="badge">v1.0.0 · GPL-3.0</span></h1>
+    <p>Open-source 8-channel acid groovebox firmware for M-VAVE FM-1 &amp; portable targets.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Live WebAssembly Emulator</h2>
+      <div class="emu-wrap">
+        <canvas id="canvas" width="240" height="240" oncontextmenu="event.preventDefault()"></canvas>
+        <div class="controls">
+          <div class="btn-row">
+            <button onclick="mnaBtn(0)">Play / Stop</button>
+            <button onclick="mnaBtn(2)">Prev Page</button>
+            <button onclick="mnaBtn(1)">Next Page</button>
+            <button onclick="mnaBtn(3)">Next Track</button>
+            <button onclick="mnaBtn(4)">Mutate Acid</button>
+            <button onclick="mnaBtn(5)">808 / 909</button>
+          </div>
+          <div class="btn-row">
+            <button onclick="mnaEnc(4, -2)">Cutoff -</button>
+            <button onclick="mnaEnc(4, 2)">Cutoff +</button>
+            <button onclick="mnaEnc(5, -2)">DJ Filter -</button>
+            <button onclick="mnaEnc(5, 2)">DJ Filter +</button>
+          </div>
+          <div id="step-keys" class="step-grid"></div>
+        </div>
+      </div>
+      <p id="emu-status" class="hint">Click any control to start WebAudio.</p>
+    </section>
+
+    <section class="card">
+      <h2>2. Project Backup &amp; Restore (SysEx)</h2>
+      <p>Export or import full MOONACID projects as 7-bit MIDI SysEx (<code>.syx</code>) or send via WebMIDI.</p>
+      <div class="btn-row">
+        <button id="btn-export-syx">Download .syx Backup</button>
+        <label class="file-btn">Load .syx File <input type="file" id="file-syx" accept=".syx" /></label>
+        <button id="btn-midi-connect">Connect WebMIDI</button>
+      </div>
+      <p id="midi-status" class="hint">WebMIDI: not connected.</p>
+    </section>
+
+    <section class="card warn">
+      <h2>3. FM-1 Firmware Installer (.fwsc via WebMIDI)</h2>
+      <p><strong>Safety Warning:</strong> Back up your factory presets first and keep M-VAVE <code>M-UPGRADE</code> ready to restore stock firmware. Verify hardware flash compatibility before flashing.</p>
+      <div class="btn-row">
+        <label class="file-btn">Select moonacid.fwsc <input type="file" id="file-fwsc" accept=".fwsc,.bin" /></label>
+        <button id="btn-flash" disabled>Flash via WebMIDI</button>
+      </div>
+      <p id="flash-status" class="hint">No firmware file selected.</p>
+    </section>
+
+    <section class="card">
+      <h2>4. Author Projects &amp; Links</h2>
+      <ul>
+        <li>Project Page: <span id="link-project">TODO: Author Project URL</span></li>
+        <li>Other Projects: <span id="link-other">TODO: Author Other Projects URL</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>MOONACID is an independent open-source project (GPL-3.0) and is <strong>not affiliated with, endorsed by, or associated with Roland Corporation or M-VAVE</strong>.</p>
+  </footer>
+
+  <script>
+    var Module = { canvas: document.getElementById('canvas') };
+  </script>
+  <script src="app.js"></script>
+  <script async src="wasm/moonacid.js"></script>
+</body>
+</html>

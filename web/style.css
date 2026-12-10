@@ -1,0 +1,34 @@
+:root {
+  --bg: #0c1014;
+  --card: #151c24;
+  --accent: #39ff7a;
+  --text: #e8eef4;
+  --muted: #8a99ad;
+  --warn: #ff9f43;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 24px;
+  background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, monospace;
+  max-width: 960px; margin-inline: auto;
+}
+header { border-bottom: 1px solid #263240; padding-bottom: 12px; margin-bottom: 20px; }
+h1 { margin: 0; color: var(--accent); font-size: 1.8rem; }
+.badge { font-size: 0.8rem; color: var(--bg); background: var(--accent); padding: 2px 8px; border-radius: 4px; vertical-align: middle; }
+.card { background: var(--card); border: 1px solid #263240; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.card.warn { border-color: var(--warn); }
+.emu-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+canvas { width: 240px; height: 240px; image-rendering: pixelated; border: 2px solid var(--accent); background: #000; }
+.controls { flex: 1; min-width: 260px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+button, .file-btn {
+  background: #212c38; color: var(--text); border: 1px solid #38495c;
+  padding: 8px 12px; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 0.85rem;
+}
+button:hover:not(:disabled), .file-btn:hover { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.file-btn input { display: none; }
+.step-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+footer { color: var(--muted); font-size: 0.8rem; border-top: 1px solid #263240; padding-top: 12px; }

@@ -1,6 +1,7 @@
 # Build & output artifacts
 build/
 out/
+web/wasm/
 *.fwsc
 *.wasm
 *.js.map

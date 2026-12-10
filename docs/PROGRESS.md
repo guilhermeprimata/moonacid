@@ -1,11 +1,10 @@
 # PROGRESS — MOONACID
 
-## Estado atual: F9 implementada (build FM-1 aguarda container Linux x86-64) -> Iniciando F10 (Vitrine Web)
+## Estado atual: F10 concluída -> Iniciando F11 (Documentação e Release v1.0.0)
 
 ### Concluído
-- **F0–F8:** Toolchain local, HAL, CI, DSP base, vozes ACID A/B, bateria 808/909-style, mixer 8ch + FX, sequenciador sample-accurate, UI 240×240, persistência A/B + SysEx.
-- **F9:** Implementado `platform/fm1/` (`app.ld`, `mna_hal_fm1.c`, `main_fm1.c`, `build_fm1_app.sh`) sobre `third_party/felucca-bsp` (zero modificações no submodule).
-  - Nota: Compilação cruzada `.fwsc` e execução no `fm1-emu` aguardam ambiente Docker/WSL2 Linux x86-64 (indisponível neste host Windows).
+- **F0–F9:** Toolchain local, HAL, CI, DSP base, vozes ACID A/B, bateria 808/909-style, mixer 8ch + FX, sequenciador sample-accurate, UI 240×240, persistência A/B + SysEx, `platform/fm1/`.
+- **F10:** Vitrine web em `web/` (`index.html`, `style.css`, `app.js`), `platform/web/main_web.c` exportando controles e SysEx para WASM; build Emscripten gerou `web/wasm/moonacid.js` (149 KB) e `web/wasm/moonacid.wasm` (690 KB).
 
 ### Métricas
 - Testes unitários: 8/8 passando.

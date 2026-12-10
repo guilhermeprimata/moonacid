@@ -129,11 +129,12 @@ if (MNA_BUILD_WEB OR EMSCRIPTEN)
     target_link_options(moonacid_web PRIVATE
         "-sUSE_SDL=2"
         "-sALLOW_MEMORY_GROWTH=1"
-        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap']"
-        "--shell-file" "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/shell.html"
+        "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_mna_web_btn','_mna_web_key','_mna_web_enc','_mna_web_get_sysex_max','_mna_web_export_sysex','_mna_web_import_sysex']"
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8']"
     )
     set_target_properties(moonacid_web PROPERTIES
         OUTPUT_NAME "moonacid"
-        SUFFIX ".html"
+        SUFFIX ".js"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/web/wasm"
     )
 endif()
