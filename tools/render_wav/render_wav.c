@@ -1,4 +1,5 @@
 #include "mna/types.h"
+#include "mna/acid.h"
 #include "mna_osc.h"
 #include "mna_filter.h"
 #include "mna_env.h"
@@ -99,6 +100,39 @@ int main(int argc, char **argv)
             float ev = mna_env_tick(&env);
             mna_diode_set(&filt, 180.0f + ev * 3200.0f, 0.75f, (float)sr);
             float s = mna_diode_tick(&filt, mna_osc_tick(&osc, MNA_WAVE_SAW)) * ev * 0.6f;
+            buf[2u * n] = s;
+            buf[2u * n + 1u] = s;
+        }
+    } else if (strcmp(voice, "acid") == 0 || strcmp(voice, "acid_devilfish") == 0) {
+        mna_acid_voice_t acid;
+        mna_acid_init(&acid, (float)sr);
+        mna_acid_params_t p = acid.params;
+        p.cutoff_hz = 420.0f;
+        p.resonance = 0.85f;
+        p.env_mod = 0.80f;
+        p.decay_ms = 280.0f;
+        p.accent_amt = 0.90f;
+        p.overdrive = 0.45f;
+        if (strcmp(voice, "acid_devilfish") == 0) {
+            p.extended_mode = true;
+            p.filter_18db = false;
+            p.decay_ms = 1400.0f;
+            p.overdrive = 0.75f;
+            p.waveform = MNA_ACID_WAVE_SQUARE;
+        }
+        mna_acid_set_params(&acid, &p);
+
+        static const uint8_t notes[8]   = { 36, 36, 48, 39, 36, 43, 46, 48 };
+        static const bool    accents[8] = { true, false, true, false, true, true, false, true };
+        static const bool    slides[8]  = { false, true, false, false, true, false, true, false };
+        const uint32_t step_frames = sr / 9u; /* ~135 BPM 16ths */
+
+        for (uint32_t n = 0; n < frames; ++n) {
+            if (n % step_frames == 0u) {
+                uint32_t st = (n / step_frames) % 8u;
+                mna_acid_note_on(&acid, notes[st], accents[st], slides[st]);
+            }
+            float s = mna_acid_tick(&acid);
             buf[2u * n] = s;
             buf[2u * n + 1u] = s;
         }

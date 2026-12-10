@@ -1,12 +1,13 @@
 # PROGRESS — MOONACID
 
-## Estado atual: F2 concluída -> Iniciando F3 (Vozes ACID A e B)
+## Estado atual: F3 concluída -> Iniciando F4 (Bateria 808-style / 909-style 100% sintetizada)
 
 ### Concluído
 - **F0:** Submodule `felucca-bsp` (`eb01a61`), `HARDWARE_NOTES.md`, `tools/docker/*`, ambiente local (GCC 16.2.0 + CMake 4.4.1 + Ninja + Emscripten `emsdk`).
-- **F1:** `CMakeLists.txt`, `CMakePresets.json` (`host`, `test`, `web`), `LICENSE` (GPL-3.0), `NOTICE`, `hal/mna_hal.h`, `core/include/mna/*`, `platform/{host-sdl,test,web}`, `third_party/mna_test`, `.github/workflows/ci.yml`. Builds `host`, `test` e `web` verdes.
-- **F2:** Primitivas DSP em `core/dsp/` (`mna_osc`, `mna_filter`, `mna_env`, `mna_noise`, `mna_sat`, `mna_smooth`, `mna_dsp_math`), `tools/render_wav`, `tests/unit/test_dsp.c`. Todos os testes verdes; `out/renders/f2_dsp_test.wav` gerado (88236 frames @ 44118 Hz).
+- **F1:** `CMakeLists.txt`, `CMakePresets.json` (`host`, `test`, `web`), `LICENSE` (GPL-3.0), `NOTICE`, `hal/mna_hal.h`, `core/include/mna/*`, `platform/{host-sdl,test,web}`, `third_party/mna_test`, `.github/workflows/ci.yml`.
+- **F2:** Primitivas DSP em `core/dsp/`, `tools/render_wav`, `tests/unit/test_dsp.c`.
+- **F3:** Vozes `ACID A` e `ACID B` (`core/include/mna/acid.h`, `core/voices/mna_acid.c`), `tests/unit/test_acid.c`, `tests/patterns/acid_demo.json`, `tools/bench/bench_main.c`. Renders `out/renders/f3_acid_demo.wav` e `f3_acid_devilfish.wav` gerados.
 
 ### Métricas
-- Testes unitários: `test_spsc`, `test_dsp` (100% passando).
-- Zero headers de plataforma em `core/`.
+- Testes unitários: `test_spsc`, `test_dsp`, `test_acid` (100% passando).
+- Benchmark preliminar (2× ACID): host=0.93%, est_fm1_360mhz=11.20% (limite ≤ 70%).

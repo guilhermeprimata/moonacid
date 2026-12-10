@@ -1,0 +1,14 @@
+{
+  "name": "acid_demo",
+  "bpm": 135,
+  "steps": [
+    { "note": 36, "accent": true,  "slide": false },
+    { "note": 36, "accent": false, "slide": true  },
+    { "note": 48, "accent": true,  "slide": false },
+    { "note": 39, "accent": false, "slide": false },
+    { "note": 36, "accent": true,  "slide": true  },
+    { "note": 43, "accent": true,  "slide": false },
+    { "note": 46, "accent": false, "slide": true  },
+    { "note": 48, "accent": true,  "slide": false }
+  ]
+}

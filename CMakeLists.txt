@@ -54,6 +54,7 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
 
     mna_add_unit_test(test_spsc tests/unit/test_spsc.c)
     mna_add_unit_test(test_dsp  tests/unit/test_dsp.c)
+    mna_add_unit_test(test_acid tests/unit/test_acid.c)
 endif()
 
 # Offline tools
@@ -63,6 +64,14 @@ if (MNA_BUILD_TOOLS AND NOT MNA_BUILD_WEB)
     )
     target_link_libraries(render_wav PRIVATE mna_core)
     set_target_properties(render_wav PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
+    )
+
+    add_executable(bench
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/bench/bench_main.c"
+    )
+    target_link_libraries(bench PRIVATE mna_core)
+    set_target_properties(bench PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
     )
 endif()
