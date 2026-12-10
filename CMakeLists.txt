@@ -23,6 +23,7 @@ file(GLOB_RECURSE MNA_CORE_SOURCES
 add_library(mna_core STATIC ${MNA_CORE_SOURCES})
 target_include_directories(mna_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/core/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/dsp"
 )
 if (UNIX AND NOT EMSCRIPTEN)
     target_link_libraries(mna_core PUBLIC m)
@@ -52,6 +53,18 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
     endfunction()
 
     mna_add_unit_test(test_spsc tests/unit/test_spsc.c)
+    mna_add_unit_test(test_dsp  tests/unit/test_dsp.c)
+endif()
+
+# Offline tools
+if (MNA_BUILD_TOOLS AND NOT MNA_BUILD_WEB)
+    add_executable(render_wav
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/render_wav/render_wav.c"
+    )
+    target_link_libraries(render_wav PRIVATE mna_core)
+    set_target_properties(render_wav PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
+    )
 endif()
 
 # Host simulator (SDL2 if available, otherwise Win32 native on Windows)

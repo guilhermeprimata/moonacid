@@ -1,18 +1,12 @@
 # PROGRESS — MOONACID
 
-## Estado atual: F0 concluída (ambiente host/web habilitado) -> Iniciando F1
+## Estado atual: F2 concluída -> Iniciando F3 (Vozes ACID A e B)
 
-### F0 — Concluído
-- `third_party/felucca-bsp` adicionado como git submodule em commit fixo (`eb01a61`), sem modificações locais.
-- Hardware verificado no código do BSP e documentado em `docs/pt/HARDWARE_NOTES.md`:
-  - SoC JieLi AC791N (`pi32v2`), clock stock 360 MHz, áudio 44.117,647 Hz em `int32_t` Q23 via `ALNK0` DMA.
-  - 7 encoders, 14 botões, 27 teclas de nota, pot `MASTER` (sem rodas Mod/Pitch).
-  - Core 1 instável em algumas unidades → v1.0 usará single-core @ 360 MHz.
-- Checagem de nome MOONACID: sem conflito sério.
-- Decisões do usuário registradas: encoders dedicados para Cutoff ativo e DJ Filter; autorização de instalação de compiladores locais.
-- Criados `tools/docker/Dockerfile` e `tools/docker/build_fm1.sh` (Docker/WSL não disponíveis neste host Windows, prontos para Linux/CI).
-- Instalado localmente: WinLibs GCC 16.2.0 + Emscripten SDK (`emsdk`).
+### Concluído
+- **F0:** Submodule `felucca-bsp` (`eb01a61`), `HARDWARE_NOTES.md`, `tools/docker/*`, ambiente local (GCC 16.2.0 + CMake 4.4.1 + Ninja + Emscripten `emsdk`).
+- **F1:** `CMakeLists.txt`, `CMakePresets.json` (`host`, `test`, `web`), `LICENSE` (GPL-3.0), `NOTICE`, `hal/mna_hal.h`, `core/include/mna/*`, `platform/{host-sdl,test,web}`, `third_party/mna_test`, `.github/workflows/ci.yml`. Builds `host`, `test` e `web` verdes.
+- **F2:** Primitivas DSP em `core/dsp/` (`mna_osc`, `mna_filter`, `mna_env`, `mna_noise`, `mna_sat`, `mna_smooth`, `mna_dsp_math`), `tools/render_wav`, `tests/unit/test_dsp.c`. Todos os testes verdes; `out/renders/f2_dsp_test.wav` gerado (88236 frames @ 44118 Hz).
 
 ### Métricas
-- RAM/Flash FM-1: a medir na F9.
-- Carga CPU: meta ≤ 70% (@ 360 MHz single-core ≈ 8.160 ciclos/frame).
+- Testes unitários: `test_spsc`, `test_dsp` (100% passando).
+- Zero headers de plataforma em `core/`.
