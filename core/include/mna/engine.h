@@ -3,6 +3,8 @@
 
 #include "mna/types.h"
 #include "mna/spsc.h"
+#include "mna/model.h"
+#include "mna/seq.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,7 +13,10 @@ extern "C" {
 typedef enum {
     MNA_CMD_NONE = 0,
     MNA_CMD_SET_TEST_TONE,
-    MNA_CMD_SET_TEST_FREQ
+    MNA_CMD_SET_TEST_FREQ,
+    MNA_CMD_SEQ_START,
+    MNA_CMD_SEQ_STOP,
+    MNA_CMD_SYNC_PROJECT
 } mna_cmd_type_t;
 
 typedef struct {
@@ -23,16 +28,24 @@ typedef struct {
 #define MNA_CMD_QUEUE_CAP 64u
 
 typedef struct {
-    uint32_t   sample_rate;
-    float      test_phase;
-    float      test_freq_hz;
-    float      test_gain;
-    bool       test_tone_enabled;
-    mna_spsc_t cmd_queue;
-    mna_cmd_t  cmd_storage[MNA_CMD_QUEUE_CAP];
+    uint32_t         sample_rate;
+    float            test_phase;
+    float            test_freq_hz;
+    float            test_gain;
+    bool             test_tone_enabled;
+
+    mna_project_t    project;
+    mna_seq_t        seq;
+    mna_acid_voice_t acid[2];
+    mna_drums_kit_t  drums;
+    mna_mixer_t      mixer;
+
+    mna_spsc_t       cmd_queue;
+    mna_cmd_t        cmd_storage[MNA_CMD_QUEUE_CAP];
 } mna_engine_t;
 
 void mna_engine_init(mna_engine_t *eng, uint32_t sample_rate);
+void mna_engine_sync_params(mna_engine_t *eng);
 bool mna_engine_post_cmd(mna_engine_t *eng, const mna_cmd_t *cmd);
 void mna_engine_process(mna_engine_t *eng, float *out_lr, uint32_t frames);
 

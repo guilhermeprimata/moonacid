@@ -57,6 +57,7 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
     mna_add_unit_test(test_acid  tests/unit/test_acid.c)
     mna_add_unit_test(test_drums tests/unit/test_drums.c)
     mna_add_unit_test(test_mixer tests/unit/test_mixer.c)
+    mna_add_unit_test(test_seq   tests/unit/test_seq.c)
 endif()
 
 # Offline tools

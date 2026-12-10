@@ -1,11 +1,11 @@
 # PROGRESS — MOONACID
 
-## Estado atual: F5 concluída -> Iniciando F6 (Sequenciador Completo)
+## Estado atual: F6 concluída -> Iniciando F7 (Interface 240x240)
 
 ### Concluído
-- **F0–F4:** Toolchain, HAL, CI, DSP base, vozes ACID A/B, bateria 808/909-style 100% sintetizada.
-- **F5:** Mixer de 8 canais na ordem oficial (`core/include/mna/mixer.h`, `core/mixer/mna_{mixer,comp,delay,reverb,master}.c`), `tests/unit/test_mixer.c`, `tools/bench/bench_main.c`.
+- **F0–F5:** Toolchain, HAL, CI, DSP base, vozes ACID A/B, bateria 808/909-style, mixer 8ch + FX.
+- **F6:** Modelo de dados estático (`core/model/mna_model.c`), sequenciador sample-accurate (`mna_seq.c`), gerador/mutador acid (`mna_acidgen.c`), MIDI Clock IN/OUT (`mna_midi_sync.c`), integração no `mna_engine_t`.
 
 ### Métricas
-- Testes unitários: 5/5 (`test_spsc`, `test_dsp`, `test_acid`, `test_drums`, `test_mixer`).
-- Benchmark pior caso (6 vozes + 8ch + sidechain + FX): `host=2.89%`, `est_fm1_360mhz=34.63%` (meta ≤ 70%).
+- Testes unitários: 6/6 (`test_spsc`, `test_dsp`, `test_acid`, `test_drums`, `test_mixer`, `test_seq`), 0 amostras de jitter em BPM fixo.
+- Benchmark pior caso: `est_fm1_360mhz=34.63%` (meta ≤ 70%).
