@@ -53,13 +53,14 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
         add_test(NAME ${name} COMMAND ${name})
     endfunction()
 
-    mna_add_unit_test(test_spsc  tests/unit/test_spsc.c)
-    mna_add_unit_test(test_dsp   tests/unit/test_dsp.c)
-    mna_add_unit_test(test_acid  tests/unit/test_acid.c)
-    mna_add_unit_test(test_drums tests/unit/test_drums.c)
-    mna_add_unit_test(test_mixer tests/unit/test_mixer.c)
-    mna_add_unit_test(test_seq   tests/unit/test_seq.c)
-    mna_add_unit_test(test_ui    tests/unit/test_ui.c)
+    mna_add_unit_test(test_spsc    tests/unit/test_spsc.c)
+    mna_add_unit_test(test_dsp     tests/unit/test_dsp.c)
+    mna_add_unit_test(test_acid    tests/unit/test_acid.c)
+    mna_add_unit_test(test_drums   tests/unit/test_drums.c)
+    mna_add_unit_test(test_mixer   tests/unit/test_mixer.c)
+    mna_add_unit_test(test_seq     tests/unit/test_seq.c)
+    mna_add_unit_test(test_ui      tests/unit/test_ui.c)
+    mna_add_unit_test(test_storage tests/unit/test_storage.c)
 endif()
 
 # Offline tools
@@ -77,6 +78,14 @@ if (MNA_BUILD_TOOLS AND NOT MNA_BUILD_WEB)
     )
     target_link_libraries(bench PRIVATE mna_core)
     set_target_properties(bench PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
+    )
+
+    add_executable(sysex_tool
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/sysex/sysex_tool.c"
+    )
+    target_link_libraries(sysex_tool PRIVATE mna_core)
+    set_target_properties(sysex_tool PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
     )
 endif()
