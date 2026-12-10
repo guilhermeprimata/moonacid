@@ -1,0 +1,60 @@
+#include "mna_test.h"
+#include "mna/ui.h"
+#include "mna_hal.h"
+#include <string.h>
+
+MNA_TEST(test_ui_dirty_rects_and_navigation)
+{
+    mna_engine_t eng;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+
+    mna_ui_t ui;
+    uint16_t *fb = mna_hal_display_framebuffer();
+    mna_ui_init(&ui, fb);
+
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_SPLASH);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+
+    mna_gfx_clear_dirty(&ui.gfx);
+    MNA_ASSERT_FALSE(ui.gfx.dirty);
+
+    /* Calling render again without state changes must NOT dirty the framebuffer */
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_FALSE(ui.gfx.dirty);
+
+    /* Any key dismisses SPLASH -> STEPS */
+    mna_ui_on_key(&ui, &eng, 0u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_STEPS);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    /* Toggle step 3 on ACID A */
+    uint8_t prev = eng.project.banks[0][0].tracks[4].steps[3].active;
+    mna_ui_on_key(&ui, &eng, 3u, true);
+    MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].steps[3].active, prev ^ 1u);
+
+    /* Test dedicated encoders 4 (Cutoff) and 5 (DJ Filter) */
+    float cut_before = eng.project.acid_params[0].cutoff_hz;
+    mna_ui_on_encoder(&ui, &eng, 4u, 2);
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].cutoff_hz > cut_before);
+
+    float dj_before = eng.project.dj_filter;
+    mna_ui_on_encoder(&ui, &eng, 5u, -3);
+    MNA_ASSERT_TRUE(eng.project.dj_filter < dj_before);
+
+    /* Walk through all pages including ABOUT (QR code) */
+    for (int p = (int)MNA_PAGE_STEPS; p < (int)MNA_PAGE_COUNT; ++p) {
+        mna_ui_set_page(&ui, (mna_ui_page_t)p);
+        mna_ui_render(&ui, &eng);
+        MNA_ASSERT_TRUE(ui.gfx.dirty);
+        mna_gfx_clear_dirty(&ui.gfx);
+    }
+}
+
+int main(void)
+{
+    MNA_RUN_TEST(test_ui_dirty_rects_and_navigation);
+    MNA_TEST_SUMMARY();
+}

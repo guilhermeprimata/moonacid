@@ -24,6 +24,7 @@ add_library(mna_core STATIC ${MNA_CORE_SOURCES})
 target_include_directories(mna_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/core/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/dsp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/ui"
 )
 if (UNIX AND NOT EMSCRIPTEN)
     target_link_libraries(mna_core PUBLIC m)
@@ -58,6 +59,7 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
     mna_add_unit_test(test_drums tests/unit/test_drums.c)
     mna_add_unit_test(test_mixer tests/unit/test_mixer.c)
     mna_add_unit_test(test_seq   tests/unit/test_seq.c)
+    mna_add_unit_test(test_ui    tests/unit/test_ui.c)
 endif()
 
 # Offline tools

@@ -1,5 +1,6 @@
 #include "mna_hal.h"
 #include "mna/engine.h"
+#include "mna/ui.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -11,6 +12,7 @@
 #endif
 
 static mna_engine_t g_engine;
+static mna_ui_t     g_ui;
 
 static void host_audio_cb(float *out_lr, uint32_t frames, void *user)
 {
@@ -20,16 +22,14 @@ static void host_audio_cb(float *out_lr, uint32_t frames, void *user)
 
 static void draw_placeholder_splash(uint16_t *fb)
 {
-    for (uint32_t y = 0; y < MNA_DISP_H; ++y) {
-        for (uint32_t x = 0; x < MNA_DISP_W; ++x) {
-            uint16_t c = 0x0841u; /* dark slate */
-            if (x > 20 && x < 220 && y > 90 && y < 150) {
-                c = 0x07E0u; /* acid green bar */
-            }
-            fb[y * MNA_DISP_W + x] = c;
-        }
+    mna_ui_init(&g_ui, fb);
+    mna_ui_render(&g_ui, &g_engine);
+    if (g_ui.gfx.dirty) {
+        mna_hal_display_flush_rect(g_ui.gfx.dx0, g_ui.gfx.dy0,
+                                   (uint16_t)(g_ui.gfx.dx1 - g_ui.gfx.dx0),
+                                   (uint16_t)(g_ui.gfx.dy1 - g_ui.gfx.dy0));
+        mna_gfx_clear_dirty(&g_ui.gfx);
     }
-    mna_hal_display_flush_rect(0, 0, MNA_DISP_W, MNA_DISP_H);
 }
 
 #if defined(MNA_USE_SDL2)

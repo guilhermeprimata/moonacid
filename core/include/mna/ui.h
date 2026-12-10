@@ -1,0 +1,71 @@
+#ifndef MNA_INCLUDE_UI_H
+#define MNA_INCLUDE_UI_H
+
+#include "mna/engine.h"
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define MNA_UI_W 240u
+#define MNA_UI_H 240u
+
+typedef enum {
+    MNA_PAGE_SPLASH = 0,
+    MNA_PAGE_STEPS,
+    MNA_PAGE_VOICE,
+    MNA_PAGE_MIXER,
+    MNA_PAGE_FX,
+    MNA_PAGE_SONG,
+    MNA_PAGE_GLOBAL,
+    MNA_PAGE_ABOUT,
+    MNA_PAGE_COUNT
+} mna_ui_page_t;
+
+typedef struct {
+    uint16_t *fb; /* 240 x 240 RGB565 */
+    bool      dirty;
+    uint16_t  dx0, dy0, dx1, dy1;
+} mna_gfx_t;
+
+typedef struct {
+    mna_gfx_t     gfx;
+    mna_ui_page_t page;
+    uint8_t       selected_track; /* 0..5 (source tracks) or 0..7 in mixer */
+    uint8_t       selected_step;  /* 0..31 */
+    uint8_t       step_page;      /* 0 (1..16) or 1 (17..32) */
+    uint8_t       mixer_cursor;   /* 0..7 */
+    bool          key_note_mode;  /* false = x0x steps, true = live acid keys */
+    bool          needs_full_redraw;
+    uint32_t      splash_ticks;
+    uint32_t      acidgen_seed;
+} mna_ui_t;
+
+/* GFX & Font */
+void mna_gfx_init(mna_gfx_t *g, uint16_t *fb);
+void mna_gfx_mark_dirty(mna_gfx_t *g, uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+void mna_gfx_clear_dirty(mna_gfx_t *g);
+void mna_gfx_fill_rect(mna_gfx_t *g, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+void mna_gfx_draw_rect(mna_gfx_t *g, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+void mna_gfx_draw_char(mna_gfx_t *g, uint16_t x, uint16_t y, char ch, uint16_t fg, uint16_t bg, uint8_t scale);
+void mna_gfx_draw_text(mna_gfx_t *g, uint16_t x, uint16_t y, const char *s, uint16_t fg, uint16_t bg, uint8_t scale);
+
+/* Lightweight QR Code matrix generator (max 29x29 Version 3) */
+int  mna_qr_encode(const char *text, uint8_t out_modules[29 * 29]);
+void mna_gfx_draw_qr(mna_gfx_t *g, uint16_t x, uint16_t y, uint8_t scale, const char *text);
+
+/* UI Controller */
+void mna_ui_init(mna_ui_t *ui, uint16_t *fb);
+void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page);
+void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down);
+void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool down);
+void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t delta);
+void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MNA_INCLUDE_UI_H */
