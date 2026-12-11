@@ -334,6 +334,66 @@ static void render_screensaver(mna_ui_t *ui, const mna_engine_t *eng)
     }
 }
 
+static void draw_orbital_moon_bg(mna_gfx_t *g)
+{
+    /* Deep space background + multi-layer pixel stars */
+    mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, MNA_UI_H, C_BG);
+    static const uint16_t splash_stars[20][3] = {
+        {14, 18, C_CYAN}, {38, 42, C_TXT}, {64, 22, C_PURPLE}, {92, 16, C_TXT},
+        {148, 20, C_CYAN}, {182, 34, C_TXT}, {218, 24, C_MAGENTA}, {226, 66, C_CYAN},
+        {22, 88, C_PURPLE}, {44, 128, C_TXT}, {204, 108, C_TXT}, {224, 146, C_PURPLE},
+        {16, 178, C_CYAN}, {58, 198, C_TXT}, {112, 222, C_PURPLE}, {168, 194, C_CYAN},
+        {212, 214, C_TXT}, {84, 164, C_MAGENTA}, {194, 172, C_AMBER}, {32, 220, C_TXT}
+    };
+    for (int i = 0; i < 20; ++i) {
+        mna_gfx_fill_rect(g, splash_stars[i][0], splash_stars[i][1], 1u, 1u, splash_stars[i][2]);
+    }
+
+    /* Pixel-art Acid Moon + tilted orbital ring centered at (120, 96) */
+    const int cx = 120, cy = 96, rad = 40;
+    for (int dy = -rad; dy <= rad; ++dy) {
+        for (int dx = -rad; dx <= rad; ++dx) {
+            int d2 = dx * dx + dy * dy;
+            if (d2 <= rad * rad) {
+                /* Crescent/celestial shading from top-left */
+                int shade = dx + dy;
+                uint16_t col;
+                if (shade < -18)      col = 0x24AAu; /* bright cyan-teal highlight */
+                else if (shade < 10)  col = 0x1A68u; /* deep orbital teal-purple */
+                else if (shade < 28)  col = 0x208Au; /* dark violet shadow */
+                else                  col = 0x1044u; /* night side */
+                /* Subtle pixel craters */
+                int c1 = (dx + 14) * (dx + 14) + (dy + 10) * (dy + 10);
+                int c2 = (dx - 12) * (dx - 12) + (dy - 14) * (dy - 14);
+                int c3 = (dx + 4)  * (dx + 4)  + (dy - 18) * (dy - 18);
+                if (c1 < 36 || c2 < 25 || c3 < 16) {
+                    col = (shade < 0) ? 0x1866u : 0x0822u;
+                }
+                mna_gfx_fill_rect(g, (uint16_t)(cx + dx), (uint16_t)(cy + dy), 1u, 1u, col);
+            }
+        }
+    }
+
+    /* Tilted orbital ring passing in front of the lower half and behind the upper */
+    for (int a = -72; a <= 72; ++a) {
+        float t = (float)a / 72.0f;
+        int rx = cx + a;
+        int ry_front = cy + (int)(14.0f * sqrtf(1.0f - t * t * 0.85f)) + (a / 5);
+        int ry_back  = cy - (int)(14.0f * sqrtf(1.0f - t * t * 0.85f)) + (a / 5);
+
+        /* Back arc only outside moon radius */
+        int dx_b = rx - cx, dy_b = ry_back - cy;
+        if (dx_b * dx_b + dy_b * dy_b > rad * rad && ry_back >= 0 && ry_back < (int)MNA_UI_H) {
+            mna_gfx_fill_rect(g, (uint16_t)rx, (uint16_t)ry_back, 1u, 2u, C_PURPLE);
+        }
+        /* Front arc */
+        if (rx >= 0 && rx < (int)MNA_UI_W && ry_front >= 0 && ry_front < (int)MNA_UI_H) {
+            uint16_t rcol = (a & 3) ? C_CYAN : C_MAGENTA;
+            mna_gfx_fill_rect(g, (uint16_t)rx, (uint16_t)ry_front, 1u, 2u, rcol);
+        }
+    }
+}
+
 void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
 {
     if (!ui || !eng || !ui->gfx.fb) return;
@@ -346,20 +406,23 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
     if (!ui->needs_full_redraw) return;
 
     mna_gfx_t *g = &ui->gfx;
-    draw_space_bg(g);
 
     if (ui->page == MNA_PAGE_SPLASH) {
+        draw_orbital_moon_bg(g);
         draw_brackets(g, 6u, 6u, MNA_UI_W - 12u, MNA_UI_H - 12u, 16u, C_CYAN);
-        mna_gfx_fill_rect(g, 18u, 48u, 204u, 80u, C_PANEL);
-        mna_gfx_draw_rect(g, 18u, 48u, 204u, 80u, C_MAGENTA);
-        mna_gfx_draw_text(g, 46u, 64u, "MOONACID", C_ACID, C_PANEL, 3u);
-        mna_gfx_draw_text(g, 44u, 98u, "ORBITAL ACID OS V1.0", C_CYAN, C_PANEL, 1u);
-        mna_gfx_fill_rect(g, 36u, 148u, 168u, 18u, C_MAGENTA);
-        mna_gfx_draw_text(g, 44u, 154u, "PRESS ANY KEY TO START", C_TXT, C_MAGENTA, 1u);
+        /* Crisp dark title ribbon over the moon */
+        mna_gfx_fill_rect(g, 24u, 76u, 192u, 42u, C_BG);
+        mna_gfx_draw_rect(g, 24u, 76u, 192u, 42u, C_MAGENTA);
+        mna_gfx_draw_text(g, 48u, 83u, "MOONACID", C_ACID, C_BG, 3u);
+        mna_gfx_draw_text(g, 46u, 126u, "ORBITAL ACID OS V1.0", C_CYAN, C_BG, 1u);
+        mna_gfx_fill_rect(g, 36u, 154u, 168u, 18u, C_MAGENTA);
+        mna_gfx_draw_text(g, 44u, 160u, "PRESS ANY KEY TO START", C_TXT, C_MAGENTA, 1u);
         mna_gfx_draw_text(g, 42u, 212u, "8CH SYNTH // ZERO SAMPLES", C_MUTED, C_BG, 1u);
         ui->needs_full_redraw = false;
         return;
     }
+
+    draw_space_bg(g);
 
     /* Cyber-Space Header bar */
     mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, 24u, C_HDR);
