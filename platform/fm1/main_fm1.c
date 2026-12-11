@@ -37,6 +37,7 @@ int main(void)
 
     uint32_t sr = mna_hal_audio_sample_rate();
     mna_engine_init(&g_engine, sr);
+    g_engine.test_tone_enabled = false;
 
     mna_storage_io_t sio = {
         .read = mna_hal_storage_read,

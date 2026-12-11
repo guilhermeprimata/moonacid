@@ -11,8 +11,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 CC="$TC/pi32v2/bin/clang -target pi32v2"
-CFLAGS_CORE="-Os -mfprev1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror"
-CFLAGS_HAL="-Os -mfprev1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Wno-unused-function"
+CFLAGS_CORE="-Os -mfprev1 -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror"
+CFLAGS_HAL="-Os -mfprev1 -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Wno-unused-function"
 INC="-I$ROOT/platform/fm1/include -I$ROOT/core/include -I$ROOT/core/dsp -I$ROOT/core/ui -I$ROOT/hal"
 
 echo "[1/5] Assembling BSP startup & IRQ vectors..."

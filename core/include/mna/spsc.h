@@ -5,12 +5,23 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(__pi32v2__)
+#if defined(MNA_TARGET_FM1) || defined(__pi32v2__) || defined(__PI32V2__)
 /* Freestanding single-core pi32v2: compiler barrier + volatile index ordering */
 typedef volatile uint32_t mna_atomic_u32_t;
+static inline uint32_t mna_atom_load_u32(mna_atomic_u32_t *p)
+{
+    __asm__ volatile("" ::: "memory");
+    return *p;
+}
+static inline void mna_atom_store_u32(mna_atomic_u32_t *p, uint32_t v)
+{
+    __asm__ volatile("" ::: "memory");
+    *p = v;
+    __asm__ volatile("" ::: "memory");
+}
 #define MNA_ATOM_INIT(p, v)  (*(p) = (v))
-#define MNA_ATOM_LOAD(p)     ({ __asm__ volatile("" ::: "memory"); *(p); })
-#define MNA_ATOM_STORE(p, v) do { __asm__ volatile("" ::: "memory"); *(p) = (v); __asm__ volatile("" ::: "memory"); } while (0)
+#define MNA_ATOM_LOAD(p)     mna_atom_load_u32((p))
+#define MNA_ATOM_STORE(p, v) mna_atom_store_u32((p), (v))
 #else
 #include <stdatomic.h>
 typedef atomic_uint mna_atomic_u32_t;

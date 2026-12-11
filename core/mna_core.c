@@ -1,5 +1,6 @@
 #include "mna/engine.h"
 #include <math.h>
+#include <string.h>
 
 #ifndef MNA_TWO_PI
 #define MNA_TWO_PI 6.28318530717958647692f
@@ -41,6 +42,7 @@ void mna_engine_sync_params(mna_engine_t *eng)
 void mna_engine_init(mna_engine_t *eng, uint32_t sample_rate)
 {
     if (!eng) return;
+    memset(eng, 0, sizeof(*eng));
     eng->sample_rate = (sample_rate > 0u) ? sample_rate : MNA_DEFAULT_SAMPLE_RATE;
     eng->test_phase = 0.0f;
     eng->test_freq_hz = 220.0f;
