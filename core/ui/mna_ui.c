@@ -13,7 +13,11 @@
 #define C_STEP_ON 0x07FFu
 
 static const char *k_page_names[MNA_PAGE_COUNT] = {
-    "SPLASH", "STEPS", "VOICE", "MIXER", "FX", "SONG", "GLOBAL", "ABOUT"
+    "SPLASH", "STEPS", "VOICE", "MIXER", "FX", "SONG", "GEN", "GLOBAL", "ABOUT"
+};
+
+static const char *k_scale_names[MNA_SCALE_COUNT] = {
+    "MINOR", "PHRYG", "DORIAN", "MAJOR", "PENTA", "CHROM"
 };
 
 static const char *k_ch_names[MNA_CH_COUNT] = {
@@ -28,7 +32,14 @@ void mna_ui_init(mna_ui_t *ui, uint16_t *fb)
     ui->page = MNA_PAGE_SPLASH;
     ui->selected_track = 4u; /* ACID A */
     ui->needs_full_redraw = true;
-    ui->acidgen_seed = 0x303909u;
+    ui->acidgen_cfg.scale = MNA_SCALE_MINOR;
+    ui->acidgen_cfg.root_note = 36u;
+    ui->acidgen_cfg.density_pct = 75u;
+    ui->acidgen_cfg.accent_pct = 35u;
+    ui->acidgen_cfg.slide_pct = 25u;
+    ui->acidgen_cfg.tie_pct = 15u;
+    ui->acidgen_cfg.octave_span = 2u;
+    ui->acidgen_cfg.seed = 0x303909u;
 }
 
 void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page)
@@ -95,16 +106,13 @@ void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool dow
         ui->selected_track = (uint8_t)((ui->selected_track + 1u) % MNA_NUM_TRACKS);
         ui->needs_full_redraw = true;
         break;
-    case 4: /* Mutate Acid */
-        if (ui->selected_track == 4u || ui->selected_track == 5u) {
+    case 4: /* Mutate Acid (uses controlled dosage from acidgen_cfg) */
+        {
+            uint8_t trk_idx = (ui->selected_track == 5u) ? 5u : 4u;
             uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
             uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-            mna_acidgen_cfg_t cfg = {
-                .scale = MNA_SCALE_MINOR, .root_note = 36u,
-                .density_pct = 75u, .accent_pct = 35u, .slide_pct = 25u,
-                .octave_span = 2u, .seed = ui->acidgen_seed++
-            };
-            mna_acidgen_mutate(&eng->project.banks[b][p].tracks[ui->selected_track], &cfg, 35u);
+            ui->acidgen_cfg.seed += 7919u;
+            mna_acidgen_mutate(&eng->project.banks[b][p].tracks[trk_idx], &ui->acidgen_cfg, 35u);
             ui->needs_full_redraw = true;
         }
         break;
@@ -118,6 +126,16 @@ void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool dow
             mna_engine_post_cmd(eng, &cmd);
         }
         ui->needs_full_redraw = true;
+        break;
+    case 6: /* Generate fresh controlled Acid pattern */
+        {
+            uint8_t trk_idx = (ui->selected_track == 5u) ? 5u : 4u;
+            uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+            uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+            ui->acidgen_cfg.seed += 104729u;
+            mna_acidgen_generate(&eng->project.banks[b][p].tracks[trk_idx], &ui->acidgen_cfg);
+            ui->needs_full_redraw = true;
+        }
         break;
     default:
         break;
@@ -166,6 +184,23 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         eng->project.mixer_strips[ui->mixer_cursor].volume = v;
         mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
         mna_engine_post_cmd(eng, &cmd);
+        ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_GEN) {
+        int step5 = (delta > 0) ? 5 : -5;
+        if (enc_id == 0u) {
+            int v = (int)ui->acidgen_cfg.density_pct + step5;
+            ui->acidgen_cfg.density_pct = (uint8_t)(v < 10 ? 10 : (v > 100 ? 100 : v));
+        } else if (enc_id == 1u) {
+            int v = (int)ui->acidgen_cfg.accent_pct + step5;
+            ui->acidgen_cfg.accent_pct = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
+        } else if (enc_id == 2u) {
+            int v = (int)ui->acidgen_cfg.slide_pct + step5;
+            ui->acidgen_cfg.slide_pct = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
+        } else if (enc_id == 3u) {
+            int sc = ((int)ui->acidgen_cfg.scale + (delta > 0 ? 1 : -1)) % (int)MNA_SCALE_COUNT;
+            if (sc < 0) sc += (int)MNA_SCALE_COUNT;
+            ui->acidgen_cfg.scale = (mna_scale_t)sc;
+        }
         ui->needs_full_redraw = true;
     }
 }
@@ -254,6 +289,20 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         char buf[40];
         snprintf(buf, sizeof(buf), "BANK:%d PAT:%d", eng->project.active_bank + 1, eng->project.active_pattern + 1);
         mna_gfx_draw_text(g, 8u, 64u, buf, C_TXT, C_BG, 2u);
+    } else if (ui->page == MNA_PAGE_GEN) {
+        mna_gfx_draw_text(g, 8u, 32u, "ACID GENERATOR", C_ACID, C_BG, 2u);
+        char buf[40];
+        snprintf(buf, sizeof(buf), "DENSITY: %3d%%", (int)ui->acidgen_cfg.density_pct);
+        mna_gfx_draw_text(g, 8u, 64u, buf, C_TXT, C_BG, 1u);
+        snprintf(buf, sizeof(buf), "ACCENT:  %3d%%", (int)ui->acidgen_cfg.accent_pct);
+        mna_gfx_draw_text(g, 8u, 84u, buf, C_ACCENT, C_BG, 1u);
+        snprintf(buf, sizeof(buf), "SLIDE:   %3d%%", (int)ui->acidgen_cfg.slide_pct);
+        mna_gfx_draw_text(g, 8u, 104u, buf, C_STEP_ON, C_BG, 1u);
+        snprintf(buf, sizeof(buf), "SCALE:   %s (OCT %d)",
+                 k_scale_names[ui->acidgen_cfg.scale % MNA_SCALE_COUNT],
+                 (int)ui->acidgen_cfg.octave_span);
+        mna_gfx_draw_text(g, 8u, 124u, buf, C_TXT, C_BG, 1u);
+        mna_gfx_draw_text(g, 8u, 160u, "BTN4:MUTATE  BTN6:NEW", C_WARN, C_BG, 1u);
     } else if (ui->page == MNA_PAGE_GLOBAL) {
         mna_gfx_draw_text(g, 8u, 40u, "GLOBAL & MIDI CLOCK", C_ACID, C_BG, 1u);
         mna_gfx_draw_text(g, 8u, 64u, "X0X-STYLE SEQUENCER", C_TXT, C_BG, 1u);

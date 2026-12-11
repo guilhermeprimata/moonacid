@@ -16,6 +16,14 @@
   window.mnaEnc = (id, delta) => {
     if (window.Module && Module._mna_web_enc) Module._mna_web_enc(id, delta);
   };
+  window.mnaGenCfg = () => {
+    if (!window.Module || !Module._mna_web_set_acidgen) return;
+    const d = parseInt(document.getElementById('gen-density').value, 10);
+    const a = parseInt(document.getElementById('gen-accent').value, 10);
+    const s = parseInt(document.getElementById('gen-slide').value, 10);
+    const sc = parseInt(document.getElementById('gen-scale').value, 10);
+    Module._mna_web_set_acidgen(d, a, s, sc);
+  };
 
   let midiOut = null;
   const midiStatus = document.getElementById('midi-status');

@@ -97,6 +97,17 @@ MNA_TEST(test_seq_elektron_conditions_and_acidgen)
     mna_acidgen_generate(&t1, &cfg);
     mna_acidgen_generate(&t2, &cfg);
     MNA_ASSERT_EQ_INT(memcmp(&t1, &t2, sizeof(t1)), 0);
+
+    /* Controlled dosage: 100% density, 0% accent, 100% slide */
+    cfg.density_pct = 100u;
+    cfg.accent_pct = 0u;
+    cfg.slide_pct = 100u;
+    mna_acidgen_generate(&t1, &cfg);
+    for (int i = 0; i < 16; ++i) {
+        MNA_ASSERT_EQ_INT(t1.steps[i].active, 1);
+        MNA_ASSERT_EQ_INT(t1.steps[i].accent, 0);
+        MNA_ASSERT_EQ_INT(t1.steps[i].slide, 1);
+    }
 }
 
 static uint8_t g_midi_bytes[64];

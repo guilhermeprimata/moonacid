@@ -70,6 +70,7 @@ typedef struct {
     uint8_t     density_pct; /* 10 .. 100 */
     uint8_t     accent_pct;  /* 0 .. 100 */
     uint8_t     slide_pct;   /* 0 .. 100 */
+    uint8_t     tie_pct;     /* 0 .. 100 */
     uint8_t     octave_span; /* 1 .. 3 */
     uint32_t    seed;
 } mna_acidgen_cfg_t;

@@ -35,6 +35,16 @@ void mna_web_enc(int enc_id, int delta)
 }
 
 EMSCRIPTEN_KEEPALIVE
+void mna_web_set_acidgen(int density, int accent, int slide, int scale)
+{
+    g_ui.acidgen_cfg.density_pct = (uint8_t)(density < 10 ? 10 : (density > 100 ? 100 : density));
+    g_ui.acidgen_cfg.accent_pct  = (uint8_t)(accent < 0 ? 0 : (accent > 100 ? 100 : accent));
+    g_ui.acidgen_cfg.slide_pct   = (uint8_t)(slide < 0 ? 0 : (slide > 100 ? 100 : slide));
+    g_ui.acidgen_cfg.scale       = (mna_scale_t)((scale >= 0 ? scale : 0) % MNA_SCALE_COUNT);
+    g_ui.needs_full_redraw = true;
+}
+
+EMSCRIPTEN_KEEPALIVE
 int mna_web_get_sysex_max(void)
 {
     return (int)MNA_SYSEX_MAX_BYTES;

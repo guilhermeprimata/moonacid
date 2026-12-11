@@ -19,8 +19,11 @@ static const uint8_t k_scales[MNA_SCALE_COUNT][8] = {
     { 12, 0, 1, 2, 3, 4, 5, 6 }  /* Chromatic subset */
 };
 
-static uint8_t pick_scale_note(const mna_acidgen_cfg_t *cfg, uint32_t *rng)
+static uint8_t pick_scale_note(const mna_acidgen_cfg_t *cfg, uint32_t *rng, bool favor_root)
 {
+    if (favor_root && (xorshift32(rng) % 100u) < 55u) {
+        return cfg->root_note;
+    }
     uint32_t sc = (uint32_t)cfg->scale % MNA_SCALE_COUNT;
     uint8_t n_deg = k_scales[sc][0];
     uint32_t deg = (sc == MNA_SCALE_CHROMATIC) ? (xorshift32(rng) % 12u) : k_scales[sc][1u + (xorshift32(rng) % n_deg)];
@@ -38,11 +41,14 @@ void mna_acidgen_generate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg)
 
     for (uint8_t i = 0; i < len; ++i) {
         mna_step_t *st = &trk->steps[i];
-        st->active = ((xorshift32(&rng) % 100u) < cfg->density_pct) ? 1u : 0u;
-        st->note = pick_scale_note(cfg, &rng);
-        st->accent = ((xorshift32(&rng) % 100u) < cfg->accent_pct) ? 1u : 0u;
-        st->slide  = ((xorshift32(&rng) % 100u) < cfg->slide_pct) ? 1u : 0u;
-        st->tie = 0u;
+        bool is_downbeat = ((i % 4u) == 0u);
+        uint8_t active = ((xorshift32(&rng) % 100u) < cfg->density_pct) ? 1u : 0u;
+        st->active = active;
+        st->note = pick_scale_note(cfg, &rng, is_downbeat);
+        st->accent = (active && (xorshift32(&rng) % 100u) < cfg->accent_pct) ? 1u : 0u;
+        st->slide  = (active && (xorshift32(&rng) % 100u) < cfg->slide_pct) ? 1u : 0u;
+        st->tie    = (!active && cfg->tie_pct > 0u && i > 0u && trk->steps[i - 1u].active &&
+                      (xorshift32(&rng) % 100u) < cfg->tie_pct) ? 1u : 0u;
         st->probability = 100u;
         st->condition = MNA_COND_ALWAYS;
     }
@@ -57,13 +63,15 @@ void mna_acidgen_mutate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg, uint8_t 
     for (uint8_t i = 0; i < len; ++i) {
         if ((xorshift32(&rng) % 100u) < amount_pct) {
             mna_step_t *st = &trk->steps[i];
-            uint32_t op = xorshift32(&rng) % 3u;
+            uint32_t op = xorshift32(&rng) % 4u;
             if (op == 0u) {
-                st->note = pick_scale_note(cfg, &rng);
+                st->note = pick_scale_note(cfg, &rng, (i % 4u) == 0u);
             } else if (op == 1u) {
-                st->accent ^= 1u;
+                st->accent = (st->active && (xorshift32(&rng) % 100u) < cfg->accent_pct) ? 1u : 0u;
+            } else if (op == 2u) {
+                st->slide = (st->active && (xorshift32(&rng) % 100u) < cfg->slide_pct) ? 1u : 0u;
             } else {
-                st->slide ^= 1u;
+                st->active = ((xorshift32(&rng) % 100u) < cfg->density_pct) ? 1u : 0u;
             }
         }
     }

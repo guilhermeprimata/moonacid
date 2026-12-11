@@ -19,6 +19,7 @@ typedef enum {
     MNA_PAGE_MIXER,
     MNA_PAGE_FX,
     MNA_PAGE_SONG,
+    MNA_PAGE_GEN,
     MNA_PAGE_GLOBAL,
     MNA_PAGE_ABOUT,
     MNA_PAGE_COUNT
@@ -31,16 +32,16 @@ typedef struct {
 } mna_gfx_t;
 
 typedef struct {
-    mna_gfx_t     gfx;
-    mna_ui_page_t page;
-    uint8_t       selected_track; /* 0..5 (source tracks) or 0..7 in mixer */
-    uint8_t       selected_step;  /* 0..31 */
-    uint8_t       step_page;      /* 0 (1..16) or 1 (17..32) */
-    uint8_t       mixer_cursor;   /* 0..7 */
-    bool          key_note_mode;  /* false = x0x steps, true = live acid keys */
-    bool          needs_full_redraw;
-    uint32_t      splash_ticks;
-    uint32_t      acidgen_seed;
+    mna_gfx_t         gfx;
+    mna_ui_page_t     page;
+    uint8_t           selected_track; /* 0..5 (source tracks) or 0..7 in mixer */
+    uint8_t           selected_step;  /* 0..31 */
+    uint8_t           step_page;      /* 0 (1..16) or 1 (17..32) */
+    uint8_t           mixer_cursor;   /* 0..7 */
+    bool              key_note_mode;  /* false = x0x steps, true = live acid keys */
+    bool              needs_full_redraw;
+    uint32_t          splash_ticks;
+    mna_acidgen_cfg_t acidgen_cfg;
 } mna_ui_t;
 
 /* GFX & Font */

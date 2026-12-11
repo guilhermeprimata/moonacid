@@ -24,7 +24,18 @@
             <button onclick="mnaBtn(1)">Next Page</button>
             <button onclick="mnaBtn(3)">Next Track</button>
             <button onclick="mnaBtn(4)">Mutate Acid</button>
+            <button onclick="mnaBtn(6)">Generate New</button>
             <button onclick="mnaBtn(5)">808 / 909</button>
+          </div>
+          <div class="btn-row">
+            <label>Density <input id="gen-density" type="range" min="10" max="100" value="75" oninput="mnaGenCfg()" /></label>
+            <label>Accent <input id="gen-accent" type="range" min="0" max="100" value="35" oninput="mnaGenCfg()" /></label>
+            <label>Slide <input id="gen-slide" type="range" min="0" max="100" value="25" oninput="mnaGenCfg()" /></label>
+            <select id="gen-scale" onchange="mnaGenCfg()">
+              <option value="0">Minor</option><option value="1">Phrygian</option>
+              <option value="2">Dorian</option><option value="3">Major</option>
+              <option value="4">Pentatonic</option><option value="5">Chromatic</option>
+            </select>
           </div>
           <div class="btn-row">
             <button onclick="mnaEnc(4, -2)">Cutoff -</button>

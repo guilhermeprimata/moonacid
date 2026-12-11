@@ -129,7 +129,7 @@ if (MNA_BUILD_WEB OR EMSCRIPTEN)
     target_link_options(moonacid_web PRIVATE
         "-sUSE_SDL=2"
         "-sALLOW_MEMORY_GROWTH=1"
-        "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_mna_web_btn','_mna_web_key','_mna_web_enc','_mna_web_get_sysex_max','_mna_web_export_sysex','_mna_web_import_sysex']"
+        "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_mna_web_btn','_mna_web_key','_mna_web_enc','_mna_web_set_acidgen','_mna_web_get_sysex_max','_mna_web_export_sysex','_mna_web_import_sysex']"
         "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8']"
     )
     set_target_properties(moonacid_web PROPERTIES

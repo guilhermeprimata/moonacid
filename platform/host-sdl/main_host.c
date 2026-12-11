@@ -39,7 +39,15 @@ static void handle_sdl_key(SDL_Keycode sym)
     else if (sym == SDLK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
     else if (sym == SDLK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
     else if (sym == SDLK_g)     mna_ui_on_button(&g_ui, &g_engine, 4u, true);
+    else if (sym == SDLK_h)     mna_ui_on_button(&g_ui, &g_engine, 6u, true);
     else if (sym == SDLK_d)     mna_ui_on_button(&g_ui, &g_engine, 5u, true);
+    else if (sym == SDLK_e) { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct > 15 ? g_ui.acidgen_cfg.density_pct - 5 : 10); g_ui.needs_full_redraw = true; }
+    else if (sym == SDLK_r) { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct < 95 ? g_ui.acidgen_cfg.density_pct + 5 : 100); g_ui.needs_full_redraw = true; }
+    else if (sym == SDLK_t) { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct >= 5 ? g_ui.acidgen_cfg.accent_pct - 5 : 0); g_ui.needs_full_redraw = true; }
+    else if (sym == SDLK_y) { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct <= 95 ? g_ui.acidgen_cfg.accent_pct + 5 : 100); g_ui.needs_full_redraw = true; }
+    else if (sym == SDLK_u) { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct >= 5 ? g_ui.acidgen_cfg.slide_pct - 5 : 0); g_ui.needs_full_redraw = true; }
+    else if (sym == SDLK_i) { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct <= 95 ? g_ui.acidgen_cfg.slide_pct + 5 : 100); g_ui.needs_full_redraw = true; }
+    else if (sym == SDLK_o) { g_ui.acidgen_cfg.scale = (mna_scale_t)((g_ui.acidgen_cfg.scale + 1) % MNA_SCALE_COUNT); g_ui.needs_full_redraw = true; }
     else if (sym == SDLK_q)     mna_ui_on_encoder(&g_ui, &g_engine, 4u, -2);
     else if (sym == SDLK_w)     mna_ui_on_encoder(&g_ui, &g_engine, 4u, 2);
     else if (sym == SDLK_a)     mna_ui_on_encoder(&g_ui, &g_engine, 5u, -2);
@@ -121,7 +129,15 @@ static void handle_win_key(WPARAM wp)
     else if (wp == VK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
     else if (wp == VK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
     else if (wp == 'G')      mna_ui_on_button(&g_ui, &g_engine, 4u, true);
+    else if (wp == 'H')      mna_ui_on_button(&g_ui, &g_engine, 6u, true);
     else if (wp == 'D')      mna_ui_on_button(&g_ui, &g_engine, 5u, true);
+    else if (wp == 'E') { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct > 15 ? g_ui.acidgen_cfg.density_pct - 5 : 10); g_ui.needs_full_redraw = true; }
+    else if (wp == 'R') { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct < 95 ? g_ui.acidgen_cfg.density_pct + 5 : 100); g_ui.needs_full_redraw = true; }
+    else if (wp == 'T') { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct >= 5 ? g_ui.acidgen_cfg.accent_pct - 5 : 0); g_ui.needs_full_redraw = true; }
+    else if (wp == 'Y') { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct <= 95 ? g_ui.acidgen_cfg.accent_pct + 5 : 100); g_ui.needs_full_redraw = true; }
+    else if (wp == 'U') { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct >= 5 ? g_ui.acidgen_cfg.slide_pct - 5 : 0); g_ui.needs_full_redraw = true; }
+    else if (wp == 'I') { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct <= 95 ? g_ui.acidgen_cfg.slide_pct + 5 : 100); g_ui.needs_full_redraw = true; }
+    else if (wp == 'O') { g_ui.acidgen_cfg.scale = (mna_scale_t)((g_ui.acidgen_cfg.scale + 1) % MNA_SCALE_COUNT); g_ui.needs_full_redraw = true; }
     else if (wp == 'Q')      mna_ui_on_encoder(&g_ui, &g_engine, 4u, -2);
     else if (wp == 'W')      mna_ui_on_encoder(&g_ui, &g_engine, 4u, 2);
     else if (wp == 'A')      mna_ui_on_encoder(&g_ui, &g_engine, 5u, -2);
