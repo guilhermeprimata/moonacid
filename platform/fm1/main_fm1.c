@@ -21,7 +21,7 @@ static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
     uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
     uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
     const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-    uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.track_step[trk_idx] % 16u) : 255u;
+    uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.step_idx[trk_idx] % 16u) : 255u;
 
     /* Keys 14..29 correspond to the first 16 note keys (steps 1..16) */
     for (uint16_t i = 0u; i < 16u; ++i) {

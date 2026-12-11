@@ -29,8 +29,9 @@ int main(int argc, char **argv)
         if (sz <= 0) { fclose(f); return 1; }
         uint8_t *buf = (uint8_t *)malloc((size_t)sz);
         if (!buf) { fclose(f); return 1; }
-        fread(buf, 1, (size_t)sz, f);
+        size_t nread = fread(buf, 1, (size_t)sz, f);
         fclose(f);
+        if (nread != (size_t)sz) { free(buf); return 1; }
         mna_project_t proj;
         bool ok = mna_sysex_decode_project(buf, (size_t)sz, &proj);
         free(buf);
