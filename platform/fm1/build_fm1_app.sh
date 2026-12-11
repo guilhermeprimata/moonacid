@@ -36,7 +36,7 @@ OBJS="$OBJS $OUT/fm1_libc_math.o $OUT/mna_hal_fm1.o $OUT/main_fm1.o"
 
 echo "[3/5] Linking moonacid.elf..."
 "$TC/pi32v2/bin/ld" --gc-sections -e _start -T "$ROOT/platform/fm1/app.ld" $OBJS -o "$OUT/moonacid.elf"
-"$TC/common/bin/size" "$OUT/moonacid.elf"
+"$TC/common/bin/objdump" -h "$OUT/moonacid.elf"
 
 "$TC/common/bin/objcopy" -O binary -j .text     "$OUT/moonacid.elf" "$OUT/text.bin"
 "$TC/common/bin/objcopy" -O binary -j .data     "$OUT/moonacid.elf" "$OUT/data.bin"
