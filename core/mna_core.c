@@ -161,6 +161,10 @@ void mna_engine_process(mna_engine_t *eng, float *out_lr, uint32_t frames)
             float s = sinf(ph) * eng->test_gain;
             out_lr[2u * i]      = s;
             out_lr[2u * i + 1u] = s;
+            if ((i & 3u) == 0u) {
+                eng->scope_buf[eng->scope_pos] = s;
+                eng->scope_pos = (eng->scope_pos + 1u) & (MNA_SCOPE_LEN - 1u);
+            }
             ph += phase_inc;
             if (ph >= MNA_TWO_PI) ph -= MNA_TWO_PI;
         }
@@ -181,5 +185,9 @@ void mna_engine_process(mna_engine_t *eng, float *out_lr, uint32_t frames)
 
         mna_mixer_process_frame(&eng->mixer, k, r, c, h, a, b,
                                 &out_lr[2u * i], &out_lr[2u * i + 1u]);
+        if ((i & 3u) == 0u) {
+            eng->scope_buf[eng->scope_pos] = 0.5f * (out_lr[2u * i] + out_lr[2u * i + 1u]);
+            eng->scope_pos = (eng->scope_pos + 1u) & (MNA_SCOPE_LEN - 1u);
+        }
     }
 }

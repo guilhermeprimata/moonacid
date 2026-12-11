@@ -39,7 +39,14 @@ int main(void)
 
     mna_hal_audio_start(fm1_audio_cb, MNA_DEFAULT_SAMPLE_RATE, 64u, &g_engine);
 
+    uint32_t last_us = mna_hal_time_us();
     for (;;) {
+        uint32_t now_us = mna_hal_time_us();
+        uint32_t dt_ms = (now_us - last_us) / 1000u;
+        if (dt_ms > 0u) {
+            last_us = now_us;
+            mna_ui_tick(&g_ui, dt_ms);
+        }
         mna_input_event_t evt;
         while (mna_hal_input_poll(&evt)) {
             if (evt.type == MNA_EVT_KEY_DOWN) {

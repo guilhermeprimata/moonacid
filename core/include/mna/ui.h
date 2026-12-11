@@ -12,6 +12,8 @@ extern "C" {
 #define MNA_UI_W 240u
 #define MNA_UI_H 240u
 
+#define MNA_SCREENSAVER_TIMEOUT_MS 20000u
+
 typedef enum {
     MNA_PAGE_SPLASH = 0,
     MNA_PAGE_STEPS,
@@ -22,8 +24,11 @@ typedef enum {
     MNA_PAGE_GEN,
     MNA_PAGE_GLOBAL,
     MNA_PAGE_ABOUT,
+    MNA_PAGE_SCREENSAVER,
     MNA_PAGE_COUNT
 } mna_ui_page_t;
+
+#define MNA_PAGE_NAV_END MNA_PAGE_ABOUT
 
 typedef struct {
     uint16_t *fb; /* 240 x 240 RGB565 */
@@ -34,13 +39,15 @@ typedef struct {
 typedef struct {
     mna_gfx_t         gfx;
     mna_ui_page_t     page;
+    mna_ui_page_t     prev_page;
     uint8_t           selected_track; /* 0..5 (source tracks) or 0..7 in mixer */
     uint8_t           selected_step;  /* 0..31 */
     uint8_t           step_page;      /* 0 (1..16) or 1 (17..32) */
     uint8_t           mixer_cursor;   /* 0..7 */
     bool              key_note_mode;  /* false = x0x steps, true = live acid keys */
     bool              needs_full_redraw;
-    uint32_t          splash_ticks;
+    uint32_t          idle_ms;
+    uint32_t          anim_frame;
     mna_acidgen_cfg_t acidgen_cfg;
 } mna_ui_t;
 
@@ -60,6 +67,7 @@ void mna_gfx_draw_qr(mna_gfx_t *g, uint16_t x, uint16_t y, uint8_t scale, const 
 /* UI Controller */
 void mna_ui_init(mna_ui_t *ui, uint16_t *fb);
 void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page);
+void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms);
 void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down);
 void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool down);
 void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t delta);

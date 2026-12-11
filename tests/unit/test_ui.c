@@ -44,13 +44,30 @@ MNA_TEST(test_ui_dirty_rects_and_navigation)
     mna_ui_on_encoder(&ui, &eng, 5u, -3);
     MNA_ASSERT_TRUE(eng.project.dj_filter < dj_before);
 
-    /* Walk through all pages including ABOUT (QR code) */
-    for (int p = (int)MNA_PAGE_STEPS; p < (int)MNA_PAGE_COUNT; ++p) {
+    /* Walk through all navigation pages including ABOUT (QR code) */
+    for (int p = (int)MNA_PAGE_STEPS; p <= (int)MNA_PAGE_NAV_END; ++p) {
         mna_ui_set_page(&ui, (mna_ui_page_t)p);
         mna_ui_render(&ui, &eng);
         MNA_ASSERT_TRUE(ui.gfx.dirty);
         mna_gfx_clear_dirty(&ui.gfx);
     }
+
+    /* 20-second idle -> Oscilloscope screensaver -> wake restores previous page */
+    mna_ui_set_page(&ui, MNA_PAGE_VOICE);
+    mna_ui_tick(&ui, 19900u);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_VOICE);
+
+    mna_ui_tick(&ui, 200u); /* 20100 ms total */
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_SCREENSAVER);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    /* Any touch wakes up back to MNA_PAGE_VOICE without altering step data */
+    uint8_t step2_before = eng.project.banks[0][0].tracks[4].steps[2].active;
+    mna_ui_on_key(&ui, &eng, 2u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_VOICE);
+    MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].steps[2].active, step2_before);
 }
 
 int main(void)

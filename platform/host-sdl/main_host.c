@@ -98,6 +98,7 @@ int main(int argc, char **argv)
                 handle_sdl_key(e.key.keysym.sym);
             }
         }
+        mna_ui_tick(&g_ui, 16u);
         host_ui_step_render(fb);
         SDL_UpdateTexture(tex, NULL, fb, (int)(MNA_DISP_W * sizeof(uint16_t)));
         SDL_RenderClear(ren);
@@ -210,6 +211,7 @@ int main(int argc, char **argv)
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
         }
+        mna_ui_tick(&g_ui, 16u);
         host_ui_step_render(fb);
         StretchDIBits(hdc, 0, 0, 480, 480, 0, 0, MNA_DISP_W, MNA_DISP_H,
                       fb, (BITMAPINFO *)&bmi, DIB_RGB_COLORS, SRCCOPY);

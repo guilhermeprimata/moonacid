@@ -79,6 +79,7 @@ static void web_frame(void)
             }
         }
     }
+    mna_ui_tick(&g_ui, 33u);
     mna_ui_render(&g_ui, &g_engine);
     if (g_ui.gfx.dirty) {
         uint16_t *fb = mna_hal_display_framebuffer();

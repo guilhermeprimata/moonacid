@@ -26,6 +26,7 @@ typedef struct {
 } mna_cmd_t;
 
 #define MNA_CMD_QUEUE_CAP 64u
+#define MNA_SCOPE_LEN     128u
 
 typedef struct {
     uint32_t         sample_rate;
@@ -39,6 +40,10 @@ typedef struct {
     mna_acid_voice_t acid[2];
     mna_drums_kit_t  drums;
     mna_mixer_t      mixer;
+
+    /* Lock-free oscilloscope capture buffer (written by audio, read by UI) */
+    float            scope_buf[MNA_SCOPE_LEN];
+    uint32_t         scope_pos;
 
     mna_spsc_t       cmd_queue;
     mna_cmd_t        cmd_storage[MNA_CMD_QUEUE_CAP];
