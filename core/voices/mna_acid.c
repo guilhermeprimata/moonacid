@@ -129,14 +129,15 @@ float mna_acid_tick(mna_acid_voice_t *v)
     float freq = mna_midi_to_hz(v->curr_midi + v->params.tuning_semi);
     mna_osc_set_freq(&v->osc, freq, v->sample_rate);
 
-    /* 2. Oscillator: saw or characteristic clipped-saw square (single phase advance) */
+    /* 2. Oscillator: warm 303-style saw or asymmetric comparator square derived from saw */
+    float raw_saw = mna_osc_tick(&v->osc, MNA_WAVE_SAW);
     float osc_out;
     if (v->params.waveform == MNA_ACID_WAVE_SQUARE) {
-        float sq = mna_osc_tick(&v->osc, MNA_WAVE_SQUARE);
-        /* Slight asymmetric waveshaping characteristic of acid square */
-        osc_out = mna_fast_tanhf((sq + 0.12f) * 1.25f) - 0.10f;
+        /* 303-style square: asymmetrical saturation of the saw core (~42% pulse width, warm even harmonics) */
+        osc_out = mna_fast_tanhf((raw_saw - 0.16f) * 4.2f) + 0.12f;
     } else {
-        osc_out = mna_osc_tick(&v->osc, MNA_WAVE_SAW);
+        /* Slight analog saw curvature */
+        osc_out = mna_fast_tanhf(raw_saw * 1.18f);
     }
 
     /* 3. Envelopes + Accent Sweep Capacitor */
@@ -154,17 +155,19 @@ float mna_acid_tick(mna_acid_voice_t *v)
         base_cut *= track_ratio;
     }
 
-    float mod_oct = (meg * env_mod * 4.5f) + (v->accent_sweep_cap * v->params.accent_amt * 2.2f);
+    float mod_oct = (meg * env_mod * 4.8f) + (v->accent_sweep_cap * v->params.accent_amt * 2.4f);
     float eff_cutoff = mna_clampf(base_cut * powf(2.0f, mod_oct), 30.0f, v->sample_rate * 0.42f);
 
-    /* 4. Diode Ladder Filter */
+    /* 4. Diode Ladder Filter with resonance low-end body compensation & warm drive */
+    v->filter.drive = 1.25f + reso * 0.65f;
     mna_diode_set(&v->filter, eff_cutoff, reso, v->sample_rate);
-    float filt_out = mna_diode_tick(&v->filter, osc_out * 0.7f);
+    float filt_in = osc_out * (0.85f + reso * 0.35f);
+    float filt_out = mna_diode_tick(&v->filter, filt_in);
 
-    /* 5. VCA + Dedicated 2x Oversampled Overdrive + DC Block */
+    /* 5. VCA + Warm 2x Oversampled Analog Overdrive + DC Block */
     float vca_out = filt_out * amp * v->accent_vca_boost;
-    float od_gain = 1.0f + drive * 6.5f;
+    float od_gain = 1.35f + drive * 7.5f;
     float out = mna_os2x_process(&v->os2x, vca_out, acid_overdrive_nl, od_gain, NULL);
     out = mna_onepole_hp(&v->dc_block, out);
-    return mna_clampf(out * 0.65f, -1.5f, 1.5f);
+    return mna_clampf(out * 0.78f, -1.5f, 1.5f);
 }

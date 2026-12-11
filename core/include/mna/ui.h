@@ -22,6 +22,7 @@ typedef enum {
     MNA_PAGE_FX,
     MNA_PAGE_SONG,
     MNA_PAGE_GEN,
+    MNA_PAGE_RAND,
     MNA_PAGE_GLOBAL,
     MNA_PAGE_ABOUT,
     MNA_PAGE_SCREENSAVER,
@@ -44,6 +45,8 @@ typedef struct {
     uint8_t           selected_step;  /* 0..31 */
     uint8_t           step_page;      /* 0 (1..16) or 1 (17..32) */
     uint8_t           mixer_cursor;   /* 0..7 */
+    uint8_t           rand_cursor;    /* 0..7 */
+    uint8_t           rand_mix_pct[MNA_CH_COUNT]; /* 0..100% per channel */
     bool              key_note_mode;  /* false = x0x steps, true = live acid keys */
     bool              needs_full_redraw;
     uint32_t          idle_ms;

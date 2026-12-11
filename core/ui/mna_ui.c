@@ -19,7 +19,7 @@
 #define C_DARKPAD 0x18A6u /* Inactive pad fill */
 
 static const char *k_page_names[MNA_PAGE_COUNT] = {
-    "SPLASH", "STEPS", "VOICE", "MIXER", "FX", "SONG", "GEN", "GLOBAL", "ABOUT", "SCOPE"
+    "SPLASH", "STEPS", "VOICE", "MIXER", "FX", "SONG", "GEN", "RAND", "GLOBAL", "ABOUT", "SCOPE"
 };
 
 static const char *k_scale_names[MNA_SCALE_COUNT] = {
@@ -89,6 +89,10 @@ void mna_ui_init(mna_ui_t *ui, uint16_t *fb)
     ui->acidgen_cfg.tie_pct = 15u;
     ui->acidgen_cfg.octave_span = 2u;
     ui->acidgen_cfg.seed = 0x303909u;
+    for (int i = 0; i < MNA_CH_COUNT; ++i) {
+        ui->rand_mix_pct[i] = 50u;
+    }
+    ui->rand_cursor = 6u; /* ACID A */
 }
 
 void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page)
@@ -208,6 +212,26 @@ void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool dow
             ui->needs_full_redraw = true;
         }
         break;
+    case 7: /* Toggle ACID waveform SAW <-> SQUARE */
+        {
+            int ai = (ui->selected_track == 5u) ? 1 : 0;
+            eng->project.acid_params[ai].waveform =
+                (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
+                ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
+            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+            mna_engine_post_cmd(eng, &cmd);
+            ui->needs_full_redraw = true;
+        }
+        break;
+    case 8: /* Apply per-channel Randomize Mix (RAND page faders) */
+        {
+            ui->acidgen_cfg.seed += 31337u;
+            mna_randmix_apply(&eng->project, ui->rand_mix_pct, ui->acidgen_cfg.seed);
+            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+            mna_engine_post_cmd(eng, &cmd);
+            ui->needs_full_redraw = true;
+        }
+        break;
     default:
         break;
     }
@@ -255,6 +279,31 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
         mna_engine_post_cmd(eng, &cmd);
         ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_VOICE && ui->selected_track >= 4u) {
+        int ai = ui->selected_track - 4;
+        if (enc_id == 0u) {
+            eng->project.acid_params[ai].waveform =
+                (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
+                ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
+        } else if (enc_id == 1u) {
+            float r = eng->project.acid_params[ai].resonance + (float)delta * 0.03f;
+            if (r < 0.0f) r = 0.0f;
+            if (r > 1.0f) r = 1.0f;
+            eng->project.acid_params[ai].resonance = r;
+        } else if (enc_id == 2u) {
+            float em = eng->project.acid_params[ai].env_mod + (float)delta * 0.03f;
+            if (em < 0.0f) em = 0.0f;
+            if (em > 1.0f) em = 1.0f;
+            eng->project.acid_params[ai].env_mod = em;
+        } else if (enc_id == 3u) {
+            float od = eng->project.acid_params[ai].overdrive + (float)delta * 0.04f;
+            if (od < 0.0f) od = 0.0f;
+            if (od > 1.0f) od = 1.0f;
+            eng->project.acid_params[ai].overdrive = od;
+        }
+        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+        mna_engine_post_cmd(eng, &cmd);
+        ui->needs_full_redraw = true;
     } else if (ui->page == MNA_PAGE_GEN) {
         int step5 = (delta > 0) ? 5 : -5;
         if (enc_id == 0u) {
@@ -270,6 +319,17 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
             int sc = ((int)ui->acidgen_cfg.scale + (delta > 0 ? 1 : -1)) % (int)MNA_SCALE_COUNT;
             if (sc < 0) sc += (int)MNA_SCALE_COUNT;
             ui->acidgen_cfg.scale = (mna_scale_t)sc;
+        }
+        ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_RAND) {
+        if (enc_id == 0u) {
+            int nc = ((int)ui->rand_cursor + (delta > 0 ? 1 : -1)) % (int)MNA_CH_COUNT;
+            if (nc < 0) nc += (int)MNA_CH_COUNT;
+            ui->rand_cursor = (uint8_t)nc;
+        } else if (enc_id == 1u) {
+            int step5 = (delta > 0) ? 5 : -5;
+            int v = (int)ui->rand_mix_pct[ui->rand_cursor] + step5;
+            ui->rand_mix_pct[ui->rand_cursor] = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
         }
         ui->needs_full_redraw = true;
     }
@@ -483,11 +543,17 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
                 if (fy > 112) fy = 112;
                 mna_gfx_fill_rect(g, x, (uint16_t)fy, 2u, 2u, C_ACID);
             }
-            snprintf(buf, sizeof(buf), "CUT:%dHZ", (int)eng->project.acid_params[ai].cutoff_hz);
-            mna_gfx_draw_text(g, 14u, 128u, buf, C_CYAN, C_BG, 1u);
-            snprintf(buf, sizeof(buf), "RES:%d%%  OD:%d%%",
-                     (int)(res * 100.0f), (int)(eng->project.acid_params[ai].overdrive * 100.0f));
-            mna_gfx_draw_text(g, 14u, 148u, buf, C_MAGENTA, C_BG, 1u);
+            snprintf(buf, sizeof(buf), "CUT:%dHZ  WAVE:%s",
+                     (int)eng->project.acid_params[ai].cutoff_hz,
+                     eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE ? "SQR" : "SAW");
+            mna_gfx_draw_text(g, 14u, 126u, buf, C_CYAN, C_BG, 1u);
+            snprintf(buf, sizeof(buf), "RES:%d%%  ENV:%d%%  OD:%d%%",
+                     (int)(res * 100.0f),
+                     (int)(eng->project.acid_params[ai].env_mod * 100.0f),
+                     (int)(eng->project.acid_params[ai].overdrive * 100.0f));
+            mna_gfx_draw_text(g, 14u, 146u, buf, C_MAGENTA, C_BG, 1u);
+            mna_gfx_draw_text(g, 14u, 174u, "J / ENC0: SWITCH SAW/SQR", C_ACID, C_BG, 1u);
+            mna_gfx_draw_text(g, 14u, 194u, eng->project.acid_params[ai].filter_18db ? "FILTER: 18DB DIODE" : "FILTER: 24DB DIODE", C_MUTED, C_BG, 1u);
         } else {
             const char *st_str = "808-STYLE";
             if (ui->selected_track == 0u && eng->project.kick_params.style == MNA_STYLE_909) st_str = "909-STYLE";
@@ -551,6 +617,26 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_draw_text(g, 22u, 212u, "MUTATE [G]", C_BG, C_ACID, 1u);
         mna_gfx_fill_rect(g, 124u, 206u, 106u, 20u, C_MAGENTA);
         mna_gfx_draw_text(g, 132u, 212u, "GENERATE[H]", C_TXT, C_MAGENTA, 1u);
+    } else if (ui->page == MNA_PAGE_RAND) {
+        mna_gfx_draw_text(g, 8u, 28u, "RANDOMIZE MIX FADERS", C_CYAN, C_BG, 1u);
+        for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
+            uint16_t y = (uint16_t)(42u + ch * 21u);
+            uint16_t col = (ch >= 6) ? (ch == 6 ? C_ACID : C_MAGENTA) : ((ch >= 3) ? C_PURPLE : C_CYAN);
+            bool sel = (ch == (int)ui->rand_cursor);
+            if (sel) {
+                mna_gfx_draw_rect(g, 4u, (uint16_t)(y - 1u), 232u, 18u, C_TXT);
+            }
+            mna_gfx_draw_text(g, 8u, (uint16_t)(y + 4u), k_ch_names[ch], sel ? C_TXT : col, C_BG, 1u);
+            mna_gfx_draw_rect(g, 74u, (uint16_t)(y + 3u), 104u, 11u, col);
+            uint16_t fw = (uint16_t)(ui->rand_mix_pct[ch]);
+            if (fw > 100u) fw = 100u;
+            mna_gfx_fill_rect(g, 76u, (uint16_t)(y + 5u), fw, 7u, col);
+            char pbuf[8];
+            snprintf(pbuf, sizeof(pbuf), "%3d%%", (int)ui->rand_mix_pct[ch]);
+            mna_gfx_draw_text(g, 184u, (uint16_t)(y + 4u), pbuf, sel ? C_ACID : C_TXT, C_BG, 1u);
+        }
+        mna_gfx_fill_rect(g, 10u, 214u, 220u, 18u, C_MAGENTA);
+        mna_gfx_draw_text(g, 42u, 219u, "APPLY RANDOM MIX [K]", C_TXT, C_MAGENTA, 1u);
     } else if (ui->page == MNA_PAGE_GLOBAL) {
         mna_gfx_draw_text(g, 12u, 44u, "GLOBAL & MIDI CLOCK", C_CYAN, C_BG, 1u);
         mna_gfx_draw_text(g, 12u, 68u, "X0X-STYLE SEQUENCER", C_ACID, C_BG, 1u);

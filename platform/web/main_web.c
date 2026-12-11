@@ -45,6 +45,14 @@ void mna_web_set_acidgen(int density, int accent, int slide, int scale)
 }
 
 EMSCRIPTEN_KEEPALIVE
+void mna_web_set_randmix(int ch, int pct)
+{
+    if (ch < 0 || ch >= (int)MNA_CH_COUNT) return;
+    g_ui.rand_mix_pct[ch] = (uint8_t)(pct < 0 ? 0 : (pct > 100 ? 100 : pct));
+    g_ui.needs_full_redraw = true;
+}
+
+EMSCRIPTEN_KEEPALIVE
 int mna_web_get_sysex_max(void)
 {
     return (int)MNA_SYSEX_MAX_BYTES;

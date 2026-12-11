@@ -78,6 +78,9 @@ typedef struct {
 void mna_acidgen_generate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg);
 void mna_acidgen_mutate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg, uint8_t amount_pct);
 
+/* Per-channel dosage randomization (0% = keep all, 50% = half/half blend, 100% = full new) */
+void mna_randmix_apply(mna_project_t *proj, const uint8_t ch_pct[MNA_CH_COUNT], uint32_t seed);
+
 /* --- MIDI Clock Sync --- */
 typedef void (*mna_midi_tx_fn)(int port, uint8_t byte, void *user);
 

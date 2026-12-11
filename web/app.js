@@ -7,6 +7,26 @@
     stepGrid.appendChild(b);
   }
 
+  const randDiv = document.getElementById('rand-faders');
+  if (randDiv) {
+    const chNames = ['1:Drums', '2:Kick', '3:Elsek', '4:Ride', '5:Clap', '6:Hats', '7:AcidA', '8:AcidB'];
+    chNames.forEach((nm, idx) => {
+      const lbl = document.createElement('label');
+      lbl.style.fontSize = '0.75rem';
+      lbl.textContent = nm + ' ';
+      const inp = document.createElement('input');
+      inp.type = 'range'; inp.min = '0'; inp.max = '100'; inp.value = '50';
+      inp.style.width = '75px';
+      inp.oninput = () => {
+        if (window.Module && Module._mna_web_set_randmix) {
+          Module._mna_web_set_randmix(idx, parseInt(inp.value, 10));
+        }
+      };
+      lbl.appendChild(inp);
+      randDiv.appendChild(lbl);
+    });
+  }
+
   window.mnaBtn = (id) => {
     if (window.Module && Module._mna_web_btn) Module._mna_web_btn(id);
   };

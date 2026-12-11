@@ -40,7 +40,13 @@ static void handle_sdl_key(SDL_Keycode sym)
     else if (sym == SDLK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
     else if (sym == SDLK_g)     mna_ui_on_button(&g_ui, &g_engine, 4u, true);
     else if (sym == SDLK_h)     mna_ui_on_button(&g_ui, &g_engine, 6u, true);
+    else if (sym == SDLK_j)     mna_ui_on_button(&g_ui, &g_engine, 7u, true);
+    else if (sym == SDLK_k)     mna_ui_on_button(&g_ui, &g_engine, 8u, true);
     else if (sym == SDLK_d)     mna_ui_on_button(&g_ui, &g_engine, 5u, true);
+    else if (sym == SDLK_UP)    mna_ui_on_encoder(&g_ui, &g_engine, 0u, -1);
+    else if (sym == SDLK_DOWN)  mna_ui_on_encoder(&g_ui, &g_engine, 0u, 1);
+    else if (sym == SDLK_MINUS) mna_ui_on_encoder(&g_ui, &g_engine, 1u, -1);
+    else if (sym == SDLK_EQUALS) mna_ui_on_encoder(&g_ui, &g_engine, 1u, 1);
     else if (sym == SDLK_e) { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct > 15 ? g_ui.acidgen_cfg.density_pct - 5 : 10); g_ui.needs_full_redraw = true; }
     else if (sym == SDLK_r) { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct < 95 ? g_ui.acidgen_cfg.density_pct + 5 : 100); g_ui.needs_full_redraw = true; }
     else if (sym == SDLK_t) { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct >= 5 ? g_ui.acidgen_cfg.accent_pct - 5 : 0); g_ui.needs_full_redraw = true; }
@@ -131,7 +137,13 @@ static void handle_win_key(WPARAM wp)
     else if (wp == VK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
     else if (wp == 'G')      mna_ui_on_button(&g_ui, &g_engine, 4u, true);
     else if (wp == 'H')      mna_ui_on_button(&g_ui, &g_engine, 6u, true);
+    else if (wp == 'J')      mna_ui_on_button(&g_ui, &g_engine, 7u, true);
+    else if (wp == 'K')      mna_ui_on_button(&g_ui, &g_engine, 8u, true);
     else if (wp == 'D')      mna_ui_on_button(&g_ui, &g_engine, 5u, true);
+    else if (wp == VK_UP)    mna_ui_on_encoder(&g_ui, &g_engine, 0u, -1);
+    else if (wp == VK_DOWN)  mna_ui_on_encoder(&g_ui, &g_engine, 0u, 1);
+    else if (wp == VK_OEM_MINUS) mna_ui_on_encoder(&g_ui, &g_engine, 1u, -1);
+    else if (wp == VK_OEM_PLUS)  mna_ui_on_encoder(&g_ui, &g_engine, 1u, 1);
     else if (wp == 'E') { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct > 15 ? g_ui.acidgen_cfg.density_pct - 5 : 10); g_ui.needs_full_redraw = true; }
     else if (wp == 'R') { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct < 95 ? g_ui.acidgen_cfg.density_pct + 5 : 100); g_ui.needs_full_redraw = true; }
     else if (wp == 'T') { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct >= 5 ? g_ui.acidgen_cfg.accent_pct - 5 : 0); g_ui.needs_full_redraw = true; }

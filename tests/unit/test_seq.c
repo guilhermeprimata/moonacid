@@ -108,6 +108,19 @@ MNA_TEST(test_seq_elektron_conditions_and_acidgen)
         MNA_ASSERT_EQ_INT(t1.steps[i].accent, 0);
         MNA_ASSERT_EQ_INT(t1.steps[i].slide, 1);
     }
+
+    /* Per-channel Randomize Mix faders: 0% keeps exact project, 100% creates new */
+    mna_project_t p_orig, p_zero, p_full;
+    mna_project_init_defaults(&p_orig);
+    p_zero = p_orig;
+    p_full = p_orig;
+    uint8_t zeros[MNA_CH_COUNT] = { 0,0,0,0,0,0,0,0 };
+    uint8_t fulls[MNA_CH_COUNT] = { 100,100,100,100,100,100,100,100 };
+    mna_randmix_apply(&p_zero, zeros, 777u);
+    MNA_ASSERT_EQ_INT(memcmp(&p_orig, &p_zero, sizeof(p_orig)), 0);
+
+    mna_randmix_apply(&p_full, fulls, 777u);
+    MNA_ASSERT_TRUE(memcmp(&p_orig, &p_full, sizeof(p_orig)) != 0);
 }
 
 static uint8_t g_midi_bytes[64];
