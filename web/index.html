@@ -216,9 +216,12 @@
   </section>
 
   <script>
-    var Module = { canvas: document.getElementById('canvas') };
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      locateFile: function (path) { return 'wasm/' + path + '?v=3'; }
+    };
   </script>
-  <script src="app.js?v=2"></script>
-  <script async src="wasm/moonacid.js?v=2"></script>
+  <script src="app.js?v=3"></script>
+  <script async src="wasm/moonacid.js?v=3"></script>
 </body>
 </html>

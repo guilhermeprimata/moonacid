@@ -669,16 +669,38 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         }
     } else if (ui->page == MNA_PAGE_MIXER) {
         for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
-            uint16_t y = (uint16_t)(30u + ch * 24u);
+            uint16_t y = (uint16_t)(28u + ch * 23u);
             uint16_t col = (ch >= 6) ? (ch == 6 ? C_ACID : C_MAGENTA) : ((ch >= 3) ? C_PURPLE : C_CYAN);
-            mna_gfx_draw_text(g, 8u, (uint16_t)(y + 6u), k_ch_names[ch], col, C_BG, 1u);
-            mna_gfx_draw_rect(g, 74u, (uint16_t)(y + 4u), 130u, 12u, C_MUTED);
-            uint16_t bar = (uint16_t)(eng->project.mixer_strips[ch].volume * 105.0f);
-            if (bar > 126u) bar = 126u;
-            mna_gfx_fill_rect(g, 76u, (uint16_t)(y + 6u), bar, 8u, eng->project.mixer_strips[ch].mute ? C_AMBER : col);
-            if (ch == 2 || ch == 6 || ch == 7) {
-                mna_gfx_draw_text(g, 210u, (uint16_t)(y + 6u), "SC", C_AMBER, C_BG, 1u);
+            bool sel = (ch == (int)ui->mixer_cursor);
+            uint16_t row_bg = sel ? C_PANEL : C_BG;
+            if (sel) {
+                mna_gfx_fill_rect(g, 4u, y, 232u, 20u, C_PANEL);
+                mna_gfx_draw_rect(g, 3u, y, 234u, 20u, C_TXT);
+                mna_gfx_fill_rect(g, 4u, (uint16_t)(y + 1u), 3u, 18u, C_ACID);
             }
+            mna_gfx_draw_text(g, 10u, (uint16_t)(y + 6u), k_ch_names[ch], sel ? C_TXT : col, row_bg, 1u);
+            mna_gfx_draw_rect(g, 76u, (uint16_t)(y + 4u), 124u, 12u, sel ? C_TXT : C_MUTED);
+            uint16_t bar = (uint16_t)(eng->project.mixer_strips[ch].volume * 100.0f);
+            if (bar > 120u) bar = 120u;
+            mna_gfx_fill_rect(g, 78u, (uint16_t)(y + 6u), bar, 8u, eng->project.mixer_strips[ch].mute ? C_AMBER : col);
+            if (eng->project.mixer_strips[ch].mute) {
+                mna_gfx_draw_text(g, 206u, (uint16_t)(y + 6u), "MUT", C_AMBER, row_bg, 1u);
+            } else if (ch == 2 || ch == 6 || ch == 7) {
+                mna_gfx_draw_text(g, 206u, (uint16_t)(y + 6u), "SC", C_AMBER, row_bg, 1u);
+            }
+        }
+        /* Active channel detail bar */
+        {
+            uint8_t sc_ch = ui->mixer_cursor % MNA_CH_COUNT;
+            char sbuf[40];
+            snprintf(sbuf, sizeof(sbuf), ">%s V:%3d%% %s SC:%2d%%",
+                     k_ch_names[sc_ch],
+                     (int)(eng->project.mixer_strips[sc_ch].volume * 100.0f + 0.5f),
+                     eng->project.mixer_strips[sc_ch].mute ? "MUTE" : "ON  ",
+                     (int)(eng->project.sc_to_acid_a * 100.0f + 0.5f));
+            mna_gfx_fill_rect(g, 4u, 216u, 232u, 18u, C_PANEL);
+            mna_gfx_draw_rect(g, 4u, 216u, 232u, 18u, C_CYAN);
+            mna_gfx_draw_text(g, 8u, 221u, sbuf, C_ACID, C_PANEL, 1u);
         }
     } else if (ui->page == MNA_PAGE_FX) {
         char buf[40];
