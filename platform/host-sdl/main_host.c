@@ -16,13 +16,12 @@ static mna_ui_t     g_ui;
 
 static void host_audio_cb(float *out_lr, uint32_t frames, void *user)
 {
-    mna_engine_t *eng = (mna_engine_t *)user;
-    mna_engine_process(eng, out_lr, frames);
+    mna_engine_process((mna_engine_t *)user, out_lr, frames);
 }
 
-static void draw_placeholder_splash(uint16_t *fb)
+static void host_ui_step_render(uint16_t *fb)
 {
-    mna_ui_init(&g_ui, fb);
+    (void)fb;
     mna_ui_render(&g_ui, &g_engine);
     if (g_ui.gfx.dirty) {
         mna_hal_display_flush_rect(g_ui.gfx.dx0, g_ui.gfx.dy0,
@@ -33,6 +32,29 @@ static void draw_placeholder_splash(uint16_t *fb)
 }
 
 #if defined(MNA_USE_SDL2)
+static void handle_sdl_key(SDL_Keycode sym)
+{
+    if (sym == SDLK_SPACE) mna_ui_on_button(&g_ui, &g_engine, 0u, true);
+    else if (sym == SDLK_RIGHT) mna_ui_on_button(&g_ui, &g_engine, 1u, true);
+    else if (sym == SDLK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
+    else if (sym == SDLK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
+    else if (sym == SDLK_g)     mna_ui_on_button(&g_ui, &g_engine, 4u, true);
+    else if (sym == SDLK_d)     mna_ui_on_button(&g_ui, &g_engine, 5u, true);
+    else if (sym == SDLK_q)     mna_ui_on_encoder(&g_ui, &g_engine, 4u, -2);
+    else if (sym == SDLK_w)     mna_ui_on_encoder(&g_ui, &g_engine, 4u, 2);
+    else if (sym == SDLK_a)     mna_ui_on_encoder(&g_ui, &g_engine, 5u, -2);
+    else if (sym == SDLK_s)     mna_ui_on_encoder(&g_ui, &g_engine, 5u, 2);
+    else if (sym >= SDLK_1 && sym <= SDLK_8) mna_ui_on_key(&g_ui, &g_engine, (uint16_t)(sym - SDLK_1), true);
+    else if (sym == SDLK_z)     mna_ui_on_key(&g_ui, &g_engine, 8u, true);
+    else if (sym == SDLK_x)     mna_ui_on_key(&g_ui, &g_engine, 9u, true);
+    else if (sym == SDLK_c)     mna_ui_on_key(&g_ui, &g_engine, 10u, true);
+    else if (sym == SDLK_v)     mna_ui_on_key(&g_ui, &g_engine, 11u, true);
+    else if (sym == SDLK_b)     mna_ui_on_key(&g_ui, &g_engine, 12u, true);
+    else if (sym == SDLK_n)     mna_ui_on_key(&g_ui, &g_engine, 13u, true);
+    else if (sym == SDLK_m)     mna_ui_on_key(&g_ui, &g_engine, 14u, true);
+    else if (sym == SDLK_COMMA) mna_ui_on_key(&g_ui, &g_engine, 15u, true);
+}
+
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
@@ -53,7 +75,8 @@ int main(int argc, char **argv)
                                          MNA_DISP_W, MNA_DISP_H);
 
     uint16_t *fb = mna_hal_display_framebuffer();
-    draw_placeholder_splash(fb);
+    mna_ui_init(&g_ui, fb);
+    host_ui_step_render(fb);
 
     mna_hal_audio_start(host_audio_cb, MNA_DEFAULT_SAMPLE_RATE, 256u, &g_engine);
 
@@ -63,13 +86,11 @@ int main(int argc, char **argv)
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) {
                 running = false;
-            } else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE) {
-                static bool on = true;
-                on = !on;
-                mna_cmd_t cmd = { .type = MNA_CMD_SET_TEST_TONE, .fval = 0.0f, .uval = on ? 1u : 0u };
-                mna_engine_post_cmd(&g_engine, &cmd);
+            } else if (e.type == SDL_KEYDOWN) {
+                handle_sdl_key(e.key.keysym.sym);
             }
         }
+        host_ui_step_render(fb);
         SDL_UpdateTexture(tex, NULL, fb, (int)(MNA_DISP_W * sizeof(uint16_t)));
         SDL_RenderClear(ren);
         SDL_RenderCopy(ren, tex, NULL, NULL);
@@ -93,6 +114,29 @@ typedef struct {
 
 static volatile bool g_running = true;
 
+static void handle_win_key(WPARAM wp)
+{
+    if (wp == VK_SPACE) mna_ui_on_button(&g_ui, &g_engine, 0u, true);
+    else if (wp == VK_RIGHT) mna_ui_on_button(&g_ui, &g_engine, 1u, true);
+    else if (wp == VK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
+    else if (wp == VK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
+    else if (wp == 'G')      mna_ui_on_button(&g_ui, &g_engine, 4u, true);
+    else if (wp == 'D')      mna_ui_on_button(&g_ui, &g_engine, 5u, true);
+    else if (wp == 'Q')      mna_ui_on_encoder(&g_ui, &g_engine, 4u, -2);
+    else if (wp == 'W')      mna_ui_on_encoder(&g_ui, &g_engine, 4u, 2);
+    else if (wp == 'A')      mna_ui_on_encoder(&g_ui, &g_engine, 5u, -2);
+    else if (wp == 'S')      mna_ui_on_encoder(&g_ui, &g_engine, 5u, 2);
+    else if (wp >= '1' && wp <= '8') mna_ui_on_key(&g_ui, &g_engine, (uint16_t)(wp - '1'), true);
+    else if (wp == 'Z')      mna_ui_on_key(&g_ui, &g_engine, 8u, true);
+    else if (wp == 'X')      mna_ui_on_key(&g_ui, &g_engine, 9u, true);
+    else if (wp == 'C')      mna_ui_on_key(&g_ui, &g_engine, 10u, true);
+    else if (wp == 'V')      mna_ui_on_key(&g_ui, &g_engine, 11u, true);
+    else if (wp == 'B')      mna_ui_on_key(&g_ui, &g_engine, 12u, true);
+    else if (wp == 'N')      mna_ui_on_key(&g_ui, &g_engine, 13u, true);
+    else if (wp == 'M')      mna_ui_on_key(&g_ui, &g_engine, 14u, true);
+    else if (wp == VK_OEM_COMMA) mna_ui_on_key(&g_ui, &g_engine, 15u, true);
+}
+
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_DESTROY || msg == WM_CLOSE) {
@@ -100,11 +144,9 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         PostQuitMessage(0);
         return 0;
     }
-    if (msg == WM_KEYDOWN && wp == VK_SPACE) {
-        static bool on = true;
-        on = !on;
-        mna_cmd_t cmd = { .type = MNA_CMD_SET_TEST_TONE, .fval = 0.0f, .uval = on ? 1u : 0u };
-        mna_engine_post_cmd(&g_engine, &cmd);
+    if (msg == WM_KEYDOWN) {
+        handle_win_key(wp);
+        return 0;
     }
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
@@ -129,7 +171,8 @@ int main(int argc, char **argv)
                               NULL, NULL, wc.hInstance, NULL);
 
     uint16_t *fb = mna_hal_display_framebuffer();
-    draw_placeholder_splash(fb);
+    mna_ui_init(&g_ui, fb);
+    host_ui_step_render(fb);
     mna_hal_audio_start(host_audio_cb, MNA_DEFAULT_SAMPLE_RATE, 256u, &g_engine);
 
     rgb565_bmi_t bmi;
@@ -151,6 +194,7 @@ int main(int argc, char **argv)
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
         }
+        host_ui_step_render(fb);
         StretchDIBits(hdc, 0, 0, 480, 480, 0, 0, MNA_DISP_W, MNA_DISP_H,
                       fb, (BITMAPINFO *)&bmi, DIB_RGB_COLORS, SRCCOPY);
         Sleep(16);
@@ -163,7 +207,8 @@ int main(int argc, char **argv)
 int main(void)
 {
     mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
-    draw_placeholder_splash(mna_hal_display_framebuffer());
+    mna_ui_init(&g_ui, mna_hal_display_framebuffer());
+    host_ui_step_render(mna_hal_display_framebuffer());
     printf("MOONACID headless host initialized (no video backend).\n");
     return 0;
 }
