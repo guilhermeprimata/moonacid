@@ -69,7 +69,7 @@ $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
     -c "$BSP/loader/loader.c" -o "$OUT/loader.o"
 "$TC/pi32v2/bin/ld" --gc-sections -e _start -T "$BSP/loader/loader.ld" \
     "$OUT/crt0_ldr.o" "$OUT/loader.o" -o "$OUT/loader.elf"
-"$TC/common/bin/objcopy" -O binary "$OUT/loader.elf" "$OUT/ota.bin"
+"$TC/common/bin/objcopy" -O binary -j .text "$OUT/loader.elf" "$OUT/ota.bin"
 
 echo "[5/5] Packaging build/moonacid.fwsc..."
 AC79_SDK="$SDK" python3 "$BSP/tools/fm1pkg.py" \
