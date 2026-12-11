@@ -16,21 +16,65 @@ static void web_audio_cb(float *out_lr, uint32_t frames, void *user)
     mna_engine_process((mna_engine_t *)user, out_lr, frames);
 }
 
+static void unlock_audio(void)
+{
+    SDL_PauseAudioDevice(2, 0);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void mna_web_wake(void)
+{
+    unlock_audio();
+    g_ui.idle_ms = 0u;
+    if (g_ui.page == MNA_PAGE_SPLASH) {
+        mna_ui_set_page(&g_ui, MNA_PAGE_STEPS);
+    } else if (g_ui.page == MNA_PAGE_SCREENSAVER) {
+        mna_ui_set_page(&g_ui, g_ui.prev_page);
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
+void mna_web_set_page(int page_id)
+{
+    unlock_audio();
+    if (page_id >= (int)MNA_PAGE_STEPS && page_id <= (int)MNA_PAGE_NAV_END) {
+        mna_ui_set_page(&g_ui, (mna_ui_page_t)page_id);
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
+void mna_web_set_master(float gain)
+{
+    unlock_audio();
+    if (gain < 0.0f) gain = 0.0f;
+    if (gain > 1.5f) gain = 1.5f;
+    g_engine.mixer.master.master_gain = gain;
+}
+
 EMSCRIPTEN_KEEPALIVE
 void mna_web_btn(int btn_id)
 {
+    unlock_audio();
     mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
 }
 
 EMSCRIPTEN_KEEPALIVE
 void mna_web_key(int key_id)
 {
+    unlock_audio();
     mna_ui_on_key(&g_ui, &g_engine, (uint16_t)key_id, true);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void mna_web_key_up(int key_id)
+{
+    mna_ui_on_key(&g_ui, &g_engine, (uint16_t)key_id, false);
 }
 
 EMSCRIPTEN_KEEPALIVE
 void mna_web_enc(int enc_id, int delta)
 {
+    unlock_audio();
     mna_ui_on_encoder(&g_ui, &g_engine, (uint16_t)enc_id, (int16_t)delta);
 }
 
@@ -50,6 +94,41 @@ void mna_web_set_randmix(int ch, int pct)
     if (ch < 0 || ch >= (int)MNA_CH_COUNT) return;
     g_ui.rand_mix_pct[ch] = (uint8_t)(pct < 0 ? 0 : (pct > 100 ? 100 : pct));
     g_ui.needs_full_redraw = true;
+}
+
+/* Fill out[10] with live panel LED/HUD state for the realistic FM-1 web hardware */
+EMSCRIPTEN_KEEPALIVE
+void mna_web_get_state(int32_t *out)
+{
+    if (!out) return;
+    uint8_t b = g_engine.project.active_bank % MNA_MAX_BANKS;
+    uint8_t p = g_engine.project.active_pattern % MNA_PATTERNS_PER_BANK;
+    uint8_t trk_idx = g_ui.selected_track % MNA_NUM_TRACKS;
+    const mna_track_t *trk = &g_engine.project.banks[b][p].tracks[trk_idx];
+
+    uint32_t act_mask = 0u, acc_mask = 0u, sld_mask = 0u;
+    for (uint32_t i = 0u; i < 16u; ++i) {
+        const mna_step_t *st = &trk->steps[g_ui.step_page * 16u + i];
+        if (st->active) act_mask |= (1u << i);
+        if (st->accent) acc_mask |= (1u << i);
+        if (st->slide)  sld_mask |= (1u << i);
+    }
+
+    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+    uint32_t playhead = g_engine.seq.playing
+                        ? ((g_engine.seq.step_idx[trk_idx] + len - 1u) % len)
+                        : 99u;
+
+    out[0] = g_engine.seq.playing ? 1 : 0;
+    out[1] = (int32_t)g_ui.page;
+    out[2] = (int32_t)trk_idx;
+    out[3] = g_ui.key_note_mode ? 1 : 0;
+    out[4] = (int32_t)playhead;
+    out[5] = (int32_t)act_mask;
+    out[6] = (int32_t)acc_mask;
+    out[7] = (int32_t)sld_mask;
+    out[8] = (int32_t)(g_engine.mixer.master_peak * 100.0f);
+    out[9] = (int32_t)g_engine.project.bpm;
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -80,11 +159,8 @@ static void web_frame(void)
 {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_KEYDOWN) {
-            SDL_PauseAudioDevice(2, 0);
-            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE) {
-                mna_ui_on_button(&g_ui, &g_engine, 0u, true);
-            }
+        if (e.type == SDL_MOUSEBUTTONDOWN) {
+            unlock_audio();
         }
     }
     mna_ui_tick(&g_ui, 33u);

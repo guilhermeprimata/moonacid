@@ -122,26 +122,35 @@ void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms)
 
 void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down)
 {
-    if (!ui || !eng || !down) return;
+    if (!ui || !eng) return;
+    if (!down) {
+        if (ui->key_note_mode && key_id < 27u) {
+            int ai = (ui->selected_track == 5u) ? 1 : 0;
+            mna_acid_note_off(&eng->acid[ai]);
+        }
+        return;
+    }
     if (wake_if_screensaver(ui)) return;
 
     if (ui->page == MNA_PAGE_SPLASH) {
         mna_ui_set_page(ui, MNA_PAGE_STEPS);
         return;
     }
+    if (ui->key_note_mode && key_id < 27u) {
+        /* FM-1 27 keys run F3..G5 -> map to acid bass register F1 (29) .. G3 (55) */
+        int ai = (ui->selected_track == 5u) ? 1 : 0;
+        eng->test_tone_enabled = false;
+        mna_acid_note_on(&eng->acid[ai], (uint8_t)(29u + key_id), false, false);
+        return;
+    }
     if (key_id < 16u) {
-        if (ui->key_note_mode) {
-            int ai = (ui->selected_track == 5u) ? 1 : 0;
-            mna_acid_note_on(&eng->acid[ai], (uint8_t)(36u + key_id), false, false);
-        } else {
-            uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-            uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-            uint8_t s = (uint8_t)(ui->step_page * 16u + key_id);
-            mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
-            trk->steps[s].active ^= 1u;
-            ui->selected_step = s;
-            ui->needs_full_redraw = true;
-        }
+        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+        uint8_t s = (uint8_t)(ui->step_page * 16u + key_id);
+        mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
+        trk->steps[s].active ^= 1u;
+        ui->selected_step = s;
+        ui->needs_full_redraw = true;
     }
 }
 
@@ -232,6 +241,32 @@ void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool dow
             ui->needs_full_redraw = true;
         }
         break;
+    case 9: /* Prev Track */
+        ui->selected_track = (uint8_t)((ui->selected_track + MNA_NUM_TRACKS - 1u) % MNA_NUM_TRACKS);
+        ui->needs_full_redraw = true;
+        break;
+    case 10: /* Toggle Steps <-> Live Note Keyboard */
+        ui->key_note_mode = !ui->key_note_mode;
+        ui->needs_full_redraw = true;
+        break;
+    case 11: /* Context-aware Wave (ACID) or 808/909 Style (Drums) */
+        if (ui->selected_track >= 4u) {
+            int ai = ui->selected_track - 4;
+            eng->project.acid_params[ai].waveform =
+                (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
+                ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
+        } else {
+            if (ui->selected_track == 0u) eng->project.kick_params.style ^= 1;
+            if (ui->selected_track == 1u) eng->project.ride_params.style ^= 1;
+            if (ui->selected_track == 2u) eng->project.clap_params.style ^= 1;
+            if (ui->selected_track == 3u) eng->project.hihats_params.style ^= 1;
+        }
+        {
+            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+            mna_engine_post_cmd(eng, &cmd);
+        }
+        ui->needs_full_redraw = true;
+        break;
     default:
         break;
     }
@@ -271,13 +306,81 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         return;
     }
 
-    if (ui->page == MNA_PAGE_MIXER && enc_id == 0u) {
-        float v = eng->project.mixer_strips[ui->mixer_cursor].volume + (float)delta * 0.04f;
-        if (v < 0.0f) v = 0.0f;
-        if (v > 1.2f) v = 1.2f;
-        eng->project.mixer_strips[ui->mixer_cursor].volume = v;
+    if (ui->page == MNA_PAGE_STEPS) {
+        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+        mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
+        mna_step_t *st = &trk->steps[ui->selected_step % MNA_MAX_STEPS];
+        if (enc_id == 0u) {
+            int n = (int)st->note + (delta > 0 ? 1 : -1);
+            st->note = (uint8_t)(n < 24 ? 24 : (n > 84 ? 84 : n));
+        } else if (enc_id == 1u) {
+            st->accent = (delta > 0) ? 1u : 0u;
+        } else if (enc_id == 2u) {
+            st->slide = (delta > 0) ? 1u : 0u;
+        } else if (enc_id == 3u) {
+            float bpm = eng->project.bpm + (float)(delta > 0 ? 1 : -1);
+            eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
+            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+            mna_engine_post_cmd(eng, &cmd);
+        }
+        ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_MIXER) {
+        if (enc_id == 0u) {
+            int nc = ((int)ui->mixer_cursor + (delta > 0 ? 1 : -1)) % (int)MNA_CH_COUNT;
+            if (nc < 0) nc += (int)MNA_CH_COUNT;
+            ui->mixer_cursor = (uint8_t)nc;
+        } else if (enc_id == 1u) {
+            float v = eng->project.mixer_strips[ui->mixer_cursor].volume + (float)delta * 0.05f;
+            if (v < 0.0f) v = 0.0f;
+            if (v > 1.2f) v = 1.2f;
+            eng->project.mixer_strips[ui->mixer_cursor].volume = v;
+        } else if (enc_id == 2u) {
+            eng->project.mixer_strips[ui->mixer_cursor].mute = (delta < 0);
+        } else if (enc_id == 3u) {
+            float sc = eng->project.sc_to_acid_a + (float)delta * 0.05f;
+            if (sc < 0.0f) sc = 0.0f;
+            if (sc > 1.0f) sc = 1.0f;
+            eng->project.sc_to_acid_a = sc;
+            eng->project.sc_to_acid_b = sc;
+            eng->project.sc_to_elsekick = sc;
+        }
         mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
         mna_engine_post_cmd(eng, &cmd);
+        ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_FX) {
+        if (enc_id == 0u) {
+            float v = eng->project.delay_feedback + (float)delta * 0.04f;
+            eng->project.delay_feedback = (v < 0.0f) ? 0.0f : (v > 0.90f ? 0.90f : v);
+        } else if (enc_id == 1u) {
+            float v = eng->project.delay_return + (float)delta * 0.05f;
+            eng->project.delay_return = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
+        } else if (enc_id == 2u) {
+            float v = eng->project.reverb_decay + (float)delta * 0.04f;
+            eng->project.reverb_decay = (v < 0.15f) ? 0.15f : (v > 0.88f ? 0.88f : v);
+        } else if (enc_id == 3u) {
+            float v = eng->project.reverb_return + (float)delta * 0.05f;
+            eng->project.reverb_return = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
+        }
+        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+        mna_engine_post_cmd(eng, &cmd);
+        ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_SONG) {
+        if (enc_id == 0u) {
+            int np = ((int)eng->project.active_pattern + (delta > 0 ? 1 : -1)) % (int)MNA_PATTERNS_PER_BANK;
+            if (np < 0) np += (int)MNA_PATTERNS_PER_BANK;
+            eng->project.active_pattern = (uint8_t)np;
+        } else if (enc_id == 1u) {
+            eng->project.active_bank = (uint8_t)((eng->project.active_bank + 1u) % MNA_MAX_BANKS);
+        } else if (enc_id == 2u) {
+            float bpm = eng->project.bpm + (float)(delta > 0 ? 1 : -1);
+            eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
+            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+            mna_engine_post_cmd(eng, &cmd);
+        } else if (enc_id == 3u) {
+            int sw = (int)eng->project.global_swing + (delta > 0 ? 3 : -3);
+            eng->project.global_swing = (uint8_t)(sw < 0 ? 0 : (sw > 75 ? 75 : sw));
+        }
         ui->needs_full_redraw = true;
     } else if (ui->page == MNA_PAGE_VOICE && ui->selected_track >= 4u) {
         int ai = ui->selected_track - 4;

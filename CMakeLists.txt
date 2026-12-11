@@ -129,8 +129,8 @@ if (MNA_BUILD_WEB OR EMSCRIPTEN)
     target_link_options(moonacid_web PRIVATE
         "-sUSE_SDL=2"
         "-sALLOW_MEMORY_GROWTH=1"
-        "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_mna_web_btn','_mna_web_key','_mna_web_enc','_mna_web_set_acidgen','_mna_web_set_randmix','_mna_web_get_sysex_max','_mna_web_export_sysex','_mna_web_import_sysex']"
-        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8']"
+        "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_mna_web_wake','_mna_web_set_page','_mna_web_set_master','_mna_web_btn','_mna_web_key','_mna_web_key_up','_mna_web_enc','_mna_web_set_acidgen','_mna_web_set_randmix','_mna_web_get_state','_mna_web_get_sysex_max','_mna_web_export_sysex','_mna_web_import_sysex']"
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAP32']"
     )
     set_target_properties(moonacid_web PROPERTIES
         OUTPUT_NAME "moonacid"
