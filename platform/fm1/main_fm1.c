@@ -4,6 +4,8 @@
 #include "mna/storage.h"
 
 extern void mna_fm1_bsp_boot_init(void);
+extern void mna_fm1_irq_enable_and_backlight(void);
+extern void mna_fm1_housekeeping(void);
 
 static mna_engine_t g_engine;
 static mna_ui_t     g_ui;
@@ -13,11 +15,28 @@ static void fm1_audio_cb(float *out_lr, uint32_t frames, void *user)
     mna_engine_process((mna_engine_t *)user, out_lr, frames);
 }
 
+static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+    uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
+    const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
+    uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.track_step[trk_idx] % 16u) : 255u;
+
+    /* Keys 14..29 correspond to the first 16 note keys (steps 1..16) */
+    for (uint16_t i = 0u; i < 16u; ++i) {
+        uint8_t step_idx = (uint8_t)(ui->step_page * 16u + i);
+        bool on = (trk->steps[step_idx].active != 0u) || (i == play_step);
+        mna_hal_led_set((uint16_t)(14u + i), on ? 255u : 0u, 0u, 0u);
+    }
+}
+
 int main(void)
 {
     mna_fm1_bsp_boot_init();
 
-    mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
+    uint32_t sr = mna_hal_audio_sample_rate();
+    mna_engine_init(&g_engine, sr);
 
     mna_storage_io_t sio = {
         .read = mna_hal_storage_read,
@@ -37,16 +56,22 @@ int main(void)
         mna_gfx_clear_dirty(&g_ui.gfx);
     }
 
-    mna_hal_audio_start(fm1_audio_cb, MNA_DEFAULT_SAMPLE_RATE, 64u, &g_engine);
+    /* Audio init must run with global IRQs disabled */
+    (void)mna_hal_audio_start(fm1_audio_cb, sr, 64u, &g_engine);
+    mna_fm1_irq_enable_and_backlight();
 
     uint32_t last_us = mna_hal_time_us();
+    uint32_t last_led_us = last_us;
     for (;;) {
+        mna_fm1_housekeeping();
+
         uint32_t now_us = mna_hal_time_us();
         uint32_t dt_ms = (now_us - last_us) / 1000u;
-        if (dt_ms > 0u) {
+        if (dt_ms >= 16u) {
             last_us = now_us;
             mna_ui_tick(&g_ui, dt_ms);
         }
+
         mna_input_event_t evt;
         while (mna_hal_input_poll(&evt)) {
             if (evt.type == MNA_EVT_KEY_DOWN) {
@@ -57,6 +82,12 @@ int main(void)
                 mna_ui_on_encoder(&g_ui, &g_engine, evt.code, evt.value);
             }
         }
+
+        if (now_us - last_led_us >= 25000u) {
+            last_led_us = now_us;
+            update_step_leds(&g_ui, &g_engine);
+        }
+
         mna_ui_render(&g_ui, &g_engine);
         if (g_ui.gfx.dirty) {
             mna_hal_display_flush_rect(g_ui.gfx.dx0, g_ui.gfx.dy0,

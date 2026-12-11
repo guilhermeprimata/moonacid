@@ -21,22 +21,23 @@ static bool validate_slot(const mna_storage_io_t *io, uint32_t slot,
     return true;
 }
 
+static mna_project_t s_storage_tmp;
+
 bool mna_storage_load(const mna_storage_io_t *io, mna_project_t *out_proj, uint32_t *out_active_slot)
 {
     if (!io || !out_proj || io->slot_count < 2u) return false;
 
-    static mna_project_t tmp;
     mna_save_header_t best_hdr;
     bool found = false;
     uint32_t best_slot = 0u;
 
     for (uint32_t s = 0u; s < 2u; ++s) {
         mna_save_header_t hdr;
-        if (validate_slot(io, s, &hdr, &tmp)) {
+        if (validate_slot(io, s, &hdr, &s_storage_tmp)) {
             if (!found || hdr.seq_gen > best_hdr.seq_gen) {
                 best_hdr = hdr;
                 best_slot = s;
-                *out_proj = tmp;
+                *out_proj = s_storage_tmp;
                 found = true;
             }
         }
@@ -52,12 +53,11 @@ bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj)
 {
     if (!io || !proj || !io->erase_slot || !io->write || io->slot_count < 2u) return false;
 
-    static mna_project_t scratch;
     uint32_t active_slot = 0u;
     uint32_t next_gen = 1u;
     mna_save_header_t hdr0, hdr1;
-    bool v0 = validate_slot(io, 0u, &hdr0, &scratch);
-    bool v1 = validate_slot(io, 1u, &hdr1, &scratch);
+    bool v0 = validate_slot(io, 0u, &hdr0, &s_storage_tmp);
+    bool v1 = validate_slot(io, 1u, &hdr1, &s_storage_tmp);
 
     uint32_t target_slot = 0u;
     if (v0 && v1) {
@@ -96,5 +96,5 @@ bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj)
         return false;
     }
 
-    return validate_slot(io, target_slot, NULL, &scratch);
+    return validate_slot(io, target_slot, NULL, &s_storage_tmp);
 }

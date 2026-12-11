@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main, master ]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   host-and-tests:
@@ -28,3 +29,43 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure & Build (web)
         run: cmake --preset web && cmake --build --preset web
+
+  fm1-firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y curl xz-utils python3 git
+      - name: Fetch JieLi pi32v2 Linux x86-64 toolchain
+        run: |
+          mkdir -p "$HOME/.jieli"
+          curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C "$HOME/.jieli"
+          DIR=$(find "$HOME/.jieli" -maxdepth 1 -type d -name 'jieli-linux-toolchains-*' | head -n 1)
+          if [ -z "$DIR" ]; then
+            echo "ERROR: could not find extracted JieLi toolchain directory"
+            ls -la "$HOME/.jieli"
+            exit 1
+          fi
+          ln -sfn "$DIR" "$HOME/.jieli/toolchain"
+          ls -la "$HOME/.jieli/toolchain/pi32v2/bin"
+      - name: Fetch JieLi AC79 SDK (Apache-2.0 boot/cfg blobs)
+        run: bash third_party/felucca-bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
+      - name: Cross-compile MOONACID FM-1 firmware (.fwsc)
+        env:
+          JIELI_TOOLCHAIN: ${{ runner.home }}/.jieli/toolchain
+          AC79_SDK: ${{ runner.home }}/.jieli/ac79-sdk
+        run: |
+          export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
+          export AC79_SDK="$HOME/.jieli/ac79-sdk"
+          sh platform/fm1/build_fm1_app.sh
+      - name: Upload moonacid.fwsc artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonacid-fm1-firmware
+          path: |
+            build/moonacid.fwsc
+            build/moonacid.fwsc.sha256
+            build/moonacid.bin
+          if-no-files-found: error
