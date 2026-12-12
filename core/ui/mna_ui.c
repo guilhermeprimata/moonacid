@@ -279,7 +279,8 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
 
     if (enc_id == 4u) {
         int ai = (ui->selected_track == 5u) ? 1 : 0;
-        float c = eng->project.acid_params[ai].cutoff_hz * (delta > 0 ? 1.06f : 0.94f);
+        float mult = powf(1.22f, (float)delta);
+        float c = eng->project.acid_params[ai].cutoff_hz * mult;
         if (c < 40.0f) c = 40.0f;
         if (c > 12000.0f) c = 12000.0f;
         eng->project.acid_params[ai].cutoff_hz = c;
@@ -289,7 +290,7 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         return;
     }
     if (enc_id == 5u) {
-        float dj = eng->project.dj_filter + (float)delta * 0.03f;
+        float dj = eng->project.dj_filter + (float)delta * 0.065f;
         if (dj < 0.0f) dj = 0.0f;
         if (dj > 1.0f) dj = 1.0f;
         eng->project.dj_filter = dj;
@@ -319,7 +320,7 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         } else if (enc_id == 2u) {
             st->slide = (delta > 0) ? 1u : 0u;
         } else if (enc_id == 3u) {
-            float bpm = eng->project.bpm + (float)(delta > 0 ? 1 : -1);
+            float bpm = eng->project.bpm + (float)delta * 2.0f;
             eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
             mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
             mna_engine_post_cmd(eng, &cmd);
@@ -331,14 +332,14 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
             if (nc < 0) nc += (int)MNA_CH_COUNT;
             ui->mixer_cursor = (uint8_t)nc;
         } else if (enc_id == 1u) {
-            float v = eng->project.mixer_strips[ui->mixer_cursor].volume + (float)delta * 0.05f;
+            float v = eng->project.mixer_strips[ui->mixer_cursor].volume + (float)delta * 0.08f;
             if (v < 0.0f) v = 0.0f;
             if (v > 1.2f) v = 1.2f;
             eng->project.mixer_strips[ui->mixer_cursor].volume = v;
         } else if (enc_id == 2u) {
             eng->project.mixer_strips[ui->mixer_cursor].mute = (delta < 0);
         } else if (enc_id == 3u) {
-            float sc = eng->project.sc_to_acid_a + (float)delta * 0.05f;
+            float sc = eng->project.sc_to_acid_a + (float)delta * 0.08f;
             if (sc < 0.0f) sc = 0.0f;
             if (sc > 1.0f) sc = 1.0f;
             eng->project.sc_to_acid_a = sc;
@@ -350,16 +351,16 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         ui->needs_full_redraw = true;
     } else if (ui->page == MNA_PAGE_FX) {
         if (enc_id == 0u) {
-            float v = eng->project.delay_feedback + (float)delta * 0.04f;
+            float v = eng->project.delay_feedback + (float)delta * 0.08f;
             eng->project.delay_feedback = (v < 0.0f) ? 0.0f : (v > 0.90f ? 0.90f : v);
         } else if (enc_id == 1u) {
-            float v = eng->project.delay_return + (float)delta * 0.05f;
+            float v = eng->project.delay_return + (float)delta * 0.08f;
             eng->project.delay_return = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
         } else if (enc_id == 2u) {
-            float v = eng->project.reverb_decay + (float)delta * 0.04f;
+            float v = eng->project.reverb_decay + (float)delta * 0.08f;
             eng->project.reverb_decay = (v < 0.15f) ? 0.15f : (v > 0.88f ? 0.88f : v);
         } else if (enc_id == 3u) {
-            float v = eng->project.reverb_return + (float)delta * 0.05f;
+            float v = eng->project.reverb_return + (float)delta * 0.08f;
             eng->project.reverb_return = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
         }
         mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
@@ -389,17 +390,17 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
                 (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
                 ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
         } else if (enc_id == 1u) {
-            float r = eng->project.acid_params[ai].resonance + (float)delta * 0.03f;
+            float r = eng->project.acid_params[ai].resonance + (float)delta * 0.075f;
             if (r < 0.0f) r = 0.0f;
             if (r > 1.0f) r = 1.0f;
             eng->project.acid_params[ai].resonance = r;
         } else if (enc_id == 2u) {
-            float em = eng->project.acid_params[ai].env_mod + (float)delta * 0.03f;
+            float em = eng->project.acid_params[ai].env_mod + (float)delta * 0.075f;
             if (em < 0.0f) em = 0.0f;
             if (em > 1.0f) em = 1.0f;
             eng->project.acid_params[ai].env_mod = em;
         } else if (enc_id == 3u) {
-            float od = eng->project.acid_params[ai].overdrive + (float)delta * 0.04f;
+            float od = eng->project.acid_params[ai].overdrive + (float)delta * 0.08f;
             if (od < 0.0f) od = 0.0f;
             if (od > 1.0f) od = 1.0f;
             eng->project.acid_params[ai].overdrive = od;
@@ -408,15 +409,15 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         mna_engine_post_cmd(eng, &cmd);
         ui->needs_full_redraw = true;
     } else if (ui->page == MNA_PAGE_GEN) {
-        int step5 = (delta > 0) ? 5 : -5;
+        int step10 = delta * 10;
         if (enc_id == 0u) {
-            int v = (int)ui->acidgen_cfg.density_pct + step5;
+            int v = (int)ui->acidgen_cfg.density_pct + step10;
             ui->acidgen_cfg.density_pct = (uint8_t)(v < 10 ? 10 : (v > 100 ? 100 : v));
         } else if (enc_id == 1u) {
-            int v = (int)ui->acidgen_cfg.accent_pct + step5;
+            int v = (int)ui->acidgen_cfg.accent_pct + step10;
             ui->acidgen_cfg.accent_pct = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
         } else if (enc_id == 2u) {
-            int v = (int)ui->acidgen_cfg.slide_pct + step5;
+            int v = (int)ui->acidgen_cfg.slide_pct + step10;
             ui->acidgen_cfg.slide_pct = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
         } else if (enc_id == 3u) {
             int sc = ((int)ui->acidgen_cfg.scale + (delta > 0 ? 1 : -1)) % (int)MNA_SCALE_COUNT;
@@ -430,8 +431,7 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
             if (nc < 0) nc += (int)MNA_CH_COUNT;
             ui->rand_cursor = (uint8_t)nc;
         } else if (enc_id == 1u) {
-            int step5 = (delta > 0) ? 5 : -5;
-            int v = (int)ui->rand_mix_pct[ui->rand_cursor] + step5;
+            int v = (int)ui->rand_mix_pct[ui->rand_cursor] + delta * 10;
             ui->rand_mix_pct[ui->rand_cursor] = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
         }
         ui->needs_full_redraw = true;

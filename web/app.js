@@ -120,7 +120,10 @@
       const dy = dragY - e.clientY; /* drag up = increase */
       dragY = e.clientY;
       accum += dy;
-      const pxPerStep = 10;
+      const encId = isMaster ? -1 : parseInt(knob.dataset.enc, 10);
+      /* Snappy 5px/step for Cutoff/DJ/FX/Voice continuous sweeps; deliberate 14px/step for discrete Page/Channel selectors */
+      const isDiscrete = (encId === 6) || (encId === 0 && (currentPage === 3 || currentPage === 7));
+      const pxPerStep = isDiscrete ? 14 : 5;
       if (Math.abs(accum) >= pxPerStep) {
         const steps = Math.trunc(accum / pxPerStep);
         accum -= steps * pxPerStep;
