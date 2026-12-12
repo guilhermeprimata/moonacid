@@ -1,44 +1,41 @@
-# Deploy no Cloudflare Pages — Ecossistema Projeto Primata
+# Deploy no Cloudflare Workers (Static Assets) — Ecossistema Projeto Primata
 
-Arquitetura oficial dos 3 endereços sob o domínio **`projetoprimata.com`** (100% gratuito no Cloudflare Pages, com SSL automático e CDN global):
+Arquitetura oficial em produção dos 3 endereços sob o domínio **`projetoprimata.com`** (Cloudflare Workers com Static Assets + Custom Domains, SSL automático e CDN global):
 
-| Subdomínio / URL | Papel | Pasta pronta neste repositório |
-|---|---|---|
-| **`https://www.projetoprimata.com`** | **Hub Unificado** (apresenta `pp.games` + `pp.audiotech` juntos com filtro interativo + portas claras para cada site dedicado) | [`sites/hub/`](../../sites/hub/) (artefato CI `pp-hub-site`) |
-| **`https://audiotech.projetoprimata.com`** | **Portal Dedicado `pp.audiotech`** (`/` Hub AudioTech, `/moonacid/` Simulador FM-1 WASM + download `.fwsc`, `/moonix/` DAW em produção) | [`web/`](../../web/) (artefato CI `pp-audiotech-site`) |
-| **`https://games.projetoprimata.com`** | **Portal Dedicado `pp.games`** (seu site atual de jogos: Capital Criminal, Quickplay, Collection Two + ponte discreta para AudioTech) | Seu projeto atual de jogos + snippet [`sites/games_bridge_snippet.html`](../../sites/games_bridge_snippet.html) |
-
----
-
-## Passo a Passo Rápido no Painel Cloudflare
-
-### 1. Publicar `audiotech.projetoprimata.com` (`pp.audiotech`)
-1. No Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Upload assets** (Direct Upload) — ou via CLI:
-   ```powershell
-   npx wrangler pages deploy c:\Moominix\web --project-name pp-audiotech
-   ```
-   *(A pasta `c:\Moominix\web` já contém `wasm/moonacid.{js,wasm}` e `downloads/moonacid.fwsc` + `.sha256` prontos! Você também pode baixar o artefato `pp-audiotech-site` direto do GitHub Actions.)*
-2. Na aba **Custom domains** do projeto `pp-audiotech`, adicione:
-   - `audiotech.projetoprimata.com` *(o Cloudflare cria o CNAME e o certificado HTTPS automaticamente)*.
-
-### 2. Migrar seu site atual de jogos para `games.projetoprimata.com` (`pp.games`)
-1. No seu projeto Cloudflare Pages atual de jogos (ex.: `projeto-primata-games`):
-   - Em **Custom domains**, adicione `games.projetoprimata.com`.
-   - Opcionalmente, cole o bloco discreto de [`sites/games_bridge_snippet.html`](../../sites/games_bridge_snippet.html) no topo ou rodapé para manter a ponte mútua `pp.games` ↔ `pp.audiotech` ↔ `www.projetoprimata.com`.
-   - Remova `www.projetoprimata.com` e `projetoprimata.com` do projeto antigo de jogos (para liberá-los para o novo Hub Unificado no passo 3).
-
-### 3. Publicar o Hub Unificado em `www.projetoprimata.com` (e apex `projetoprimata.com`)
-1. Crie um projeto Pages chamado `pp-hub` e faça upload da pasta `c:\Moominix\sites\hub` (ou via CLI):
-   ```powershell
-   npx wrangler pages deploy c:\Moominix\sites\hub --project-name pp-hub
-   ```
-2. Em **Custom domains** de `pp-hub`, adicione:
-   - `www.projetoprimata.com`
-   - `projetoprimata.com` (ou configure Redirect Rule `projetoprimata.com/*` → `https://www.projetoprimata.com/$1` 301).
+| Subdomínio / URL | Worker Cloudflare | Papel | Pasta / Config neste repositório |
+|---|---|---|---|
+| **`https://www.projetoprimata.com`**<br>**`https://projetoprimata.com`** | **`pp-hub`** | **Hub Unificado** (apresenta `pp.games` + `pp.audiotech` em equilíbrio 50/50 com filtro interativo + portas claras para cada site dedicado) | [`sites/hub/`](../../sites/hub/) · [`deploy/hub/cloudflare.config.ts`](../../deploy/hub/cloudflare.config.ts) |
+| **`https://audiotech.projetoprimata.com`** | **`pp-audiotech`** | **Portal Dedicado `pp.audiotech`** (`/` Hub AudioTech, `/moonacid/` Simulador FM-1 WASM + download `.fwsc`, `/moonix/` DAW em produção) | [`web/`](../../web/) · [`deploy/audiotech/cloudflare.config.ts`](../../deploy/audiotech/cloudflare.config.ts) |
+| **`https://games.projetoprimata.com`** | **`projeto-primata-portal`** | **Portal Dedicado `pp.games`** (site original de jogos preservado sem alterações: Capital Criminal, Quickplay, Collection Two) | Repositório próprio de jogos + snippet opcional [`sites/games_bridge_snippet.html`](../../sites/games_bridge_snippet.html) |
 
 ---
 
-## Verificação Pós-Deploy
-1. Acesse `https://www.projetoprimata.com` e teste as abas `Tudo (Unificado)` / `pp.games` / `pp.audiotech` (atalhos `1`, `2`, `3`).
-2. Acesse `https://audiotech.projetoprimata.com/moonacid/`, clique em **PLAY** e confira o áudio sem ruído inicial, o highlight do `MIXER`, a sensibilidade do `CUTOFF` e o botão **Baixar moonacid.fwsc**.
-3. Abra a tela `ABOUT` no simulador (ou no `fm1-live`) e aponte a câmera do celular para o **QR Code** — ele deve abrir diretamente `https://audiotech.projetoprimata.com`.
+## Como Republicar Atualizações (1 comando via `cf` CLI)
+
+Pré-requisito: estar autenticado no CLI oficial da Cloudflare (`npx cf@latest auth login` na conta dona da zona `projetoprimata.com`).
+
+### Atualizar `audiotech.projetoprimata.com` (`pp-audiotech`)
+*(Certifique-se antes de que `web/wasm/moonacid.{js,wasm}` e `web/downloads/moonacid.fwsc` + `.sha256` estão atualizados.)*
+```powershell
+cd c:\Moominix\deploy\audiotech
+cmd /c "npx.cmd --yes cf@latest deploy ../../web"
+```
+
+### Atualizar `www.projetoprimata.com` e `projetoprimata.com` (`pp-hub`)
+```powershell
+cd c:\Moominix\deploy\hub
+cmd /c "npx.cmd --yes cf@latest deploy ../../sites/hub"
+```
+
+### Adicionar a ponte discreta no site `games.projetoprimata.com` (opcional)
+No repositório do `projeto-primata-portal`, cole o bloco HTML/CSS de [`sites/games_bridge_snippet.html`](../../sites/games_bridge_snippet.html) no topo ou rodapé para manter a navegação mútua `pp.games` ↔ `pp.audiotech` ↔ `www.projetoprimata.com`.
+
+---
+
+## Checklist de Verificação Pós-Deploy
+1. `https://www.projetoprimata.com/` e `https://projetoprimata.com/` → Hub Unificado (50/50 `pp.games` + `pp.audiotech`), abas `Tudo junto` / `pp.games` / `pp.audiotech`.
+2. `https://games.projetoprimata.com/` → Portal de Jogos intacto (`Projeto Primata Games | Arcade & Steam`).
+3. `https://audiotech.projetoprimata.com/` → Hub `pp.audiotech`.
+4. `https://audiotech.projetoprimata.com/moonacid/` → Simulador interativo FM-1 WASM + download `moonacid.fwsc` (`SHA-256` verificado) + guia de flash seguro.
+5. `https://audiotech.projetoprimata.com/moonix/` → Página dedicada do MOONIX DAW em produção.
+6. Tela `ABOUT` no simulador ou no `fm1-live` → QR Code apontando para `https://audiotech.projetoprimata.com`.

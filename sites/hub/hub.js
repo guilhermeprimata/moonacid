@@ -411,5 +411,13 @@
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
 
+  /* During local preview (localhost:8081), route audiotech links to local preview server (localhost:8080)
+   * while keeping real https://audiotech.projetoprimata.com URLs intact for production deploy */
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    document.querySelectorAll('a[href^="https://audiotech.projetoprimata.com"]').forEach((a) => {
+      a.href = a.href.replace('https://audiotech.projetoprimata.com', 'http://localhost:8080');
+    });
+  }
+
   applyFilter('all');
 })();

@@ -13,6 +13,7 @@ toolchain/
 
 # Node / Web tooling
 node_modules/
+.cloudflare/
 
 # IDE & OS
 .vscode/
