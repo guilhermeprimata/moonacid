@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Projeto Primata AudioTech — pp.audiotech | MOONACID &amp; MOONIX</title>
-  <meta name="description" content="Projeto Primata AudioTech (pp.audiotech): firmware open-source MOONACID para M-VAVE FM-1 com simulador WASM ao vivo e a futura DAW MOONIX." />
+  <title>Projeto Primata AudioTech — pp.audiotech | MOONACID, MOONLOFI &amp; MOONIX</title>
+  <meta name="description" content="Projeto Primata AudioTech (pp.audiotech): firmwares open-source MOONACID e MOONLOFI para M-VAVE FM-1 com simuladores WASM ao vivo e a futura DAW MOONIX." />
   <link rel="stylesheet" href="style.css?v=8" />
   <link rel="stylesheet" href="portal.css?v=8" />
 </head>
@@ -20,6 +20,7 @@
     <div class="eco-links">
       <a class="active" href="./">AudioTech Hub</a>
       <a href="moonacid/">MOONACID</a>
+      <a href="moonlofi/">MOONLOFI</a>
       <a href="moonix/">MOONIX</a>
       <span class="eco-sep" aria-hidden="true"></span>
       <a class="eco-sister" href="https://games.projetoprimata.com" target="_blank" rel="noopener">pp.games ↗</a>
@@ -37,12 +38,13 @@
           <h1>Síntese real, firmware bare-metal e <em>instrumentos com alma</em>.</h1>
           <p>
             A divisão de tecnologia musical do <strong>Projeto Primata</strong>. Projetamos instrumentos
-            digitais abertos em <strong>C11 puro</strong>, sem samples e sem peso morto — do microcontrolador
+            digitais abertos em <strong>C11 puro</strong> — da síntese acid 100% pura no <strong>MOONACID</strong>
+            ao sampler multipistas Lo-Fi com vinyl scratch no <strong>MOONLOFI</strong> — do microcontrolador
             portátil ao navegador via WebAssembly.
           </p>
           <div class="hero-actions">
-            <a class="btn-primary" href="moonacid/">Abrir Simulador MOONACID (WASM)</a>
-            <a class="btn-secondary" href="moonacid/#download">Baixar Firmware FM-1 (.fwsc)</a>
+            <a class="btn-primary" href="moonlofi/">Abrir MOONLOFI (Lo-Fi WASM)</a>
+            <a class="btn-secondary" href="moonacid/">Abrir MOONACID (Acid WASM)</a>
             <a class="btn-ghost" href="moonix/">Conhecer MOONIX DAW</a>
           </div>
         </div>
@@ -101,6 +103,30 @@
         <div class="cta-row">
           <a class="btn-primary" href="moonacid/">Testar Simulador FM-1 Agora</a>
           <a class="btn-secondary" href="moonacid/#download">Baixar .fwsc (Beta)</a>
+        </div>
+      </article>
+
+      <article class="product-card featured fx-card" style="box-shadow: inset 0 1.5px 0 rgba(255,246,224,0.24), inset 0 -4px 10px rgba(0,0,0,0.62), 8px 9px 0 var(--pp-amber), 0 24px 44px rgba(0,0,0,0.68);">
+        <div>
+          <span class="status-pill live" style="color:var(--pp-amber);">● Novo · Live Web Preview · v1.0.0</span>
+          <h2 style="color:var(--pp-amber);">MOONLOFI</h2>
+          <p>
+            Estação multipistas <strong>Lo-Fi Hip-Hop de 8 canais</strong> em C11 portável para o
+            <strong>M-VAVE FM-1</strong> e WebAssembly — unindo <strong>16 samples CC0</strong> editáveis,
+            gerador de acordes Lo-Fi, texturas procedurais, quantização humanizada <em>J Dilla</em> e
+            <strong>simulador dinâmico de scratch em vinil</strong>.
+          </p>
+          <ul class="spec-list">
+            <li>8 pistas dedicadas: Kick+Sub, Snare, Hats (choke), Chop Slicer, Bass, Rhodes Chords, Pad e Deck</li>
+            <li>Gerador de Acordes Lo-Fi (m9/maj9/11/13/Drop-2, voice-leading, strum e progressões de 4 compassos)</li>
+            <li>Textura procedural (Vinyl Crackle, Tape Hiss, Chuva, Café/AM) com Kick Sidechain Ducking</li>
+            <li>Página interativa <code>SCRATCH</code> (prato girando + Live Capture 1,5s + Encoder Jog / arraste na tela)</li>
+          </ul>
+        </div>
+        <div class="cta-row">
+          <a class="btn-primary" style="background:linear-gradient(155deg,#ffd175,#f59f28);color:#161012;" href="moonlofi/">Testar Simulador MOONLOFI</a>
+          <a class="btn-secondary" href="moonlofi/#download">Baixar .fwsc</a>
+          <a class="btn-ghost" href="https://moonlofi.projetoprimata.com" target="_blank" rel="noopener">Site Dedicado ↗</a>
         </div>
       </article>
 

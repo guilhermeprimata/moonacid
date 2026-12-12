@@ -334,6 +334,75 @@
   }
 
   /* =========================================================================
+   * 3B. MIDNIGHT VINYL PLATTER, TOKYO RAIN & WARM TAPE CANVAS (MOONLOFI CARD)
+   * ========================================================================= */
+  const lofiCanvas = document.getElementById('mini-lofi-canvas');
+  if (lofiCanvas && lofiCanvas.getContext) {
+    const ctx = lofiCanvas.getContext('2d');
+    const cw = lofiCanvas.width, ch = lofiCanvas.height;
+    let lf = 0;
+    const drops = Array.from({ length: 24 }, (_, i) => ({
+      x: (i * 41) % cw, y: (i * 29) % ch, sp: 1.4 + (i % 4) * 0.55
+    }));
+    function drawLofiDeck() {
+      lf += 0.032;
+      const g = ctx.createLinearGradient(0, 0, cw, ch);
+      g.addColorStop(0, '#181116'); g.addColorStop(1, '#0e0a0f');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+
+      /* Rainy midnight streaks */
+      ctx.strokeStyle = 'rgba(181, 156, 255, 0.22)';
+      ctx.lineWidth = 1.2;
+      for (const d of drops) {
+        d.y = (d.y + d.sp) % ch;
+        d.x = (d.x - d.sp * 0.35 + cw) % cw;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + 10); ctx.stroke();
+      }
+
+      /* Spinning Vinyl Platter (left) */
+      const cx = 92, cy = ch * 0.5, rad = 52;
+      ctx.fillStyle = '#141015';
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffb443'; ctx.lineWidth = 2; ctx.stroke();
+      for (const r of [42, 33, 24]) {
+        ctx.strokeStyle = 'rgba(245, 236, 225, 0.14)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#f26b6b';
+      ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#141115';
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      /* Strobe marker + subtle baby-scratch oscillation */
+      const ang = lf * 1.4 + Math.sin(lf * 2.2) * 0.55;
+      ctx.strokeStyle = '#4ce0b3'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * 18, cy + Math.sin(ang) * 18);
+      ctx.lineTo(cx + Math.cos(ang) * 49, cy + Math.sin(ang) * 49);
+      ctx.stroke();
+
+      /* Warm Amber Rhodes / Tape Waveform (right) */
+      ctx.beginPath();
+      for (let x = 166; x <= cw - 14; x += 3) {
+        const u = (x - 166) / (cw - 180);
+        const y = cy + Math.sin(u * 14 + lf * 2.4) * 18 * Math.sin(u * Math.PI)
+                     + Math.cos(u * 29 - lf * 1.7) * 7 * Math.sin(u * Math.PI);
+        if (x === 166) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = '#ffb443'; ctx.lineWidth = 2.4;
+      ctx.shadowColor = '#ffb443'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+
+      ctx.font = 'bold 10px "IBM Plex Mono", Consolas, monospace';
+      ctx.fillStyle = '#4ce0b3';
+      ctx.fillText('FM9 -> Bb13 · 84 BPM · DILLA +13ms', 170, ch - 14);
+      ctx.fillStyle = '#ffb443';
+      ctx.fillText('VINYL DECK // LIVE SCRATCH', 170, 22);
+
+      if (!prefersReduced) requestAnimationFrame(drawLofiDeck);
+    }
+    drawLofiDeck();
+  }
+
+  /* =========================================================================
    * 4. PHYSICAL 3D PERSPECTIVE TILT + DYNAMIC DIRECTIONAL LAMP & SHADOW SHIFT
    * ========================================================================= */
   if (!prefersReduced) {

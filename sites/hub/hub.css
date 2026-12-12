@@ -591,10 +591,28 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
     var(--sx) var(--sy) 38px rgba(0, 0, 0, 0.72);
 }
 
-/* BALANCED SECOND ROW (3x span-4) */
+.art-card.flag-lofi {
+  grid-column: span 6;
+  --base-rot: -0.55deg;
+  border-radius: 30px 12px 34px 14px / 14px 32px 12px 30px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 246, 224, 0.25),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+    8px 9px 0 #4ce0b3,
+    var(--sx) var(--sy) 38px rgba(0, 0, 0, 0.72);
+}
+.pill.lofi { color: #ffb443; }
+.btn-lofi {
+  background: linear-gradient(155deg, #ffd175 0%, #f59f28 100%);
+  color: #161012;
+  border-color: var(--cream);
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.45), 4px 4px 0 #4ce0b3, 0 8px 16px rgba(0,0,0,0.48);
+}
+
+/* BALANCED 3x2 GRID (6 CARDS = 3 pp.games + 3 pp.audiotech) */
 .art-card.sub-1 {
-  grid-column: span 4;
-  --base-rot: -0.75deg;
+  grid-column: span 6;
+  --base-rot: 0.55deg;
   border-radius: 26px 8px 30px 13px / 12px 28px 10px 26px;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 246, 224, 0.22),
@@ -603,8 +621,8 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
     0 20px 36px rgba(0, 0, 0, 0.64);
 }
 .art-card.sub-2 {
-  grid-column: span 4;
-  --base-rot: 0.55deg;
+  grid-column: span 6;
+  --base-rot: 0.5deg;
   border-radius: 13px 28px 10px 26px / 28px 12px 24px 11px;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 246, 224, 0.22),
@@ -613,7 +631,7 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
     0 20px 36px rgba(0, 0, 0, 0.64);
 }
 .art-card.sub-3 {
-  grid-column: span 4;
+  grid-column: span 6;
   --base-rot: -0.45deg;
   border-radius: 28px 13px 22px 9px / 10px 24px 13px 28px;
   box-shadow:
@@ -628,7 +646,7 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
 }
 
 @media (max-width: 920px) {
-  .art-card.flag-games, .art-card.flag-audio, .art-card.sub-1, .art-card.sub-2, .art-card.sub-3 {
+  .art-card.flag-games, .art-card.flag-audio, .art-card.flag-lofi, .art-card.sub-1, .art-card.sub-2, .art-card.sub-3 {
     grid-column: span 12;
     --base-rot: 0deg;
   }
