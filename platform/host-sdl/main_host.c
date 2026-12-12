@@ -73,6 +73,7 @@ int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
+    g_engine.test_tone_enabled = false;
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -184,6 +185,7 @@ int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
+    g_engine.test_tone_enabled = false;
 
     WNDCLASSA wc = {0};
     wc.lpfnWndProc = wnd_proc;

@@ -178,6 +178,7 @@ static void web_frame(void)
 int main(void)
 {
     mna_engine_init(&g_engine, 44100u);
+    g_engine.test_tone_enabled = false;
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
     g_win = SDL_CreateWindow("MOONACID Web", 0, 0, 240, 240, 0);
     g_ren = SDL_CreateRenderer(g_win, -1, 0);

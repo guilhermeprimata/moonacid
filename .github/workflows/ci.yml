@@ -29,6 +29,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure & Build (web)
         run: cmake --preset web && cmake --build --preset web
+      - name: Upload WASM bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonacid-wasm
+          path: |
+            web/wasm/moonacid.js
+            web/wasm/moonacid.wasm
+          if-no-files-found: error
 
   fm1-firmware:
     runs-on: ubuntu-latest
@@ -49,13 +57,9 @@ jobs:
             exit 1
           fi
           ln -sfn "$DIR" "$HOME/.jieli/toolchain"
-          ls -la "$HOME/.jieli/toolchain/pi32v2/bin"
       - name: Fetch JieLi AC79 SDK (Apache-2.0 boot/cfg blobs)
         run: bash third_party/felucca-bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
       - name: Cross-compile MOONACID FM-1 firmware (.fwsc)
-        env:
-          JIELI_TOOLCHAIN: ${{ runner.home }}/.jieli/toolchain
-          AC79_SDK: ${{ runner.home }}/.jieli/ac79-sdk
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/.jieli/ac79-sdk"
@@ -68,4 +72,27 @@ jobs:
             build/moonacid.fwsc
             build/moonacid.fwsc.sha256
             build/moonacid.bin
+          if-no-files-found: error
+
+  pages-bundle:
+    needs: [ web-wasm, fm1-firmware ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: moonacid-wasm
+          path: web/wasm
+      - uses: actions/download-artifact@v4
+        with:
+          name: moonacid-fm1-firmware
+          path: web/downloads
+      - name: Verify complete pp.audiotech static bundle
+        run: |
+          ls -lh web/index.html web/moonacid/index.html web/moonix/index.html web/wasm/ web/downloads/
+      - name: Upload Cloudflare Pages ready bundle (pp-audiotech-site)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pp-audiotech-site
+          path: web/
           if-no-files-found: error

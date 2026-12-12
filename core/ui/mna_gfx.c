@@ -73,12 +73,12 @@ void mna_gfx_draw_qr(mna_gfx_t *g, uint16_t x, uint16_t y, uint8_t scale, const 
     int size = mna_qr_encode(text, mods);
     if (size <= 0) return;
 
-    mna_gfx_fill_rect(g, x, y, (uint16_t)((size + 2) * scale), (uint16_t)((size + 2) * scale), 0xFFFFu);
+    mna_gfx_fill_rect(g, x, y, (uint16_t)((size + 4) * scale), (uint16_t)((size + 4) * scale), 0xFFFFu);
     for (int r = 0; r < size; ++r) {
         for (int c = 0; c < size; ++c) {
             if (mods[r * size + c]) {
-                mna_gfx_fill_rect(g, (uint16_t)(x + (c + 1) * scale),
-                                  (uint16_t)(y + (r + 1) * scale), scale, scale, 0x0000u);
+                mna_gfx_fill_rect(g, (uint16_t)(x + (c + 2) * scale),
+                                  (uint16_t)(y + (r + 2) * scale), scale, scale, 0x0000u);
             }
         }
     }

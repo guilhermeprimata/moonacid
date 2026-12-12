@@ -580,7 +580,7 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_draw_text(g, 46u, 126u, "ORBITAL ACID OS V1.0", C_CYAN, C_BG, 1u);
         mna_gfx_fill_rect(g, 36u, 154u, 168u, 18u, C_MAGENTA);
         mna_gfx_draw_text(g, 44u, 160u, "PRESS ANY KEY TO START", C_TXT, C_MAGENTA, 1u);
-        mna_gfx_draw_text(g, 42u, 212u, "8CH SYNTH // ZERO SAMPLES", C_MUTED, C_BG, 1u);
+        mna_gfx_draw_text(g, 45u, 214u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
         ui->needs_full_redraw = false;
         return;
     }
@@ -766,10 +766,13 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_draw_text(g, 12u, 44u, "GLOBAL & MIDI CLOCK", C_CYAN, C_BG, 1u);
         mna_gfx_draw_text(g, 12u, 68u, "X0X-STYLE SEQUENCER", C_ACID, C_BG, 1u);
     } else if (ui->page == MNA_PAGE_ABOUT) {
-        mna_gfx_draw_text(g, 12u, 32u, "MOONACID V" MNA_VERSION_STRING, C_ACID, C_BG, 2u);
-        mna_gfx_draw_text(g, 12u, 56u, MNA_ABOUT_TAGLINE, C_CYAN, C_BG, 1u);
-        mna_gfx_draw_text(g, 12u, 72u, MNA_ABOUT_AUTHOR, C_MUTED, C_BG, 1u);
-        mna_gfx_draw_qr(g, 76u, 96u, 4u, MNA_ABOUT_PROJECT_URL);
+        mna_gfx_draw_text(g, 30u, 30u, "MOONACID V" MNA_VERSION_STRING, C_ACID, C_BG, 2u);
+        mna_gfx_draw_text(g, 45u, 50u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
+        mna_gfx_draw_text(g, 33u, 62u, MNA_ABOUT_TAGLINE, C_MUTED, C_BG, 1u);
+        /* Real ISO/IEC 18004 V3-L QR Code (29x29 + 4 quiet = 33x33 @ scale 4 = 132x132 px) */
+        mna_gfx_draw_qr(g, 54u, 74u, 4u, MNA_ABOUT_PROJECT_URL);
+        mna_gfx_draw_text(g, 36u, 212u, "AUDIOTECH.PROJETOPRIMATA.COM", C_TXT, C_BG, 1u);
+        mna_gfx_draw_text(g, 24u, 224u, "PP.GAMES // PROJETOPRIMATA.COM", C_MAGENTA, C_BG, 1u);
     }
 
     ui->needs_full_redraw = false;
