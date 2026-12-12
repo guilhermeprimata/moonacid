@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Projeto Primata AudioTech — pp.audiotech | MOONACID &amp; MOONIX</title>
   <meta name="description" content="Projeto Primata AudioTech (pp.audiotech): firmware open-source MOONACID para M-VAVE FM-1 com simulador WASM ao vivo e a futura DAW MOONIX." />
-  <link rel="stylesheet" href="style.css?v=5" />
-  <link rel="stylesheet" href="portal.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="portal.css?v=7" />
 </head>
 <body>
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <div class="paper-grain" aria-hidden="true"></div>
 
   <nav class="eco-nav" aria-label="Ecossistema Projeto Primata">
     <a class="eco-brand" href="./">
@@ -27,11 +28,13 @@
   </nav>
 
   <main class="portal-wrap">
-    <header class="hero fx-card reveal visible">
+    <header class="hero">
+      <div class="tape t1" aria-hidden="true"></div>
+      <div class="tape t2" aria-hidden="true"></div>
       <div class="hero-grid">
         <div>
           <span class="hero-kicker">Projeto Primata AudioTech · pp.audiotech</span>
-          <h1>Síntese real, firmware bare-metal e ferramentas musicais autorais.</h1>
+          <h1>Síntese real, firmware bare-metal e <em>instrumentos com alma</em>.</h1>
           <p>
             A divisão de tecnologia musical do <strong>Projeto Primata</strong>. Projetamos instrumentos
             digitais abertos em <strong>C11 puro</strong>, sem samples e sem peso morto — do microcontrolador
@@ -46,11 +49,11 @@
 
         <figure class="scope-panel" style="margin:0;">
           <div class="scope-top">
-            <span>DIODE-LADDER DSP // LIVE PREVIEW</span>
-            <span>44.1 KHZ · FLOAT32</span>
+            <span>PSYCHEDELIC ACID LAB // LIVE DSP</span>
+            <span>LIQUID 18/24 DB</span>
           </div>
-          <canvas id="hero-scope" width="420" height="200" aria-label="Simulador interativo de curva ressonante"></canvas>
-          <figcaption class="scope-foot" id="scope-readout">CUTOFF 640 HZ · RESO 72% · ARRASTE PARA VARRER O FILTRO</figcaption>
+          <canvas id="hero-scope" width="440" height="220" aria-label="Osciloscópio psicodélico interativo de filtro acid"></canvas>
+          <figcaption class="scope-foot" id="scope-readout">Cutoff 640 Hz · Reso 78% — arraste pra derreter o filtro!</figcaption>
         </figure>
       </div>
     </header>
@@ -216,6 +219,6 @@
     Projeto Primata AudioTech · Software livre (GPL-3.0). Projeto independente, sem afiliação com Roland Corporation ou M-VAVE.
   </p>
 
-  <script src="portal_fx.js?v=5"></script>
+  <script src="portal_fx.js?v=7"></script>
 </body>
 </html>

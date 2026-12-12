@@ -1,23 +1,27 @@
-/* PROJETO PRIMATA — Unified Hub Interactive HTML5 Engine */
+/* PROJETO PRIMATA — Organic Hand-Painted Canvas Engines:
+ * 1) Painterly Ink-Wash & Organic Spore Backdrop
+ * 2) Truly Psychedelic Melting Liquid-Acid Lissajous & Plasma Scope (MOONACID)
+ * 3) Contextualized 80s 12-City Smuggling Route & Police Heat Radar Map (CAPITAL CRIMINAL) */
 (function () {
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let activeMode = 'all'; /* 'all' | 'games' | 'audiotech' */
+  let activeMode = 'all';
 
-  /* 1. Dual-Universe Adaptive Canvas2D Backdrop */
+  /* =========================================================================
+   * 1. PAINTERLY INK-WASH & DRIFTING ORGANIC BLOBS BACKDROP
+   * ========================================================================= */
   const bg = document.getElementById('hub-canvas');
   if (bg && bg.getContext) {
     const ctx = bg.getContext('2d');
     let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let mx = 0.5, my = 0.3, tx = 0.5, ty = 0.3;
+    let mx = 0.5, my = 0.35;
 
-    const nodes = Array.from({ length: 64 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.00022,
-      vy: (Math.random() - 0.5) * 0.00022,
-      r: 0.7 + Math.random() * 1.5,
-      side: Math.random() > 0.5 ? 'audio' : 'games'
-    }));
+    const blobs = [
+      { x: 0.14, y: 0.22, r: 220, col: '#ffae34', sp: 0.4, side: 'games' },
+      { x: 0.85, y: 0.26, r: 250, col: '#c4ff2e', sp: 0.55, side: 'audio' },
+      { x: 0.72, y: 0.78, r: 230, col: '#2cf3e6', sp: 0.45, side: 'audio' },
+      { x: 0.24, y: 0.82, r: 210, col: '#ff476f', sp: 0.5, side: 'games' },
+      { x: 0.52, y: 0.48, r: 190, col: '#9e5cff', sp: 0.35, side: 'both' }
+    ];
 
     function resize() {
       w = window.innerWidth;
@@ -29,141 +33,297 @@
     resize();
     window.addEventListener('resize', resize, { passive: true });
     window.addEventListener('pointermove', (e) => {
-      tx = e.clientX / Math.max(1, w);
-      ty = e.clientY / Math.max(1, h);
+      mx = e.clientX / Math.max(1, w);
+      my = e.clientY / Math.max(1, h);
     }, { passive: true });
 
+    function drawOrganicBlob(cx, cy, baseR, seed, t, color, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      const pts = 18;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2;
+        const wobble = 1
+          + 0.18 * Math.sin(a * 3 + t + seed)
+          + 0.12 * Math.cos(a * 5 - t * 1.3 + seed * 2);
+        const px = cx + Math.cos(a) * baseR * wobble;
+        const py = cy + Math.sin(a) * baseR * wobble;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.filter = 'blur(38px)';
+      ctx.fill();
+      ctx.restore();
+    }
+
     let t = 0;
-    function drawBg() {
-      t += 0.012;
-      mx += (tx - mx) * 0.05;
-      my += (ty - my) * 0.05;
+    function tickBg() {
+      t += 0.008;
       ctx.clearRect(0, 0, w, h);
+      blobs.forEach((b, i) => {
+        const dim = (activeMode === 'games' && b.side === 'audio') ||
+                    (activeMode === 'audiotech' && b.side === 'games');
+        const cx = b.x * w + Math.sin(t * b.sp + i) * 32 + (mx - 0.5) * 24;
+        const cy = b.y * h + Math.cos(t * b.sp * 1.1 + i) * 26 + (my - 0.5) * 18;
+        drawOrganicBlob(cx, cy, b.r, i * 1.7, t * b.sp, b.col, dim ? 0.03 : 0.11);
+      });
+      if (!prefersReduced) requestAnimationFrame(tickBg);
+    }
+    tickBg();
+  }
 
-      /* Adaptive ambient nebula shifts smoothly with active universe tab */
-      const gamesAlpha = activeMode === 'audiotech' ? 0.02 : (activeMode === 'games' ? 0.11 : 0.065);
-      const audioAlpha = activeMode === 'games' ? 0.02 : (activeMode === 'audiotech' ? 0.11 : 0.065);
+  /* =========================================================================
+   * 2. PSYCHEDELIC LIQUID-ACID CANVAS (MOONACID CARD)
+   *    Melting plasma rings + hue-cycling Lissajous acid ribbons + glowing trails
+   * ========================================================================= */
+  const acidCanvas = document.getElementById('mini-acid-canvas');
+  if (acidCanvas && acidCanvas.getContext) {
+    const ctx = acidCanvas.getContext('2d');
+    const cw = acidCanvas.width, ch = acidCanvas.height;
+    let ph = 0;
 
-      const g1 = ctx.createRadialGradient(w * (0.2 + mx * 0.25), h * 0.18, 20, w * 0.25, h * 0.25, w * 0.6);
-      g1.addColorStop(0, `rgba(255, 157, 46, ${gamesAlpha})`);
-      g1.addColorStop(0.5, `rgba(255, 46, 122, ${gamesAlpha * 0.55})`);
-      g1.addColorStop(1, 'rgba(5,4,10,0)');
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 0, w, h);
+    const spores = Array.from({ length: 16 }, (_, i) => ({
+      a: (i / 16) * Math.PI * 2,
+      r: 18 + (i % 5) * 14,
+      sp: 0.015 + (i % 4) * 0.008,
+      sz: 2 + (i % 3) * 1.6
+    }));
 
-      const g2 = ctx.createRadialGradient(w * (0.55 + mx * 0.25), h * 0.22, 20, w * 0.75, h * 0.28, w * 0.6);
-      g2.addColorStop(0, `rgba(0, 246, 255, ${audioAlpha})`);
-      g2.addColorStop(0.5, `rgba(57, 255, 122, ${audioAlpha * 0.55})`);
-      g2.addColorStop(1, 'rgba(5,4,10,0)');
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#090412';
+    ctx.fillRect(0, 0, cw, ch);
 
-      /* Subtle dual-color constellation particles */
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        n.x = (n.x + n.vx + 1) % 1;
-        n.y = (n.y + n.vy + 1) % 1;
-        const x = n.x * w + (mx - 0.5) * 14 * n.r;
-        const y = n.y * h + (my - 0.5) * 10 * n.r;
-        const isAudio = n.side === 'audio';
-        const dim = (activeMode === 'games' && isAudio) || (activeMode === 'audiotech' && !isAudio);
-        ctx.globalAlpha = dim ? 0.12 : (0.32 + 0.22 * Math.sin(t * 2 + i));
-        ctx.fillStyle = isAudio ? '#39ff7a' : '#ff9d2e';
+    function drawPsychedelicAcid() {
+      ph += 0.036;
+
+      /* Persistence veil creates rich psychedelic glowing motion trails! */
+      ctx.fillStyle = 'rgba(10, 4, 20, 0.18)';
+      ctx.fillRect(0, 0, cw, ch);
+
+      /* Swirling liquid oil-lamp plasma blobs in background */
+      for (let b = 0; b < 4; b++) {
+        const bx = cw * (0.2 + 0.6 * (0.5 + 0.5 * Math.sin(ph * 0.55 + b * 1.9)));
+        const by = ch * (0.5 + 0.34 * Math.cos(ph * 0.7 + b * 2.3));
+        const hue = (ph * 48 + b * 85) % 360;
+        const rg = ctx.createRadialGradient(bx, by, 4, bx, by, 72);
+        rg.addColorStop(0, `hsla(${hue}, 100%, 58%, 0.28)`);
+        rg.addColorStop(0.55, `hsla(${(hue + 65) % 360}, 95%, 48%, 0.11)`);
+        rg.addColorStop(1, 'rgba(10,4,20,0)');
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(x, y, n.r, 0, Math.PI * 2);
+        ctx.arc(bx, by, 72, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
 
-      /* Subtle harmonic thread across upper viewport */
-      const yMid = Math.min(h * 0.36, 330);
+      /* Morphing Acid Orbital Lissajous Ring in center */
+      const cx = cw * 0.5, cy = ch * 0.5;
+      ctx.save();
       ctx.beginPath();
-      for (let x = 0; x <= w; x += 10) {
-        const env = Math.sin((x / w) * Math.PI);
-        const y = yMid + Math.sin(x * 0.006 + t * 1.4) * 18 * env + Math.cos(x * 0.015 - t) * 7 * env;
-        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      for (let i = 0; i <= 140; i++) {
+        const u = (i / 140) * Math.PI * 2;
+        const warp = 1 + 0.28 * Math.sin(u * 5 - ph * 2.2) + 0.16 * Math.cos(u * 3 + ph * 1.5);
+        const rx = cx + Math.cos(u * 2 + ph * 0.6) * 58 * warp;
+        const ry = cy + Math.sin(u * 3 - ph * 0.9) * 34 * warp;
+        if (i === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
       }
-      ctx.strokeStyle = activeMode === 'games'
-        ? 'rgba(255, 157, 46, 0.12)'
-        : (activeMode === 'audiotech' ? 'rgba(57, 255, 122, 0.14)' : 'rgba(0, 246, 255, 0.1)');
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
-
-      if (!prefersReduced) requestAnimationFrame(drawBg);
-    }
-    drawBg();
-  }
-
-  /* 2. Mini Live Oscilloscope inside MOONACID card */
-  const acidMini = document.getElementById('mini-acid-canvas');
-  if (acidMini && acidMini.getContext) {
-    const ctx = acidMini.getContext('2d');
-    let ph = 0;
-    function drawAcid() {
-      ph += 0.06;
-      const cw = acidMini.width, ch = acidMini.height;
-      ctx.fillStyle = '#070412';
-      ctx.fillRect(0, 0, cw, ch);
-
-      ctx.strokeStyle = 'rgba(0, 246, 255, 0.1)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, ch / 2); ctx.lineTo(cw, ch / 2); ctx.stroke();
-
-      ctx.beginPath();
-      const mod = 0.5 + 0.45 * Math.sin(ph * 0.35);
-      for (let x = 0; x < cw; x += 2) {
-        const u = x / cw;
-        const s = Math.sin(u * 22 + ph) + 0.5 * Math.sin(u * 44 + ph * 2) * mod + 0.3 * Math.sin(u * 88 - ph * 1.6);
-        const y = ch * 0.5 + s * (ch * 0.25);
-        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = '#39ff7a';
+      const ringHue = (ph * 70 + 110) % 360;
+      ctx.strokeStyle = `hsla(${ringHue}, 100%, 62%, 0.65)`;
       ctx.lineWidth = 2;
-      ctx.shadowColor = 'rgba(57, 255, 122, 0.5)';
-      ctx.shadowBlur = 7;
+      ctx.shadowColor = `hsl(${ringHue}, 100%, 55%)`;
+      ctx.shadowBlur = 12;
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.restore();
 
-      if (!prefersReduced) requestAnimationFrame(drawAcid);
+      /* 3 melting psychedelic resonant acid waveforms */
+      for (let wIdx = 0; wIdx < 3; wIdx++) {
+        const hue = (ph * 55 + wIdx * 115 + 85) % 360;
+        ctx.beginPath();
+        for (let x = 0; x <= cw; x += 3) {
+          const u = x / cw;
+          const env = Math.sin(u * Math.PI);
+          const squelch = Math.sin(u * 20 + ph * (1.8 + wIdx * 0.5)) * 18
+                        + Math.sin(u * 48 - ph * 3.1 + wIdx) * 11 * Math.sin(ph * 0.7 + u * 4)
+                        + Math.cos(u * 90 + ph * 4.2) * 5;
+          const y = cy + squelch * env + (wIdx - 1) * 10 * Math.sin(u * 6 + ph);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `hsla(${hue}, 100%, 62%, 0.92)`;
+        ctx.lineWidth = wIdx === 0 ? 2.6 : 1.5;
+        ctx.shadowColor = `hsl(${hue}, 100%, 55%)`;
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      /* Floating psychedelic acid bubbles */
+      spores.forEach((s, i) => {
+        s.a += s.sp;
+        const sx = cx + Math.cos(s.a * 1.3 + i) * (s.r * 2.5);
+        const sy = cy + Math.sin(s.a * 2.1) * (ch * 0.38);
+        const shue = (ph * 80 + i * 35) % 360;
+        ctx.fillStyle = `hsla(${shue}, 100%, 68%, 0.85)`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.sz, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      if (!prefersReduced) requestAnimationFrame(drawPsychedelicAcid);
     }
-    drawAcid();
+    drawPsychedelicAcid();
   }
 
-  /* 3. Retro Market Ticker / CRT Radar inside Capital Criminal card */
-  const gameMini = document.getElementById('mini-game-canvas');
-  if (gameMini && gameMini.getContext) {
-    const ctx = gameMini.getContext('2d');
-    let f = 0;
-    const bars = Array.from({ length: 24 }, (_, i) => 0.3 + 0.5 * Math.abs(Math.sin(i * 0.55)));
-    function drawMarket() {
-      f++;
-      const cw = gameMini.width, ch = gameMini.height;
-      ctx.fillStyle = '#0c070f';
+  /* =========================================================================
+   * 3. CAPITAL CRIMINAL — CONTEXTUALIZED 80s 12-CITY SMUGGLING & POLICE RADAR MAP
+   *    (Zero audio bars! Authentic syndicate map, moving contraband routes,
+   *     police siren raid alert & 1980s DOS debt/heat ticker!)
+   * ========================================================================= */
+  const gameCanvas = document.getElementById('mini-game-canvas');
+  if (gameCanvas && gameCanvas.getContext) {
+    const ctx = gameCanvas.getContext('2d');
+    const cw = gameCanvas.width, ch = gameCanvas.height;
+
+    /* 12 stylized syndicate cities on an 80s amber CRT vector map */
+    const cities = [
+      { id: 'MIA', x: 0.14, y: 0.34 },
+      { id: 'BOG', x: 0.24, y: 0.64 },
+      { id: 'RIO', x: 0.38, y: 0.72 },
+      { id: 'SP',  x: 0.33, y: 0.56 },
+      { id: 'NYC', x: 0.26, y: 0.22 },
+      { id: 'LIS', x: 0.50, y: 0.36 },
+      { id: 'PAR', x: 0.58, y: 0.22 },
+      { id: 'ROM', x: 0.65, y: 0.42 },
+      { id: 'CAS', x: 0.54, y: 0.62 },
+      { id: 'CAI', x: 0.74, y: 0.54 },
+      { id: 'HKG', x: 0.84, y: 0.66 },
+      { id: 'TKY', x: 0.91, y: 0.30 }
+    ];
+
+    const routes = [
+      [0, 1], [1, 3], [3, 2], [0, 4], [4, 5], [5, 6],
+      [6, 7], [5, 8], [7, 9], [8, 9], [9, 10], [10, 11], [2, 8], [6, 11]
+    ];
+
+    /* Moving smuggling shipments along active routes */
+    const shipments = [
+      { r: 0, p: 0.1, sp: 0.008 },
+      { r: 4, p: 0.4, sp: 0.0065 },
+      { r: 9, p: 0.7, sp: 0.009 },
+      { r: 12, p: 0.2, sp: 0.007 }
+    ];
+
+    let frame = 0;
+    let raidedCity = 2; /* RIO initially, rotates periodically */
+
+    function drawCrimeMap() {
+      frame++;
+      if (frame % 150 === 0) {
+        raidedCity = (raidedCity + 3) % cities.length;
+      }
+
+      /* Gritty 80s dark sepia-noir CRT map paper */
+      ctx.fillStyle = '#0e0a0c';
       ctx.fillRect(0, 0, cw, ch);
 
-      /* Retro CRT scanlines */
-      ctx.fillStyle = 'rgba(255, 157, 46, 0.04)';
-      for (let y = 0; y < ch; y += 4) ctx.fillRect(0, y, cw, 1);
-
-      /* Animated 12-city economy chart */
-      const step = cw / bars.length;
-      for (let i = 0; i < bars.length; i++) {
-        const hRatio = 0.2 + 0.65 * Math.abs(Math.sin(i * 0.45 + f * 0.018));
-        const bh = hRatio * (ch - 14);
-        ctx.fillStyle = i % 3 === 0 ? '#ff2e7a' : '#ff9d2e';
-        ctx.globalAlpha = 0.78;
-        ctx.fillRect(i * step + 3, ch - bh - 6, step - 6, bh);
+      /* Map longitude/latitude hand-ruled grid */
+      ctx.strokeStyle = 'rgba(255, 174, 52, 0.09)';
+      ctx.lineWidth = 1;
+      for (let gx = 24; gx < cw; gx += 36) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ch - 20); ctx.stroke();
       }
-      ctx.globalAlpha = 1;
+      for (let gy = 18; gy < ch - 20; gy += 24) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cw, gy); ctx.stroke();
+      }
 
-      if (!prefersReduced) requestAnimationFrame(drawMarket);
+      /* Smuggling routes (dotted vintage amber ink) */
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = 'rgba(255, 174, 52, 0.35)';
+      ctx.lineWidth = 1.2;
+      for (const [a, b] of routes) {
+        const ca = cities[a], cb = cities[b];
+        ctx.beginPath();
+        ctx.moveTo(ca.x * cw, ca.y * (ch - 22));
+        ctx.lineTo(cb.x * cw, cb.y * (ch - 22));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      /* Moving contraband cargo blips along routes */
+      for (const s of shipments) {
+        s.p += s.sp;
+        if (s.p >= 1) {
+          s.p = 0;
+          s.r = (s.r + 3) % routes.length;
+        }
+        const [a, b] = routes[s.r];
+        const ca = cities[a], cb = cities[b];
+        const x = (ca.x + (cb.x - ca.x) * s.p) * cw;
+        const y = (ca.y + (cb.y - ca.y) * s.p) * (ch - 22);
+        ctx.fillStyle = '#c4ff2e';
+        ctx.shadowColor = '#c4ff2e';
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      /* Police Raid / Heat Radar Pulse on raidedCity */
+      const rc = cities[raidedCity];
+      const rx = rc.x * cw, ry = rc.y * (ch - 22);
+      const pulse = (frame % 45) / 45;
+      const sirenRed = Math.floor(frame / 8) % 2 === 0;
+      ctx.strokeStyle = sirenRed ? `rgba(255, 56, 92, ${1 - pulse})` : `rgba(44, 180, 255, ${1 - pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 5 + pulse * 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      /* Draw all 12 city pins + 80s codes */
+      ctx.font = 'bold 8.5px "JetBrains Mono", Consolas, monospace';
+      cities.forEach((c, i) => {
+        const cx = c.x * cw, cy = c.y * (ch - 22);
+        const isHot = i === raidedCity;
+        ctx.fillStyle = isHot ? (sirenRed ? '#ff385c' : '#2cb4ff') : '#ffae34';
+        ctx.beginPath();
+        ctx.arc(cx, cy, isHot ? 3.8 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isHot ? '#ffffff' : 'rgba(244, 235, 216, 0.78)';
+        ctx.fillText(c.id, cx + 5, cy + 3);
+      });
+
+      /* Retro DOS Bottom Status Ticker */
+      ctx.fillStyle = '#191114';
+      ctx.fillRect(0, ch - 20, cw, 20);
+      ctx.strokeStyle = 'rgba(255, 174, 52, 0.45)';
+      ctx.beginPath(); ctx.moveTo(0, ch - 20); ctx.lineTo(cw, ch - 20); ctx.stroke();
+
+      const day = 1 + (Math.floor(frame / 35) % 30);
+      ctx.fillStyle = '#ffae34';
+      ctx.font = 'bold 9.5px "JetBrains Mono", Consolas, monospace';
+      ctx.fillText(`DIA ${String(day).padStart(2, '0')}/30`, 8, ch - 7);
+      ctx.fillStyle = '#ff476f';
+      ctx.fillText(`BLITZ: ${rc.id}`, 86, ch - 7);
+      ctx.fillStyle = '#c4ff2e';
+      ctx.fillText(`DIVIDA: -$42K`, 178, ch - 7);
+
+      /* Subtle CRT scanline sheen */
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      for (let y = 0; y < ch; y += 3) ctx.fillRect(0, y, cw, 1);
+
+      if (!prefersReduced) requestAnimationFrame(drawCrimeMap);
     }
-    drawMarket();
+    drawCrimeMap();
   }
 
-  /* 4. Interactive Universe Filter (All / pp.games / pp.audiotech) */
+  /* =========================================================================
+   * 4. INTERACTIVE UNIVERSE FILTER (Tudo / pp.games / pp.audiotech)
+   * ========================================================================= */
   const buttons = document.querySelectorAll('.seg-btn');
-  const items = document.querySelectorAll('.bento-item');
+  const items = document.querySelectorAll('.art-card');
   const countEl = document.getElementById('filter-count');
   const focusGames = document.getElementById('focus-games');
   const focusAudio = document.getElementById('focus-audiotech');
@@ -178,16 +338,16 @@
       if (match) shown++;
     });
     if (countEl) {
-      const label = mode === 'all' ? 'Games + AudioTech juntos' : (mode === 'games' ? 'Setor pp.games' : 'Setor pp.audiotech');
-      countEl.textContent = `${shown} projetos · ${label}`;
+      const label = mode === 'all'
+        ? 'tudo junto e misturado na mesa do estúdio'
+        : (mode === 'games' ? 'só os jogos do pp.games' : 'só os synths & DAW do pp.audiotech');
+      countEl.textContent = `${shown} projetos — ${label}`;
     }
     if (focusGames) focusGames.classList.toggle('show', mode === 'games');
     if (focusAudio) focusAudio.classList.toggle('show', mode === 'audiotech');
   }
 
   buttons.forEach((btn) => btn.addEventListener('click', () => applyFilter(btn.dataset.filter)));
-
-  /* Keyboard shortcuts 1 / 2 / 3 for instant sector switching */
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
     if (e.key === '1') applyFilter('all');
@@ -195,32 +355,7 @@
     else if (e.key === '3') applyFilter('audiotech');
   });
 
-  /* 5. Specular Pointer Tracking on Glass Cards */
-  document.querySelectorAll('.glass-card').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      card.style.setProperty('--mx', (((e.clientX - r.left) / r.width) * 100).toFixed(1) + '%');
-      card.style.setProperty('--my', (((e.clientY - r.top) / r.height) * 100).toFixed(1) + '%');
-    });
-  });
-
-  /* 6. IntersectionObserver Scroll Reveals */
-  const reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((en) => {
-        if (en.isIntersecting) {
-          en.target.classList.add('visible');
-          io.unobserve(en.target);
-        }
-      });
-    }, { threshold: 0.06 });
-    reveals.forEach((el) => io.observe(el));
-  } else {
-    reveals.forEach((el) => el.classList.add('visible'));
-  }
-
-  /* 7. Native HTML5 <dialog> Studio Manifesto */
+  /* Native HTML5 <dialog> Studio Manifesto */
   const dlg = document.getElementById('studio-dialog');
   const openDlg = document.getElementById('btn-studio-about');
   const closeDlg = document.getElementById('btn-studio-close');
