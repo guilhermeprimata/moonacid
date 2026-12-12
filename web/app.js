@@ -82,7 +82,9 @@
   document.querySelectorAll('.knob').forEach((knob) => {
     const cap = knob.querySelector('.knob-cap');
     const kind = knob.dataset.kind;
+    const isMaster = (kind === 'master');
     let angle = parseFloat(knob.dataset.angle || '0');
+    let dragX = null;
     let dragY = null;
     let accum = 0;
 
@@ -95,7 +97,7 @@
     const applyDeltaSteps = (steps) => {
       if (steps === 0) return;
       markAudioLive();
-      if (kind === 'master') {
+      if (isMaster) {
         masterVol = Math.max(0.0, Math.min(1.4, masterVol + steps * 0.04));
         const pct = Math.round((masterVol / 1.4) * 100);
         setAngle(-135 + (masterVol / 1.4) * 270);
@@ -109,17 +111,25 @@
       }
     };
 
+    let activePointerId = null;
+
     knob.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      knob.setPointerCapture(e.pointerId);
+      activePointerId = e.pointerId;
+      try { knob.setPointerCapture(e.pointerId); } catch (_) {}
+      knob.classList.add('dragging');
+      dragX = e.clientX;
       dragY = e.clientY;
       accum = 0;
     });
-    knob.addEventListener('pointermove', (e) => {
+    window.addEventListener('pointermove', (e) => {
       if (dragY === null) return;
-      const dy = dragY - e.clientY; /* drag up = increase */
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      const dy = dragY - e.clientY;          /* drag up = increase */
+      const dx = (e.clientX - dragX) * 0.65; /* drag right = increase */
+      dragX = e.clientX;
       dragY = e.clientY;
-      accum += dy;
+      accum += (Math.abs(dy) >= Math.abs(dx)) ? dy : dx;
       const encId = isMaster ? -1 : parseInt(knob.dataset.enc, 10);
       /* Snappy 5px/step for Cutoff/DJ/FX/Voice continuous sweeps; deliberate 14px/step for discrete Page/Channel selectors */
       const isDiscrete = (encId === 6) || (encId === 0 && (currentPage === 3 || currentPage === 7));
@@ -130,9 +140,17 @@
         applyDeltaSteps(steps);
       }
     });
-    const endDrag = () => { dragY = null; accum = 0; };
-    knob.addEventListener('pointerup', endDrag);
-    knob.addEventListener('pointercancel', endDrag);
+    const endDrag = (e) => {
+      if (dragY === null) return;
+      if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      dragX = null;
+      dragY = null;
+      accum = 0;
+      knob.classList.remove('dragging');
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
 
     knob.addEventListener('wheel', (e) => {
       e.preventDefault();

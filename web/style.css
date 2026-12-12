@@ -197,6 +197,7 @@ body {
   position: relative;
 }
 .knob:hover { box-shadow: 0 6px 14px rgba(0,0,0,0.75), 0 0 0 2px rgba(0,246,255,0.45); }
+.knob.dragging { box-shadow: 0 6px 18px rgba(0,0,0,0.85), 0 0 0 3px rgba(57,255,122,0.85), 0 0 14px rgba(57,255,122,0.45); cursor: grabbing; }
 .knob.accent-acid { box-shadow: 0 6px 12px rgba(0,0,0,0.65), 0 0 0 2px rgba(57,255,122,0.45); }
 .knob.accent-magenta { box-shadow: 0 6px 12px rgba(0,0,0,0.65), 0 0 0 2px rgba(255,42,133,0.45); }
 .knob.accent-cyan { box-shadow: 0 6px 12px rgba(0,0,0,0.65), 0 0 0 2px rgba(0,246,255,0.45); }
@@ -211,6 +212,7 @@ body {
   position: relative;
   transform: rotate(0deg);
   transition: transform 0.04s linear;
+  pointer-events: none;
 }
 .knob-marker {
   position: absolute;
