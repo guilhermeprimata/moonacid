@@ -4,40 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Projeto Primata — Games &amp; AudioTech | Ateliê Digital</title>
-  <meta name="description" content="Hub oficial do Projeto Primata: jogos retrô/arcade (pp.games) e síntese / firmware open-source (pp.audiotech) feitos à mão em Florianópolis." />
-  <link rel="stylesheet" href="hub.css?v=2" />
+  <meta name="description" content="Hub oficial equilibrado do Projeto Primata: jogos retrô/arcade (pp.games) e síntese / firmware open-source (pp.audiotech) feitos à mão em Florianópolis." />
+  <link rel="stylesheet" href="hub.css?v=3" />
 </head>
 <body>
-  <!-- SVG Turbulence Filter defs for organic hand-inked details -->
-  <svg class="svg-defs" aria-hidden="true">
-    <defs>
-      <filter id="ink-wobble">
-        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" result="noise"/>
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </defs>
-  </svg>
-
   <canvas id="hub-canvas" aria-hidden="true"></canvas>
   <div class="paper-grain" aria-hidden="true"></div>
+  <div class="studio-vignette" aria-hidden="true"></div>
 
   <nav class="top-nav" aria-label="Navegação Principal Projeto Primata">
     <a class="studio-mark" href="./">
       <span class="mark-stamp" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
-          <path d="M5 17 C6 8, 13 6, 16 12 C19 18, 24 14, 23 7" stroke="#c4ff2e" stroke-width="2.4" stroke-linecap="round"/>
-          <circle cx="10" cy="19" r="3.5" stroke="#ffae34" stroke-width="2"/>
-          <circle cx="19" cy="19" r="2.5" fill="#ff476f"/>
+          <path d="M5 17 C6 8, 13 6, 16 12 C19 18, 24 14, 23 7" stroke="#c2ff34" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="10" cy="19" r="3.5" stroke="#ffac33" stroke-width="2"/>
+          <circle cx="19" cy="19" r="2.5" fill="#ff4569"/>
         </svg>
       </span>
       <span>
-        <span class="mark-title">PROJETO PRIMATA</span>
+        <span class="mark-title">Projeto Primata</span>
         <span class="mark-sub">ateliê indie · games &amp; audiotech</span>
       </span>
     </a>
 
     <div class="nav-pills">
-      <a class="nav-link" href="#projetos">Mesa de Projetos</a>
+      <a class="nav-link" href="#projetos">Bancada de Projetos</a>
       <button class="nav-link" type="button" id="btn-studio-about">Manifesto</button>
       <a class="nav-link is-games" href="https://games.projetoprimata.com">pp.games ↗</a>
       <a class="nav-link is-audio" href="https://audiotech.projetoprimata.com">pp.audiotech ↗</a>
@@ -45,65 +36,70 @@
   </nav>
 
   <main class="shell">
-    <!-- HAND-CRAFTED HERO SHEET -->
-    <header class="hero">
+    <!-- WEATHERED HAND-TAPED STUDIO WORKSHEET HERO (50/50 BALANCED) -->
+    <header class="hero weathered-surface">
+      <div class="patina-layer" aria-hidden="true"></div>
+      <div class="light-sheen" aria-hidden="true"></div>
+      <div class="ink-ring" aria-hidden="true"></div>
       <div class="tape t1" aria-hidden="true"></div>
       <div class="tape t2" aria-hidden="true"></div>
 
-      <div class="hero-top">
-        <span class="ink-stamp mono">★ HUB OFICIAL · WWW.PROJETOPRIMATA.COM</span>
-        <span class="hand-note">feito à mão em Floripa ~ SC</span>
-      </div>
+      <div class="hero-inner">
+        <div class="hero-top">
+          <span class="ink-stamp mono">★ HUB OFICIAL · WWW.PROJETOPRIMATA.COM</span>
+          <span class="hand-note">feito à mão em Floripa ~ SC</span>
+        </div>
 
-      <h1>
-        Onde
-        <span class="brush-word games">jogos autorais
-          <svg viewBox="0 0 220 18" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M4 13 Q 55 4, 112 11 T 216 9" stroke="#ff476f" stroke-width="5.5" fill="none" stroke-linecap="round"/>
-          </svg>
-        </span>
-        misturam tinta com
-        <span class="brush-word audio">síntese &amp; áudio aberto
-          <svg viewBox="0 0 260 18" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M5 12 Q 70 16, 134 8 T 255 12" stroke="#2cf3e6" stroke-width="5.5" fill="none" stroke-linecap="round"/>
-          </svg>
-        </span>.
-      </h1>
+        <h1>
+          Onde
+          <span class="brush-word games">jogos autorais
+            <svg viewBox="0 0 240 18" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M4 13 Q 65 4, 124 11 T 236 9" stroke="#ff4569" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+            </svg>
+          </span>
+          dividem a mesma bancada com
+          <span class="brush-word audio">síntese &amp; áudio aberto
+            <svg viewBox="0 0 280 18" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M5 12 Q 74 16, 144 8 T 275 12" stroke="#2ef0e4" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+            </svg>
+          </span>.
+        </h1>
 
-      <p class="hero-lead">
-        Esta é a mesa principal do <strong>Projeto Primata</strong> — tudo espalhado e vivo num lugar só:
-        estratégia retrô, arcade de navegador (<strong>pp.games</strong>), firmwares musicais bare-metal
-        e sintetizadores open-source (<strong>pp.audiotech</strong>). Se preferir mergulhar sem dispersão
-        em apenas uma das frentes, escolha um dos portais dedicados logo abaixo:
-      </p>
+        <p class="hero-lead">
+          Esta é a casa principal do <strong>Projeto Primata</strong> — nossos dois mundos lado a lado na mesma
+          mesa: estratégia retrô, arcade e Steam (<strong>pp.games</strong>) junto com firmwares musicais bare-metal
+          e instrumentos digitais (<strong>pp.audiotech</strong>). Prefere focar em apenas um universo sem
+          distrações? Entre direto em um dos portais dedicados abaixo:
+        </p>
 
-      <div class="portal-choice-bar" role="region" aria-label="Portais Dedicados">
-        <a class="portal-door door-games" href="https://games.projetoprimata.com">
-          <div>
-            <div class="door-kicker mono">Site Dedicado · Jogos</div>
-            <div class="door-title">pp.games — Arcade &amp; Steam</div>
-            <div class="door-desc">games.projetoprimata.com · foco 100% em jogos</div>
-          </div>
-          <span class="door-arrow" aria-hidden="true">↗</span>
-        </a>
+        <div class="portal-choice-bar" role="region" aria-label="Portais Dedicados">
+          <a class="portal-door door-games" href="https://games.projetoprimata.com">
+            <div>
+              <div class="door-kicker mono">Site Dedicado · Jogos</div>
+              <div class="door-title">pp.games — Arcade &amp; Steam</div>
+              <div class="door-desc">games.projetoprimata.com · experiência 100% focada em jogos</div>
+            </div>
+            <span class="door-arrow" aria-hidden="true">↗</span>
+          </a>
 
-        <a class="portal-door door-audio" href="https://audiotech.projetoprimata.com">
-          <div>
-            <div class="door-kicker mono">Site Dedicado · Áudio</div>
-            <div class="door-title">pp.audiotech — Synth, Firmware &amp; DAW</div>
-            <div class="door-desc">audiotech.projetoprimata.com · foco 100% em áudio</div>
-          </div>
-          <span class="door-arrow" aria-hidden="true">↗</span>
-        </a>
+          <a class="portal-door door-audio" href="https://audiotech.projetoprimata.com">
+            <div>
+              <div class="door-kicker mono">Site Dedicado · Áudio</div>
+              <div class="door-title">pp.audiotech — Synth, Firmware &amp; DAW</div>
+              <div class="door-desc">audiotech.projetoprimata.com · experiência 100% focada em áudio</div>
+            </div>
+            <span class="door-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
       </div>
     </header>
 
-    <!-- FILTERABLE ORGANIC COLLAGE -->
-    <section id="projetos" aria-label="Projetos do Estúdio">
+    <!-- BALANCED 50/50 STUDIO TABLE COLLAGE -->
+    <section id="projetos" aria-label="Projetos na Bancada">
       <div class="filter-bar">
         <div class="filter-heading">
-          <h2>Na Mesa do Estúdio</h2>
-          <span class="filter-count" id="filter-count">5 projetos — tudo junto e misturado na mesa do estúdio</span>
+          <h2>Na Bancada do Estúdio</h2>
+          <span class="filter-count" id="filter-count">5 projetos — pp.games &amp; pp.audiotech em pé de igualdade</span>
         </div>
 
         <div class="segmented" role="tablist" aria-label="Filtrar setor">
@@ -114,7 +110,7 @@
       </div>
 
       <div class="focus-banner games" id="focus-games">
-        <span><strong>Recorte pp.games:</strong> quer o site exclusivo só com nossos jogos, sem nada de áudio?</span>
+        <span><strong>Recorte pp.games:</strong> quer o portal exclusivo só com nossos jogos, sem nada de áudio?</span>
         <a class="btn btn-games" href="https://games.projetoprimata.com">Ir para games.projetoprimata.com ↗</a>
       </div>
       <div class="focus-banner audiotech" id="focus-audiotech">
@@ -123,63 +119,80 @@
       </div>
 
       <div class="collage-grid">
-        <!-- 1. MOONACID (Psychedelic Liquid-Acid Canvas) -->
-        <article class="art-card shape-1 cat-audiotech" data-cat="audiotech">
+        <!-- FLAGSHIP LEFT (50%): CAPITAL CRIMINAL (pp.games) -->
+        <article class="art-card flag-games weathered-surface cat-games" data-cat="games">
+          <div class="patina-layer" aria-hidden="true"></div>
+          <div class="light-sheen" aria-hidden="true"></div>
+          <span class="rivet tl" aria-hidden="true"></span>
+          <span class="rivet bl" aria-hidden="true"></span>
+          <span class="blotch amber">Demo na Steam!</span>
+          <div>
+            <div class="card-meta-row">
+              <span class="pill games mono">pp.games · Destaque Steam</span>
+              <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">Anos 80 · 12 Cidades · DOS</span>
+            </div>
+            <h3>Capital Criminal</h3>
+            <p>
+              Você começa afundado em dívidas nos anos 80. Negocie cargas clandestinas entre <strong>12 cidades</strong>,
+              drible blitz policiais e gangues rivais e construa seu império antes do relógio zerar — com
+              <strong>Demo gratuita</strong> disponível na Steam.
+            </p>
+            <div class="art-frame">
+              <div class="glass-viewport">
+                <canvas id="mini-game-canvas" width="460" height="148" aria-label="Mapa de rotas clandestinas de 12 cidades e radar policial do Capital Criminal"></canvas>
+              </div>
+              <div class="art-frame-cap mono">
+                <span>ROTAS CLANDESTINAS · RADAR DE BLITZ</span>
+                <span>ESTRATÉGIA &amp; SIMULAÇÃO</span>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-games" href="https://games.projetoprimata.com">Jogar / Ver na pp.games ↗</a>
+            <a class="btn btn-outline" href="https://games.projetoprimata.com">Demo Steam ↗</a>
+          </div>
+        </article>
+
+        <!-- FLAGSHIP RIGHT (50%): MOONACID (pp.audiotech) -->
+        <article class="art-card flag-audio weathered-surface cat-audiotech" data-cat="audiotech">
+          <div class="patina-layer" aria-hidden="true"></div>
+          <div class="light-sheen" aria-hidden="true"></div>
+          <span class="rivet tr" aria-hidden="true"></span>
+          <span class="rivet br" aria-hidden="true"></span>
           <span class="blotch acid">100% sintético!</span>
           <div>
             <div class="card-meta-row">
-              <span class="pill audio mono">pp.audiotech · Live WASM + Firmware</span>
+              <span class="pill audio mono">pp.audiotech · WASM + Firmware</span>
               <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">GPL-3.0 · C11 · M-VAVE FM-1</span>
             </div>
-            <h3>MOONACID — Groovebox Acid Open-Source</h3>
+            <h3>MOONACID Groovebox</h3>
             <p>
-              Firmware customizado escrito do zero em C11 puro para o <strong>M-VAVE FM-1</strong>, Desktop e
-              WebAssembly. 2 vozes acid quentes, bateria 808/909 <strong>100% sintetizada em tempo real</strong>
-              (zero samples), mixer de 8 canais com sidechain, Acid Generator e Randomize Mix.
+              Firmware acid open-source escrito do zero em C11 puro para o <strong>M-VAVE FM-1</strong>, Desktop e
+              WebAssembly. 2 vozes acid quentes, bateria 808/909 <strong>100% sintetizada</strong> (zero samples),
+              mixer de 8 canais com sidechain, Acid Gen e Randomize Mix.
             </p>
             <div class="art-frame">
-              <canvas id="mini-acid-canvas" width="480" height="128" aria-label="Animação psicodélica de ondas líquidas acid do MOONACID"></canvas>
+              <div class="glass-viewport">
+                <canvas id="mini-acid-canvas" width="460" height="148" aria-label="Animação psicodélica de plasma líquido acid do MOONACID"></canvas>
+              </div>
               <div class="art-frame-cap mono">
-                <span>LIQUID DIODE-LADDER 18/24 DB · ACID PLASMA</span>
+                <span>LIQUID DIODE-LADDER 18/24 DB · PLASMA</span>
                 <span>47 KB FLASH · 0 UNDERRUNS</span>
               </div>
             </div>
           </div>
           <div class="btn-row">
-            <a class="btn btn-audio" href="https://audiotech.projetoprimata.com/moonacid/">Tocar Simulador FM-1 (Web) ↗</a>
-            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonacid/#download">Baixar .fwsc (Beta)</a>
+            <a class="btn btn-audio" href="https://audiotech.projetoprimata.com/moonacid/">Tocar Simulador (Web) ↗</a>
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonacid/#download">Baixar .fwsc</a>
           </div>
         </article>
 
-        <!-- 2. CAPITAL CRIMINAL (Authentic 80s 12-City Smuggling & Police Raid Map) -->
-        <article class="art-card shape-2 cat-games" data-cat="games">
-          <span class="blotch amber">Demo na Steam!</span>
-          <div>
-            <div class="card-meta-row">
-              <span class="pill games mono">pp.games · Estratégia Anos 80</span>
-              <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">12 Cidades · DOS/Retro</span>
-            </div>
-            <h3>Capital Criminal</h3>
-            <p>
-              Você começa afundado em dívidas nos anos 80. Negocie cargas clandestinas entre <strong>12 cidades</strong>,
-              drible blitz policiais e gangues rivais e construa seu império antes do relógio zerar.
-            </p>
-            <div class="art-frame">
-              <canvas id="mini-game-canvas" width="350" height="128" aria-label="Mapa de rotas clandestinas de 12 cidades e radar policial do Capital Criminal"></canvas>
-              <div class="art-frame-cap mono">
-                <span>ROTAS CLANDESTINAS · RADAR DE BLITZ</span>
-                <span>STEAM + DEMO</span>
-              </div>
-            </div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-games" href="https://games.projetoprimata.com">Ver Capital Criminal na pp.games ↗</a>
-          </div>
-        </article>
-
-        <!-- 3. QUICKPLAY ARCADE -->
-        <article class="art-card shape-3 cat-games" data-cat="games">
-          <span class="blotch coral">Insert Coin</span>
+        <!-- SECOND ROW (3 EQUAL CARDS: Games | AudioTech | Games) -->
+        <article class="art-card sub-1 weathered-surface cat-games" data-cat="games">
+          <div class="patina-layer" aria-hidden="true"></div>
+          <div class="light-sheen" aria-hidden="true"></div>
+          <span class="rivet tl" aria-hidden="true"></span>
+          <span class="blotch coral">Insert Coin!</span>
           <div>
             <div class="card-meta-row">
               <span class="pill games mono">pp.games · Browser</span>
@@ -189,10 +202,9 @@
               Clássicos instantâneos e minijogos feitos para jogar na hora direto no navegador — sem downloads,
               sem enrolação, pura energia de fliperama.
             </p>
-            <div class="tags-row mono">
-              <span class="tag">Arcade</span>
-              <span class="tag">HTML5</span>
-              <span class="tag">Play Instantâneo</span>
+            <div class="mini-patina-strip mono">
+              <span>▶ 1P START · HTML5</span>
+              <span style="color:var(--ink-amber)">ZERO DOWNLOAD</span>
             </div>
           </div>
           <div class="btn-row">
@@ -200,8 +212,10 @@
           </div>
         </article>
 
-        <!-- 4. MOONIX DAW -->
-        <article class="art-card shape-4 cat-audiotech" data-cat="audiotech">
+        <article class="art-card sub-2 weathered-surface cat-audiotech" data-cat="audiotech">
+          <div class="patina-layer" aria-hidden="true"></div>
+          <div class="light-sheen" aria-hidden="true"></div>
+          <span class="rivet tr" aria-hidden="true"></span>
           <span class="blotch cyan">Em Forja...</span>
           <div>
             <div class="card-meta-row">
@@ -210,21 +224,22 @@
             <h3>MOONIX DAW</h3>
             <p>
               Nossa futura estação de trabalho de áudio autoral (lançamento futuro indeterminado), herdando o
-              DNA DSP leve, direto e musical nascido no MOONACID.
+              DNA DSP leve, tátil e direto nascido no MOONACID.
             </p>
-            <div class="tags-row mono">
-              <span class="tag">DAW Autoral</span>
-              <span class="tag">DSP C11</span>
-              <span class="tag">Futuro</span>
+            <div class="mini-patina-strip mono">
+              <span>◆ REALTIME DSP C11</span>
+              <span style="color:var(--ink-cyan)">FUTURO</span>
             </div>
           </div>
           <div class="btn-row">
-            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonix/">Conhecer o MOONIX ↗</a>
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonix/">Conhecer MOONIX ↗</a>
           </div>
         </article>
 
-        <!-- 5. COLLECTION TWO -->
-        <article class="art-card shape-5 cat-games" data-cat="games">
+        <article class="art-card sub-3 weathered-surface cat-games" data-cat="games">
+          <div class="patina-layer" aria-hidden="true"></div>
+          <div class="light-sheen" aria-hidden="true"></div>
+          <span class="rivet tl" aria-hidden="true"></span>
           <span class="blotch violet">Experimentos</span>
           <div>
             <div class="card-meta-row">
@@ -232,13 +247,12 @@
             </div>
             <h3>Collection Two</h3>
             <p>
-              Caderno aberto de simulações, aventuras esquisitas e protótipos jogáveis em desenvolvimento
+              Caderno aberto de simulações, aventuras autorais e protótipos jogáveis em desenvolvimento
               constante no nosso laboratório indie.
             </p>
-            <div class="tags-row mono">
-              <span class="tag">Simulação</span>
-              <span class="tag">Aventura</span>
-              <span class="tag">Early Access</span>
+            <div class="mini-patina-strip mono">
+              <span>✦ LAB DE PROTÓTIPOS</span>
+              <span style="color:var(--ink-violet)">EARLY ACCESS</span>
             </div>
           </div>
           <div class="btn-row">
@@ -248,13 +262,15 @@
       </div>
     </section>
 
-    <footer class="studio-footer">
-      <p>
-        <strong>Projeto Primata</strong> — arte interativa e engenharia raiz sem cara de molde pronto.
-        Fique por aqui para ver tudo misturado, ou vá direto para <strong>pp.games</strong> ou
+    <footer class="studio-footer weathered-surface">
+      <div class="patina-layer" aria-hidden="true"></div>
+      <div class="light-sheen" aria-hidden="true"></div>
+      <p style="position:relative;z-index:4;">
+        <strong>Projeto Primata</strong> — arte interativa e engenharia raiz com textura, luz e imperfeição humana.
+        Explore tudo junto nesta bancada ou visite direto os portais <strong>pp.games</strong> e
         <strong>pp.audiotech</strong>.
       </p>
-      <div class="btn-row">
+      <div class="btn-row" style="position:relative;z-index:4;">
         <a class="btn btn-games" href="https://games.projetoprimata.com">pp.games ↗</a>
         <a class="btn btn-audio" href="https://audiotech.projetoprimata.com">pp.audiotech ↗</a>
       </div>
@@ -265,21 +281,21 @@
   </main>
 
   <dialog class="hub-dialog" id="studio-dialog">
-    <h3>Manifesto do Ateliê</h3>
+    <h3>Manifesto da Bancada</h3>
     <p>
-      Preferimos software com textura, personalidade e cicatrizes boas de quem realmente botou a mão na massa —
+      Preferimos software com textura, peso físico e personalidade de quem realmente botou a mão na tinta —
       seja num jogo de contrabando retrô na <strong>pp.games</strong> ou num sintetizador acid bare-metal na
       <strong>pp.audiotech</strong>.
     </p>
     <p>
-      Nossos dois mundos se alimentam: a disciplina de ciclos de CPU e síntese em C11 eleva nossos jogos,
-      e a imaginação visual dos nossos jogos transforma nossos instrumentos musicais em peças vivas.
+      Nossos dois mundos caminham em pé de igualdade: a disciplina de engenharia em C11 afia nossos jogos,
+      e a imaginação artesanal dos nossos jogos transforma nossos instrumentos digitais em peças vivas.
     </p>
     <div class="btn-row" style="justify-content:flex-end;margin-top:16px;">
       <button class="btn btn-outline" type="button" id="btn-studio-close">Fechar</button>
     </div>
   </dialog>
 
-  <script src="hub.js?v=2"></script>
+  <script src="hub.js?v=3"></script>
 </body>
 </html>

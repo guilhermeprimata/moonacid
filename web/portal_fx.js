@@ -251,4 +251,26 @@
       } catch (_) {}
     });
   }
+
+  /* 6. Physical 3D Perspective Tilt + Directional Studio Lamp Glare */
+  if (!prefersReduced) {
+    document.querySelectorAll('.hero, .product-card, .dl-card').forEach((card) => {
+      const tiltable = card.classList.contains('product-card');
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / r.width;
+        const ny = (e.clientY - r.top) / r.height;
+        card.style.setProperty('--lx', (nx * 100).toFixed(1) + '%');
+        card.style.setProperty('--ly', (ny * 100).toFixed(1) + '%');
+        if (tiltable) {
+          card.style.setProperty('--rx', ((0.5 - ny) * 4.8).toFixed(2) + 'deg');
+          card.style.setProperty('--ry', ((nx - 0.5) * 4.8).toFixed(2) + 'deg');
+        }
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      });
+    });
+  }
 })();
