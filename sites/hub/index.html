@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Projeto Primata — Games &amp; AudioTech | Hub Oficial</title>
+  <meta name="description" content="Hub oficial do Projeto Primata: jogos independentes (pp.games) e tecnologia musical / firmwares open-source (pp.audiotech) num só lugar." />
+  <link rel="stylesheet" href="hub.css?v=1" />
+</head>
+<body>
+  <canvas id="hub-canvas" aria-hidden="true"></canvas>
+
+  <nav class="top-nav" aria-label="Navegação Principal Projeto Primata">
+    <a class="studio-mark" href="./">
+      <span class="mark-emblem" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <circle cx="9" cy="12" r="5" stroke="#ff9d2e" stroke-width="2"/>
+          <circle cx="15" cy="12" r="5" stroke="#39ff7a" stroke-width="2"/>
+        </svg>
+      </span>
+      <span>
+        <span class="mark-title">PROJETO PRIMATA</span>
+        <span class="mark-sub">GAMES · AUDIOTECH · HUB</span>
+      </span>
+    </a>
+
+    <div class="nav-pills">
+      <a class="nav-link" href="#projetos">Todos os Projetos</a>
+      <button class="nav-link" type="button" id="btn-studio-about">Manifesto</button>
+      <span class="nav-divider" aria-hidden="true"></span>
+      <a class="nav-link is-games" href="https://games.projetoprimata.com">pp.games ↗</a>
+      <a class="nav-link is-audio" href="https://audiotech.projetoprimata.com">pp.audiotech ↗</a>
+    </div>
+  </nav>
+
+  <main class="shell">
+    <!-- UNIFIED HERO -->
+    <header class="hero glass-card reveal visible">
+      <div class="hero-top">
+        <span class="eyebrow mono">
+          <span class="dual-dots"><span class="d1"></span><span class="d2"></span></span>
+          Hub Unificado · www.projetoprimata.com
+        </span>
+        <span class="location-tag mono">Florianópolis · Brasil · Indie Studio</span>
+      </div>
+
+      <h1>
+        Onde <span class="txt-games">jogos autorais</span> encontram
+        <span class="txt-audio">síntese e áudio aberto</span>.
+      </h1>
+
+      <p class="hero-lead">
+        Bem-vindo à casa principal do <strong>Projeto Primata</strong>. Aqui reunimos tudo junto em um só
+        lugar — nossos jogos retrô, arcade e títulos na Steam (<strong>pp.games</strong>) lado a lado com
+        nossos firmwares musicais open-source e ferramentas de áudio (<strong>pp.audiotech</strong>).
+        Prefere mergulhar em apenas um universo sem distrações? Escolha um dos portais dedicados abaixo.
+      </p>
+
+      <!-- DEDICATED PORTALS CHOICE STRIP -->
+      <div class="portal-choice-bar" role="region" aria-label="Portais Dedicados">
+        <a class="portal-door door-games" href="https://games.projetoprimata.com">
+          <div>
+            <div class="door-kicker mono">Portal Dedicado · Jogos</div>
+            <div class="door-title">pp.games — Arcade &amp; Steam</div>
+            <div class="door-desc">games.projetoprimata.com · Experiência 100% focada em jogos</div>
+          </div>
+          <span class="door-arrow" aria-hidden="true">↗</span>
+        </a>
+
+        <a class="portal-door door-audio" href="https://audiotech.projetoprimata.com">
+          <div>
+            <div class="door-kicker mono">Portal Dedicado · Áudio</div>
+            <div class="door-title">pp.audiotech — Synth, Firmware &amp; DAW</div>
+            <div class="door-desc">audiotech.projetoprimata.com · Experiência 100% focada em áudio</div>
+          </div>
+          <span class="door-arrow" aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- INTERACTIVE UNIVERSE SWITCHER -->
+    <section id="projetos" aria-label="Catálogo Unificado de Projetos">
+      <div class="filter-bar reveal">
+        <div class="filter-heading">
+          <h2>Explorar o Ecossistema</h2>
+          <span class="filter-count mono" id="filter-count">5 projetos · Games + AudioTech juntos</span>
+        </div>
+
+        <div class="segmented" role="tablist" aria-label="Filtrar projetos por divisão">
+          <button class="seg-btn" role="tab" aria-selected="true" data-filter="all" title="Tecla 1">Tudo (Unificado)</button>
+          <button class="seg-btn" role="tab" aria-selected="false" data-filter="games" title="Tecla 2">● pp.games</button>
+          <button class="seg-btn" role="tab" aria-selected="false" data-filter="audiotech" title="Tecla 3">● pp.audiotech</button>
+        </div>
+      </div>
+
+      <!-- Contextual Focus Banners -->
+      <div class="focus-banner games" id="focus-games">
+        <span><strong>Modo pp.games ativo:</strong> quer a experiência completa dedicada apenas aos nossos jogos?</span>
+        <a class="btn btn-games" href="https://games.projetoprimata.com">Abrir games.projetoprimata.com ↗</a>
+      </div>
+      <div class="focus-banner audiotech" id="focus-audiotech">
+        <span><strong>Modo pp.audiotech ativo:</strong> quer o portal completo de síntese, simulador FM-1 e downloads?</span>
+        <a class="btn btn-audio" href="https://audiotech.projetoprimata.com">Abrir audiotech.projetoprimata.com ↗</a>
+      </div>
+
+      <!-- MIXED BENTO SHOWCASE GRID (GAMES + AUDIOTECH SIDE BY SIDE) -->
+      <div class="bento-grid">
+        <!-- 1. MOONACID (AudioTech Flagship) -->
+        <article class="bento-item span-7 glass-card cat-audiotech reveal" data-cat="audiotech">
+          <div>
+            <div class="card-meta-row">
+              <span class="pill audio mono">pp.audiotech · Live WASM + Firmware</span>
+              <span class="pill-sub mono">GPL-3.0 · C11 · M-VAVE FM-1</span>
+            </div>
+            <h3>MOONACID — Groovebox Acid Open-Source</h3>
+            <p>
+              Firmware customizado criado do zero em C11 portável para o <strong>M-VAVE FM-1</strong>, Desktop e
+              navegador (WebAssembly). 2 vozes acid quentes, bateria 808/909 <strong>100% sintetizada</strong>
+              (zero samples), mixer de 8 canais com sidechain, Acid Generator e Randomize Mix por canal.
+            </p>
+            <div class="mini-stage">
+              <canvas id="mini-acid-canvas" width="460" height="72" aria-label="Onda acid animada em tempo real"></canvas>
+              <div class="mini-stage-cap mono">
+                <span>DIODE-LADDER 18/24 DB · ZERO SAMPLES</span>
+                <span>47 KB FLASH · 0 UNDERRUNS</span>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-audio" href="https://audiotech.projetoprimata.com/moonacid/">Testar Simulador FM-1 (Web) ↗</a>
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonacid/#download">Baixar .fwsc (Beta)</a>
+          </div>
+        </article>
+
+        <!-- 2. CAPITAL CRIMINAL (Games Flagship) -->
+        <article class="bento-item span-5 glass-card cat-games reveal" data-cat="games">
+          <div>
+            <div class="card-meta-row">
+              <span class="pill games mono">pp.games · Destaque Steam</span>
+              <span class="pill-sub mono">Demo Gratuita</span>
+            </div>
+            <h3>Capital Criminal</h3>
+            <p>
+              Simulação e estratégia econômica retrô ambientada nos anos 80. Comece endividado, negocie
+              mercadorias entre 12 cidades, gerencie polícia e riscos e construa seu império antes que o tempo acabe.
+            </p>
+            <div class="mini-stage">
+              <canvas id="mini-game-canvas" width="340" height="72" aria-label="Gráfico retrô de mercado de 12 cidades"></canvas>
+              <div class="mini-stage-cap mono">
+                <span>12 CIDADES · ESTÉTICA DOS/80S</span>
+                <span>STEAM + DEMO</span>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-games" href="https://games.projetoprimata.com">Jogar / Ver na pp.games ↗</a>
+          </div>
+        </article>
+
+        <!-- 3. QUICKPLAY ARCADE (Games) -->
+        <article class="bento-item span-4 glass-card cat-games reveal" data-cat="games">
+          <div>
+            <div class="card-meta-row">
+              <span class="pill games mono">pp.games · Browser</span>
+              <span class="pill-sub mono">Instant Play</span>
+            </div>
+            <h3>Quickplay Arcade</h3>
+            <p>
+              Clássicos instantâneos e minijogos focados em diversão imediata direto pelo navegador, sem downloads
+              e sem cadastros.
+            </p>
+            <div class="tags-row mono">
+              <span class="tag">Arcade</span>
+              <span class="tag">HTML5</span>
+              <span class="tag">Zero Download</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-outline" href="https://games.projetoprimata.com">Abrir Quickplay ↗</a>
+          </div>
+        </article>
+
+        <!-- 4. MOONIX DAW (AudioTech Upcoming) -->
+        <article class="bento-item span-4 glass-card cat-audiotech reveal" data-cat="audiotech">
+          <div>
+            <div class="card-meta-row">
+              <span class="pill wip mono">pp.audiotech · Em Produção</span>
+              <span class="pill-sub mono">Lançamento Futuro</span>
+            </div>
+            <h3>MOONIX DAW</h3>
+            <p>
+              Nossa estação de trabalho de áudio autoral em desenvolvimento ativo (sem data definida), herdando
+              a velocidade e o DNA DSP limpo nascido no MOONACID.
+            </p>
+            <div class="tags-row mono">
+              <span class="tag">DAW</span>
+              <span class="tag">Realtime DSP</span>
+              <span class="tag">Em Forja</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonix/">Acompanhar MOONIX ↗</a>
+          </div>
+        </article>
+
+        <!-- 5. COLLECTION TWO (Games Early Access) -->
+        <article class="bento-item span-4 glass-card cat-games reveal" data-cat="games">
+          <div>
+            <div class="card-meta-row">
+              <span class="pill games mono">pp.games · Early Access</span>
+              <span class="pill-sub mono">Laboratório</span>
+            </div>
+            <h3>Collection Two</h3>
+            <p>
+              Coletânea viva de simulações, aventuras e experimentos independentes em desenvolvimento ativo no
+              estúdio.
+            </p>
+            <div class="tags-row mono">
+              <span class="tag">Simulação</span>
+              <span class="tag">Aventura</span>
+              <span class="tag">Early Access</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-outline" href="https://games.projetoprimata.com">Explorar Collection Two ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- FOOTER BRIDGE -->
+    <footer class="studio-footer glass-card reveal">
+      <p>
+        <strong>Projeto Primata</strong> é um laboratório criativo independente que transita entre jogos
+        autorais e tecnologia musical. Use este hub unificado para acompanhar tudo — ou acesse diretamente
+        <strong>games.projetoprimata.com</strong> e <strong>audiotech.projetoprimata.com</strong>.
+      </p>
+      <div class="btn-row">
+        <a class="btn btn-games" href="https://games.projetoprimata.com">pp.games ↗</a>
+        <a class="btn btn-audio" href="https://audiotech.projetoprimata.com">pp.audiotech ↗</a>
+      </div>
+    </footer>
+    <p class="copyright mono">
+      © Projeto Primata · Florianópolis / SC · pp.games &amp; pp.audiotech · Projetos independentes sem afiliação com terceiros.
+    </p>
+  </main>
+
+  <!-- NATIVE HTML5 <dialog> STUDIO MANIFESTO -->
+  <dialog class="hub-dialog" id="studio-dialog">
+    <h3>Manifesto Projeto Primata</h3>
+    <p>
+      Construímos software com alma de hardware e espírito indie: jogos que respeitam seu tempo na
+      <strong>pp.games</strong> e instrumentos digitais rápidos, abertos e musicais na
+      <strong>pp.audiotech</strong>.
+    </p>
+    <p>
+      Acreditamos na simbiose entre arte interativa e engenharia de baixo nível — o mesmo cuidado com ciclos
+      de CPU que faz um firmware de áudio rodar limpo num microcontrolador portátil também guia a fluidez
+      dos nossos jogos.
+    </p>
+    <div class="btn-row" style="justify-content:flex-end;margin-top:16px;">
+      <button class="btn btn-outline" type="button" id="btn-studio-close">Fechar</button>
+    </div>
+  </dialog>
+
+  <script src="hub.js?v=1"></script>
+</body>
+</html>

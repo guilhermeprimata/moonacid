@@ -117,3 +117,9 @@ jobs:
           name: pp-audiotech-site
           path: web/
           if-no-files-found: error
+      - name: Upload Cloudflare Pages Unified Hub bundle (pp-hub-site)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pp-hub-site
+          path: sites/hub/
+          if-no-files-found: error

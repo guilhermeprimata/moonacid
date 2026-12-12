@@ -1,0 +1,55 @@
+<!-- =========================================================================
+     PONTE DISCRETA PARA COLAR EM games.projetoprimata.com (pp.games)
+     Mantém a simbiose elegante entre pp.games <-> pp.audiotech <-> Hub Geral
+     ========================================================================= -->
+<style>
+  .pp-eco-strip {
+    max-width: 1100px;
+    margin: 0 auto 16px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    background: rgba(10, 8, 22, 0.82);
+    border: 1px solid rgba(160, 152, 210, 0.22);
+    backdrop-filter: blur(12px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    font-size: 13px;
+    color: #9aa5c7;
+  }
+  .pp-eco-strip a {
+    color: #e9edff;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-weight: 600;
+  }
+  .pp-eco-strip a.pp-audio-pill {
+    color: #39ff7a;
+    border-color: rgba(57, 255, 122, 0.36);
+    background: rgba(57, 255, 122, 0.08);
+  }
+  .pp-eco-strip a.pp-audio-pill:hover {
+    background: rgba(57, 255, 122, 0.18);
+    border-color: #39ff7a;
+  }
+  .pp-eco-strip a.pp-hub-pill:hover {
+    border-color: rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.05);
+  }
+</style>
+
+<nav class="pp-eco-strip" aria-label="Ecossistema Projeto Primata">
+  <span>
+    <strong style="color:#ff9d2e;">PROJETO PRIMATA // pp.games</strong>
+    · Também fazemos sintetizadores &amp; áudio aberto em <strong>pp.audiotech</strong>
+  </span>
+  <span style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="pp-audio-pill" href="https://audiotech.projetoprimata.com">pp.audiotech (MOONACID &amp; MOONIX) ↗</a>
+    <a class="pp-hub-pill" href="https://www.projetoprimata.com">Hub projetoprimata.com ↗</a>
+  </span>
+</nav>
