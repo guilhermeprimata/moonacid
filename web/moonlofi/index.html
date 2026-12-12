@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>MOONLOFI — Interactive Lo-Fi FM-1 Simulator &amp; Firmware | Projeto Primata AudioTech</title>
-  <meta name="description" content="MOONLOFI: firmware multipistas Lo-Fi de 8 canais para M-VAVE FM-1 com sampler CC0, gerador de acordes, texturas, quantização humanizada e simulador de scratch em WebAssembly." />
+  <title>MOONLOFI — Interactive Lo-Fi FM-1 Simulator &amp; Beta Firmware | Projeto Primata AudioTech</title>
+  <meta name="description" content="MOONLOFI: firmware Beta multipistas Lo-Fi de 8 canais para M-VAVE FM-1 com sampler CC0, gerador de acordes, texturas, quantização humanizada e simulador de scratch em WebAssembly." />
   <link rel="stylesheet" href="lofi_style.css?v=1" />
-  <link rel="stylesheet" href="lofi_portal.css?v=1" />
+  <link rel="stylesheet" href="lofi_portal.css?v=2" />
 </head>
 <body>
   <nav class="eco-nav" aria-label="Ecossistema Projeto Primata">
@@ -27,8 +27,8 @@
 
   <header class="topbar">
     <div class="brand">
-      <h1>MOONLOFI <span class="badge">v1.0.0 · 8-TRK LO-FI · GPL-3.0</span></h1>
-      <p>by Projeto Primata AudioTech — Interactive M-VAVE FM-1 Multitrack Lo-Fi Sampler, Chords &amp; Vinyl Scratch</p>
+      <h1>MOONLOFI <span class="badge">v1.0.0-beta · FIRMWARE BETA · 8-TRK LO-FI · GPL-3.0</span></h1>
+      <p>by Projeto Primata AudioTech — Interactive M-VAVE FM-1 Multitrack Lo-Fi Sampler, Chords, Vinyl Scratch &amp; Beta Firmware</p>
     </div>
     <div class="audio-pill" id="audio-pill">● CLICK ANY CONTROL TO ENABLE AUDIO</div>
   </header>
@@ -168,14 +168,23 @@
     </div>
   </section>
 
+  <!-- FIRMWARE BETA NOTICE -->
+  <div class="beta-banner" role="note" aria-label="Aviso de firmware em fase Beta">
+    <span class="beta-banner-stamp">⚠ Firmware em Fase Beta</span>
+    <p>
+      Todos os firmwares de hardware da <strong>Projeto Primata AudioTech</strong> para <strong>M-VAVE FM-1</strong>
+      (incluindo <strong>MOONLOFI</strong> e <strong>MOONACID</strong>) estão em <strong>fase Beta</strong>. Teste antes no simulador acima e mantenha sempre backup dos presets originais + <code>M-UPGRADE</code> pronto.
+    </p>
+  </div>
+
   <!-- FIRMWARE DOWNLOAD CARD -->
   <section class="dl-card" id="download">
     <div class="dl-meta">
-      <h2>Download MOONLOFI Firmware — M-VAVE FM-1 (<code>v1.0.0 · 8-Track Lo-Fi OS</code>)</h2>
+      <h2>Download MOONLOFI Firmware (BETA) — M-VAVE FM-1 (<code>v1.0.0-beta · Hardware Beta</code>)</h2>
       <p>
         Compilado para JieLi <code>pi32v2</code> sobre <code>felucca-bsp</code> com 16 samples CC0 embutidos (22,05 kHz μ-law)
         e validado no emulador <code>fm1-emu</code> em chips <code>P25Q80</code> e <code>UC25HQ80</code> com 0 underruns.
-        <strong>Aviso:</strong> faça backup dos seus presets originais antes de instalar.
+        <strong>Aviso (Firmware BETA):</strong> faça backup dos seus presets originais e mantenha o <code>M-UPGRADE</code> pronto antes de instalar em hardware real.
       </p>
       <div class="dl-sha-row">
         <span class="dl-sha" id="fwsc-sha-box">SHA-256: carregando…</span>
@@ -184,7 +193,7 @@
       </div>
     </div>
     <div class="cta-row">
-      <a class="btn-primary" href="../downloads/moonlofi.fwsc" download="moonlofi-v1.0.0.fwsc">Baixar moonlofi.fwsc</a>
+      <a class="btn-primary" href="../downloads/moonlofi.fwsc" download="moonlofi-v1.0.0-beta.fwsc">Baixar moonlofi.fwsc (Beta)</a>
       <a class="btn-secondary" href="../downloads/moonlofi.fwsc.sha256" download="moonlofi.fwsc.sha256">.sha256</a>
     </div>
   </section>
@@ -283,9 +292,9 @@
     </details>
 
     <details class="card warn">
-      <summary>FM-1 Firmware Verifier &amp; Installer (.fwsc via WebMIDI)</summary>
+      <summary>FM-1 Beta Firmware Verifier &amp; Installer (.fwsc via WebMIDI)</summary>
       <div class="card-body">
-        <p class="hint"><strong>Safety Warning:</strong> Faça backup dos presets originais e mantenha o <code>M-UPGRADE</code> pronto antes de instalar em hardware real.</p>
+        <p class="hint"><strong>Aviso de Segurança (Firmware BETA):</strong> Todos os firmwares de hardware estão em <strong>fase Beta</strong>. Faça backup dos presets originais e mantenha o <code>M-UPGRADE</code> pronto antes de instalar em hardware real.</p>
         <div class="btn-row">
           <label class="file-btn">Select moonlofi.fwsc <input type="file" id="file-fwsc" accept=".fwsc,.bin" /></label>
           <button id="btn-flash" disabled>Flash via WebMIDI</button>
@@ -321,7 +330,7 @@
     </div>
   </footer>
   <p class="legal-foot">
-    Projeto Primata AudioTech · MOONLOFI Firmware v1.0.0 (GPL-3.0 · CC0 Samples) · Sem afiliação com M-VAVE.
+    Projeto Primata AudioTech · MOONLOFI Firmware Beta v1.0.0-beta (GPL-3.0 · CC0 Samples) · Todos os firmwares de hardware estão em fase Beta · Sem afiliação com M-VAVE.
   </p>
 
   <script>

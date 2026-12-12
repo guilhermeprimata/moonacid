@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>MOONACID — Interactive FM-1 Simulator &amp; Firmware | Projeto Primata AudioTech</title>
+  <title>MOONACID — Interactive FM-1 Simulator &amp; Beta Firmware | Projeto Primata AudioTech</title>
   <link rel="stylesheet" href="../style.css?v=9" />
-  <link rel="stylesheet" href="../portal.css?v=8" />
+  <link rel="stylesheet" href="../portal.css?v=9" />
 </head>
 <body>
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -29,8 +29,8 @@
 
   <header class="topbar">
     <div class="brand">
-      <h1>MOONACID <span class="badge">v1.0.0-rc1 · GPL-3.0</span></h1>
-      <p>by Projeto Primata AudioTech — Interactive M-VAVE FM-1 Hardware Simulator &amp; Firmware</p>
+      <h1>MOONACID <span class="badge">v1.0.0-rc1 · FIRMWARE BETA · GPL-3.0</span></h1>
+      <p>by Projeto Primata AudioTech — Interactive M-VAVE FM-1 Hardware Simulator &amp; Beta Firmware</p>
     </div>
     <div class="audio-pill" id="audio-pill">● CLICK ANY CONTROL TO ENABLE AUDIO</div>
   </header>
@@ -168,14 +168,23 @@
     </div>
   </section>
 
+  <!-- FIRMWARE BETA NOTICE -->
+  <div class="beta-banner reveal" style="max-width:1020px;" role="note" aria-label="Aviso de firmware em fase Beta">
+    <span class="beta-banner-stamp">⚠ Firmware em Fase Beta</span>
+    <p>
+      Todos os firmwares de hardware da <strong>Projeto Primata AudioTech</strong> para <strong>M-VAVE FM-1</strong>
+      (incluindo <strong>MOONACID</strong> e <strong>MOONLOFI</strong>) estão em <strong>fase Beta</strong>. Teste antes no simulador acima e mantenha sempre backup dos presets originais + <code>M-UPGRADE</code> pronto.
+    </p>
+  </div>
+
   <!-- FIRMWARE DOWNLOAD CARD -->
   <section class="dl-card fx-card reveal" id="download">
     <div class="dl-meta">
-      <h2>Download MOONACID Firmware — M-VAVE FM-1 (<code>v1.0.0-rc1 · Hardware Beta</code>)</h2>
+      <h2>Download MOONACID Firmware (BETA) — M-VAVE FM-1 (<code>v1.0.0-rc1 · Hardware Beta</code>)</h2>
       <p>
         Compilado para JieLi <code>pi32v2</code> sobre <code>felucca-bsp</code> e verificado no emulador
-        <code>fm1-live</code> (47 KB flash, 0 underruns). <strong>Aviso:</strong> faça backup dos seus presets e
-        tenha o <code>M-UPGRADE</code> pronto antes de instalar em hardware real.
+        <code>fm1-live</code> (47 KB flash, 0 underruns). <strong>Aviso (Firmware BETA):</strong> todos os firmwares
+        para M-VAVE FM-1 estão em fase Beta — faça backup dos seus presets e tenha o <code>M-UPGRADE</code> pronto antes de instalar em hardware real.
       </p>
       <div class="dl-sha-row">
         <span class="dl-sha" id="fwsc-sha-box">SHA-256: carregando…</span>
@@ -184,7 +193,7 @@
       </div>
     </div>
     <div class="cta-row">
-      <a class="btn-primary" href="../downloads/moonacid.fwsc" download="moonacid-v1.0.0-rc1.fwsc">Baixar moonacid.fwsc</a>
+      <a class="btn-primary" href="../downloads/moonacid.fwsc" download="moonacid-v1.0.0-rc1-beta.fwsc">Baixar moonacid.fwsc (Beta)</a>
       <a class="btn-secondary" href="../downloads/moonacid.fwsc.sha256" download="moonacid.fwsc.sha256">.sha256</a>
     </div>
   </section>
@@ -239,9 +248,9 @@
     </details>
 
     <details class="card warn">
-      <summary>FM-1 Firmware Installer (.fwsc via WebMIDI)</summary>
+      <summary>FM-1 Beta Firmware Installer (.fwsc via WebMIDI)</summary>
       <div class="card-body">
-        <p class="hint"><strong>Safety Warning:</strong> Back up your factory presets first and keep M-VAVE <code>M-UPGRADE</code> ready to restore stock firmware. Verify hardware flash revision before flashing.</p>
+        <p class="hint"><strong>Safety Warning (BETA Firmware):</strong> All FM-1 hardware firmwares are currently in <strong>Beta</strong>. Back up your factory presets first and keep M-VAVE <code>M-UPGRADE</code> ready to restore stock firmware. Verify hardware flash revision before flashing.</p>
         <div class="btn-row">
           <label class="file-btn">Select moonacid.fwsc <input type="file" id="file-fwsc" accept=".fwsc,.bin" /></label>
           <button id="btn-flash" disabled>Flash via WebMIDI</button>
@@ -275,7 +284,7 @@
     </div>
   </footer>
   <p class="legal-foot">
-    Projeto Primata AudioTech · MOONACID Firmware (GPL-3.0) · Sem afiliação com Roland Corporation ou M-VAVE.
+    Projeto Primata AudioTech · MOONACID Firmware Beta (GPL-3.0) · Todos os firmwares de hardware estão em fase Beta · Sem afiliação com Roland Corporation ou M-VAVE.
   </p>
 
   <script>

@@ -615,30 +615,30 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
   --base-rot: 0.55deg;
   border-radius: 26px 8px 30px 13px / 12px 28px 10px 26px;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 246, 224, 0.22),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.6),
-    6px 7px 0 var(--ink-coral),
-    0 20px 36px rgba(0, 0, 0, 0.64);
+    inset 0 1.5px 0 rgba(255, 246, 224, 0.25),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+    8px 9px 0 var(--ink-coral),
+    var(--sx) var(--sy) 38px rgba(0, 0, 0, 0.72);
 }
 .art-card.sub-2 {
   grid-column: span 6;
-  --base-rot: 0.5deg;
+  --base-rot: -0.5deg;
   border-radius: 13px 28px 10px 26px / 28px 12px 24px 11px;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 246, 224, 0.22),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.6),
-    6px 7px 0 var(--ink-cyan),
-    0 20px 36px rgba(0, 0, 0, 0.64);
+    inset 0 1.5px 0 rgba(255, 246, 224, 0.25),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+    8px 9px 0 var(--ink-cyan),
+    var(--sx) var(--sy) 38px rgba(0, 0, 0, 0.72);
 }
 .art-card.sub-3 {
   grid-column: span 6;
-  --base-rot: -0.45deg;
+  --base-rot: 0.48deg;
   border-radius: 28px 13px 22px 9px / 10px 24px 13px 28px;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 246, 224, 0.22),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.6),
-    6px 7px 0 var(--ink-violet),
-    0 20px 36px rgba(0, 0, 0, 0.64);
+    inset 0 1.5px 0 rgba(255, 246, 224, 0.25),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+    8px 9px 0 var(--ink-violet),
+    var(--sx) var(--sy) 38px rgba(0, 0, 0, 0.72);
 }
 
 .art-card:hover {
@@ -694,6 +694,77 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
 .pill.games { color: var(--ink-amber); }
 .pill.audio { color: var(--ink-acid); }
 .pill.wip   { color: var(--ink-cyan); }
+
+.meta-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+/* High-visibility stamped Beta badge for hardware firmwares */
+.beta-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 9px 3px 10px 4px;
+  color: #ff9cb0;
+  border: 1.5px dashed var(--ink-coral);
+  background: rgba(255, 69, 105, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 228, 0.14);
+}
+
+/* Tactile atelier firmware Beta notice strip */
+.beta-notice {
+  position: relative;
+  margin: -12px 0 34px;
+  padding: 15px 22px;
+  background:
+    radial-gradient(ellipse 45% 90% at 6% 50%, rgba(255, 69, 105, 0.14), transparent 70%),
+    linear-gradient(160deg, rgba(38, 24, 44, 0.94) 0%, rgba(20, 14, 28, 0.96) 100%);
+  border: 2px dashed rgba(255, 118, 146, 0.78);
+  border-radius: 22px 8px 26px 10px / 10px 24px 8px 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 220, 0.18),
+    5px 6px 0 rgba(255, 69, 105, 0.42),
+    0 16px 32px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.beta-notice.is-hidden { display: none; }
+.beta-notice-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 11px 4px 11px 4px;
+  background: linear-gradient(155deg, #ff6384 0%, #db254c 100%);
+  color: #fff8f2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: 1.5px solid var(--cream);
+  box-shadow: 3px 3px 0 rgba(12, 8, 20, 0.85);
+  transform: rotate(-1.2deg);
+  flex-shrink: 0;
+}
+.beta-notice p {
+  margin: 0;
+  flex: 1 1 320px;
+  font-size: 0.86rem;
+  color: var(--cream-dim);
+  line-height: 1.55;
+}
+.beta-notice strong { color: var(--cream); }
+.beta-notice code { color: var(--ink-cyan); background: rgba(46, 240, 228, 0.1); padding: 1px 5px; border-radius: 4px; }
 
 .art-card h3 {
   margin: 12px 0 8px;
@@ -830,6 +901,21 @@ body > *:not(#hub-canvas):not(.paper-grain):not(.studio-vignette):not(.svg-defs)
   background: linear-gradient(165deg, rgba(243, 232, 210, 0.1), rgba(16, 11, 24, 0.72));
   color: var(--cream);
   box-shadow: inset 0 1px 0 rgba(255,248,230,0.18), 3px 3px 0 rgba(243, 232, 210, 0.34), 0 6px 14px rgba(0,0,0,0.42);
+}
+.btn-arcade {
+  background: linear-gradient(155deg, #ff6282 0%, #d9234a 100%);
+  color: #fff8f2;
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.38), 4px 4px 0 var(--ink-amber), 0 8px 16px rgba(0,0,0,0.48);
+}
+.btn-moonix {
+  background: linear-gradient(155deg, #6dfbf2 0%, #19cfc5 100%);
+  color: #06181a;
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.5), 4px 4px 0 var(--ink-violet), 0 8px 16px rgba(0,0,0,0.48);
+}
+.btn-c2 {
+  background: linear-gradient(155deg, #b882ff 0%, #7d3ce8 100%);
+  color: #fff9ff;
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.38), 4px 4px 0 var(--ink-cyan), 0 8px 16px rgba(0,0,0,0.48);
 }
 
 /* Studio Footer Plate */

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Projeto Primata — Games &amp; AudioTech | Ateliê Digital</title>
   <meta name="description" content="Hub oficial equilibrado do Projeto Primata: jogos retrô/arcade (pp.games) e síntese / firmware open-source (pp.audiotech) feitos à mão em Florianópolis." />
-  <link rel="stylesheet" href="hub.css?v=3" />
+  <link rel="stylesheet" href="hub.css?v=4" />
 </head>
 <body>
   <canvas id="hub-canvas" aria-hidden="true"></canvas>
@@ -68,7 +68,7 @@
         <p class="hero-lead">
           Esta é a casa principal do <strong>Projeto Primata</strong> — nossos dois mundos lado a lado na mesma
           mesa: estratégia retrô, arcade e Steam (<strong>pp.games</strong>) junto com firmwares musicais bare-metal
-          e instrumentos digitais (<strong>pp.audiotech</strong>). Prefere focar em apenas um universo sem
+          <strong>em fase Beta</strong> e instrumentos digitais (<strong>pp.audiotech</strong>). Prefere focar em apenas um universo sem
           distrações? Entre direto em um dos portais dedicados abaixo:
         </p>
 
@@ -85,8 +85,8 @@
           <a class="portal-door door-audio" href="https://audiotech.projetoprimata.com">
             <div>
               <div class="door-kicker mono">Site Dedicado · Áudio</div>
-              <div class="door-title">pp.audiotech — Synth, Firmware &amp; DAW</div>
-              <div class="door-desc">audiotech.projetoprimata.com · experiência 100% focada em áudio</div>
+              <div class="door-title">pp.audiotech — Synth, Firmwares Beta &amp; DAW</div>
+              <div class="door-desc">audiotech.projetoprimata.com · simuladores WASM e firmwares Beta de áudio</div>
             </div>
             <span class="door-arrow" aria-hidden="true">↗</span>
           </a>
@@ -114,7 +114,7 @@
         <a class="btn btn-games" href="https://games.projetoprimata.com">Ir para games.projetoprimata.com ↗</a>
       </div>
       <div class="focus-banner audiotech" id="focus-audiotech">
-        <span><strong>Recorte pp.audiotech:</strong> quer o portal exclusivo de síntese, simulador FM-1 e downloads?</span>
+        <span><strong>Recorte pp.audiotech:</strong> quer o portal exclusivo de síntese, simuladores FM-1 e downloads dos firmwares em fase <strong>Beta</strong>?</span>
         <a class="btn btn-audio" href="https://audiotech.projetoprimata.com">Ir para audiotech.projetoprimata.com ↗</a>
       </div>
 
@@ -159,17 +159,20 @@
           <div class="light-sheen" aria-hidden="true"></div>
           <span class="rivet tr" aria-hidden="true"></span>
           <span class="rivet br" aria-hidden="true"></span>
-          <span class="blotch acid">100% sintético!</span>
+          <span class="blotch acid">Firmware Beta!</span>
           <div>
             <div class="card-meta-row">
-              <span class="pill audio mono">pp.audiotech · WASM + Firmware</span>
+              <div class="meta-pills">
+                <span class="pill audio mono">pp.audiotech · WASM + Firmware</span>
+                <span class="beta-tag mono">★ Beta</span>
+              </div>
               <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">GPL-3.0 · C11 · M-VAVE FM-1</span>
             </div>
             <h3>MOONACID Groovebox</h3>
             <p>
-              Firmware acid open-source escrito do zero em C11 puro para o <strong>M-VAVE FM-1</strong>, Desktop e
-              WebAssembly. 2 vozes acid quentes, bateria 808/909 <strong>100% sintetizada</strong> (zero samples),
-              mixer de 8 canais com sidechain, Acid Gen e Randomize Mix.
+              Firmware acid open-source <strong>em fase Beta</strong> escrito do zero em C11 puro para o
+              <strong>M-VAVE FM-1</strong>, Desktop e WebAssembly. 2 vozes acid quentes, bateria 808/909
+              <strong>100% sintetizada</strong> (zero samples), mixer de 8 canais com sidechain, Acid Gen e Randomize Mix.
             </p>
             <div class="art-frame">
               <div class="glass-viewport">
@@ -177,13 +180,13 @@
               </div>
               <div class="art-frame-cap mono">
                 <span>LIQUID DIODE-LADDER 18/24 DB · PLASMA</span>
-                <span>47 KB FLASH · 0 UNDERRUNS</span>
+                <span>FIRMWARE BETA · 47 KB FLASH</span>
               </div>
             </div>
           </div>
           <div class="btn-row">
             <a class="btn btn-audio" href="https://audiotech.projetoprimata.com/moonacid/">Tocar Simulador (Web) ↗</a>
-            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonacid/#download">Baixar .fwsc</a>
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonacid/#download">Baixar .fwsc (Beta)</a>
           </div>
         </article>
 
@@ -193,17 +196,21 @@
           <div class="light-sheen" aria-hidden="true"></div>
           <span class="rivet tl" aria-hidden="true"></span>
           <span class="rivet br" aria-hidden="true"></span>
-          <span class="blotch amber">Lo-Fi + Scratch!</span>
+          <span class="blotch amber">Lo-Fi · Beta!</span>
           <div>
             <div class="card-meta-row">
-              <span class="pill lofi mono">pp.audiotech · WASM + Firmware</span>
+              <div class="meta-pills">
+                <span class="pill lofi mono">pp.audiotech · WASM + Firmware</span>
+                <span class="beta-tag mono">★ Beta</span>
+              </div>
               <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">GPL-3.0 · 8 Pistas · M-VAVE FM-1</span>
             </div>
             <h3>MOONLOFI Groovebox</h3>
             <p>
-              Estação multipistas <strong>Lo-Fi Hip-Hop de 8 canais</strong> para o <strong>M-VAVE FM-1</strong> e WebAssembly:
-              <strong>16 samples CC0</strong> editáveis, gerador de acordes Lo-Fi (m9/13/Drop-2), texturas de vinil/chuva,
-              quantização humanizada <em>J Dilla</em> e <strong>prato de scratch interativo</strong>.
+              Firmware multipistas <strong>Lo-Fi Hip-Hop de 8 canais (em fase Beta)</strong> para o
+              <strong>M-VAVE FM-1</strong> e WebAssembly: <strong>16 samples CC0</strong> editáveis, gerador de acordes
+              Lo-Fi (m9/13/Drop-2), texturas de vinil/chuva, quantização humanizada <em>J Dilla</em> e
+              <strong>prato de scratch interativo</strong>.
             </p>
             <div class="art-frame">
               <div class="glass-viewport">
@@ -211,14 +218,14 @@
               </div>
               <div class="art-frame-cap mono">
                 <span>SAMPLER CC0 · CHORD GEN · VINYL SCRATCH</span>
-                <span>64 STEPS · 0 UNDERRUNS</span>
+                <span>FIRMWARE BETA · 64 STEPS</span>
               </div>
             </div>
           </div>
           <div class="btn-row">
             <a class="btn btn-lofi" href="https://audiotech.projetoprimata.com/moonlofi/">Tocar Simulador (Web) ↗</a>
             <a class="btn btn-outline" href="https://moonlofi.projetoprimata.com" target="_blank" rel="noopener">Site Dedicado ↗</a>
-            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonlofi/#download">Baixar .fwsc</a>
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonlofi/#download">Baixar .fwsc (Beta)</a>
           </div>
         </article>
 
@@ -227,73 +234,105 @@
           <div class="patina-layer" aria-hidden="true"></div>
           <div class="light-sheen" aria-hidden="true"></div>
           <span class="rivet tl" aria-hidden="true"></span>
+          <span class="rivet br" aria-hidden="true"></span>
           <span class="blotch coral">Insert Coin!</span>
           <div>
             <div class="card-meta-row">
               <span class="pill games mono">pp.games · Browser</span>
+              <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">HTML5 · 29+ Clássicos · Zero Download</span>
             </div>
             <h3>Quickplay Arcade</h3>
             <p>
               Clássicos instantâneos e minijogos feitos para jogar na hora direto no navegador — sem downloads,
               sem enrolação, pura energia de fliperama.
             </p>
-            <div class="mini-patina-strip mono">
-              <span>▶ 1P START · HTML5</span>
-              <span style="color:var(--ink-amber)">ZERO DOWNLOAD</span>
+            <div class="art-frame">
+              <div class="glass-viewport">
+                <canvas id="mini-arcade-canvas" width="460" height="148" aria-label="Animação retrô de fliperama com nave espacial, invasores pixelados e placar ao vivo do Quickplay Arcade"></canvas>
+              </div>
+              <div class="art-frame-cap mono">
+                <span>▶ 1P START · HTML5 · FLIPERAMA</span>
+                <span>ZERO DOWNLOAD · JOGUE NA HORA</span>
+              </div>
             </div>
           </div>
           <div class="btn-row">
-            <a class="btn btn-outline" href="https://games.projetoprimata.com">Abrir Quickplay ↗</a>
+            <a class="btn btn-arcade" href="https://games.projetoprimata.com">Abrir Quickplay ↗</a>
           </div>
         </article>
 
+        <!-- THIRD ROW LEFT (50%): MOONIX DAW (pp.audiotech) -->
         <article class="art-card sub-2 weathered-surface cat-audiotech" data-cat="audiotech">
           <div class="patina-layer" aria-hidden="true"></div>
           <div class="light-sheen" aria-hidden="true"></div>
           <span class="rivet tr" aria-hidden="true"></span>
+          <span class="rivet bl" aria-hidden="true"></span>
           <span class="blotch cyan">Em Forja...</span>
           <div>
             <div class="card-meta-row">
               <span class="pill wip mono">pp.audiotech · Em Produção</span>
+              <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">C11 · Baixa Latência · Futuro</span>
             </div>
             <h3>MOONIX DAW</h3>
             <p>
               Nossa futura estação de trabalho de áudio autoral (lançamento futuro indeterminado), herdando o
               DNA DSP leve, tátil e direto nascido no MOONACID.
             </p>
-            <div class="mini-patina-strip mono">
-              <span>◆ REALTIME DSP C11</span>
-              <span style="color:var(--ink-cyan)">FUTURO</span>
+            <div class="art-frame">
+              <div class="glass-viewport">
+                <canvas id="mini-moonix-canvas" width="460" height="148" aria-label="Timeline multipistas animada da futura DAW MOONIX com playhead em movimento e medidores VU estéreo"></canvas>
+              </div>
+              <div class="art-frame-cap mono">
+                <span>◆ REALTIME DSP C11 · TIMELINE &amp; MIXER</span>
+                <span>EM FORJA · LANÇAMENTO FUTURO</span>
+              </div>
             </div>
           </div>
           <div class="btn-row">
-            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/moonix/">Conhecer MOONIX ↗</a>
+            <a class="btn btn-moonix" href="https://audiotech.projetoprimata.com/moonix/">Conhecer MOONIX ↗</a>
           </div>
         </article>
 
+        <!-- THIRD ROW RIGHT (50%): COLLECTION TWO (pp.games) -->
         <article class="art-card sub-3 weathered-surface cat-games" data-cat="games">
           <div class="patina-layer" aria-hidden="true"></div>
           <div class="light-sheen" aria-hidden="true"></div>
           <span class="rivet tl" aria-hidden="true"></span>
+          <span class="rivet br" aria-hidden="true"></span>
           <span class="blotch violet">Experimentos</span>
           <div>
             <div class="card-meta-row">
               <span class="pill games mono">pp.games · Early Access</span>
+              <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">12 Protótipos · Lab Indie · Browser</span>
             </div>
             <h3>Collection Two</h3>
             <p>
               Caderno aberto de simulações, aventuras autorais e protótipos jogáveis em desenvolvimento
               constante no nosso laboratório indie.
             </p>
-            <div class="mini-patina-strip mono">
-              <span>✦ LAB DE PROTÓTIPOS</span>
-              <span style="color:var(--ink-violet)">EARLY ACCESS</span>
+            <div class="art-frame">
+              <div class="glass-viewport">
+                <canvas id="mini-c2-canvas" width="460" height="148" aria-label="Caderno de laboratório animado da Collection Two com simulação orbital, poliedro 3D wireframe e malha de ondas"></canvas>
+              </div>
+              <div class="art-frame-cap mono">
+                <span>✦ LAB DE PROTÓTIPOS · 12 JOGOS</span>
+                <span>SIMULAÇÕES &amp; AVENTURAS · EARLY ACCESS</span>
+              </div>
             </div>
           </div>
           <div class="btn-row">
-            <a class="btn btn-outline" href="https://games.projetoprimata.com">Explorar Collection Two ↗</a>
+            <a class="btn btn-c2" href="https://games.projetoprimata.com">Explorar Collection Two ↗</a>
           </div>
         </article>
+      </div>
+
+      <div class="beta-notice weathered-surface" id="firmware-beta-notice" role="note" aria-label="Aviso sobre firmwares em fase Beta">
+        <span class="beta-notice-stamp mono">⚠ Todos os Firmwares são Beta</span>
+        <p>
+          Todos os firmwares de hardware da <strong>pp.audiotech</strong> (incluindo <strong>MOONACID</strong>,
+          <strong>MOONLOFI</strong> e futuros lançamentos para <strong>M-VAVE FM-1</strong>) encontram-se em
+          <strong>fase Beta</strong>. Teste antes nos simuladores WebAssembly e mantenha sempre backup dos seus presets originais + <code>M-UPGRADE</code> antes de instalar em hardware real.
+        </p>
       </div>
     </section>
 
@@ -331,6 +370,6 @@
     </div>
   </dialog>
 
-  <script src="hub.js?v=4"></script>
+  <script src="hub.js?v=5"></script>
 </body>
 </html>

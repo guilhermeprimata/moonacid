@@ -6,7 +6,7 @@
   <title>Projeto Primata AudioTech — pp.audiotech | MOONACID, MOONLOFI &amp; MOONIX</title>
   <meta name="description" content="Projeto Primata AudioTech (pp.audiotech): firmwares open-source MOONACID e MOONLOFI para M-VAVE FM-1 com simuladores WASM ao vivo e a futura DAW MOONIX." />
   <link rel="stylesheet" href="style.css?v=8" />
-  <link rel="stylesheet" href="portal.css?v=8" />
+  <link rel="stylesheet" href="portal.css?v=9" />
 </head>
 <body>
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
@@ -40,7 +40,7 @@
             A divisão de tecnologia musical do <strong>Projeto Primata</strong>. Projetamos instrumentos
             digitais abertos em <strong>C11 puro</strong> — da síntese acid 100% pura no <strong>MOONACID</strong>
             ao sampler multipistas Lo-Fi com vinyl scratch no <strong>MOONLOFI</strong> — do microcontrolador
-            portátil ao navegador via WebAssembly.
+            portátil (<strong>firmwares em fase Beta</strong>) ao navegador via WebAssembly.
           </p>
           <div class="hero-actions">
             <a class="btn-primary" href="moonlofi/">Abrir MOONLOFI (Lo-Fi WASM)</a>
@@ -83,13 +83,23 @@
       </div>
     </section>
 
+    <div class="beta-banner reveal" role="note" aria-label="Aviso de firmwares em fase Beta">
+      <span class="beta-banner-stamp">⚠ Todos os Firmwares são Beta</span>
+      <p>
+        Todos os firmwares de hardware para <strong>M-VAVE FM-1</strong> publicados na <strong>pp.audiotech</strong>
+        (<strong>MOONACID</strong>, <strong>MOONLOFI</strong> e futuros lançamentos) estão em <strong>fase Beta</strong>.
+        Teste antes no simulador WebAssembly no navegador e faça sempre backup dos seus presets de fábrica mantendo o
+        <code>M-UPGRADE</code> pronto antes de instalar no aparelho.
+      </p>
+    </div>
+
     <section class="product-grid reveal" aria-label="Softwares e Firmwares">
       <article class="product-card featured fx-card">
         <div>
-          <span class="status-pill live">● Live Web Preview · v1.0.0-rc1 Beta</span>
+          <span class="status-pill live">● Web Preview · Firmware Beta · v1.0-rc1</span>
           <h2>MOONACID</h2>
           <p>
-            Groovebox acid open-source criada do zero em <strong>C11 portável</strong>, com o
+            Groovebox acid open-source (<strong>Firmware Beta</strong>) criada do zero em <strong>C11 portável</strong>, com o
             <strong>M-VAVE FM-1</strong> como primeiro hardware-alvo. Motor <code>mna_core</code> isolado por
             HAL para rodar no aparelho, no Desktop e no navegador.
           </p>
@@ -108,10 +118,10 @@
 
       <article class="product-card featured fx-card" style="box-shadow: inset 0 1.5px 0 rgba(255,246,224,0.24), inset 0 -4px 10px rgba(0,0,0,0.62), 8px 9px 0 var(--pp-amber), 0 24px 44px rgba(0,0,0,0.68);">
         <div>
-          <span class="status-pill live" style="color:var(--pp-amber);">● Novo · Live Web Preview · v1.0.0</span>
+          <span class="status-pill live" style="color:var(--pp-amber);">● Novo · Web Preview · Firmware Beta · v1.0</span>
           <h2 style="color:var(--pp-amber);">MOONLOFI</h2>
           <p>
-            Estação multipistas <strong>Lo-Fi Hip-Hop de 8 canais</strong> em C11 portável para o
+            Estação multipistas <strong>Lo-Fi Hip-Hop de 8 canais (Firmware Beta)</strong> em C11 portável para o
             <strong>M-VAVE FM-1</strong> e WebAssembly — unindo <strong>16 samples CC0</strong> editáveis,
             gerador de acordes Lo-Fi, texturas procedurais, quantização humanizada <em>J Dilla</em> e
             <strong>simulador dinâmico de scratch em vinil</strong>.
@@ -125,7 +135,7 @@
         </div>
         <div class="cta-row">
           <a class="btn-primary" style="background:linear-gradient(155deg,#ffd175,#f59f28);color:#161012;" href="moonlofi/">Testar Simulador MOONLOFI</a>
-          <a class="btn-secondary" href="moonlofi/#download">Baixar .fwsc</a>
+          <a class="btn-secondary" href="moonlofi/#download">Baixar .fwsc (Beta)</a>
           <a class="btn-ghost" href="https://moonlofi.projetoprimata.com" target="_blank" rel="noopener">Site Dedicado ↗</a>
         </div>
       </article>
@@ -242,7 +252,7 @@
     </div>
   </footer>
   <p class="legal-foot">
-    Projeto Primata AudioTech · Software livre (GPL-3.0). Projeto independente, sem afiliação com Roland Corporation ou M-VAVE.
+    Projeto Primata AudioTech · Software livre (GPL-3.0) · Todos os firmwares de hardware estão em fase Beta. Projeto independente, sem afiliação com Roland Corporation ou M-VAVE.
   </p>
 
   <script src="portal_fx.js?v=8"></script>

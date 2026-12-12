@@ -390,6 +390,54 @@ body > *:not(#bg-canvas):not(.paper-grain) {
 .status-pill.live { color: var(--pp-acid); }
 .status-pill.wip  { color: var(--pp-amber); }
 
+/* Clear Firmware Beta Notice Banner across pp.audiotech */
+.beta-banner {
+  position: relative;
+  max-width: 1100px;
+  margin: 0 auto 26px;
+  padding: 15px 22px;
+  background:
+    radial-gradient(ellipse 45% 90% at 6% 50%, rgba(255, 69, 105, 0.15), transparent 70%),
+    linear-gradient(160deg, rgba(38, 24, 44, 0.94) 0%, rgba(20, 14, 28, 0.96) 100%);
+  border: 2px dashed rgba(255, 118, 146, 0.8);
+  border-radius: 22px 8px 26px 10px / 10px 24px 8px 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 220, 0.18),
+    5px 6px 0 rgba(255, 69, 105, 0.44),
+    0 16px 32px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.beta-banner-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 11px 4px 11px 4px;
+  background: linear-gradient(155deg, #ff6384 0%, #db254c 100%);
+  color: #fff8f2;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: 1.5px solid var(--pp-cream);
+  box-shadow: 3px 3px 0 rgba(12, 8, 20, 0.85);
+  transform: rotate(-1.2deg);
+  flex-shrink: 0;
+}
+.beta-banner p {
+  margin: 0;
+  flex: 1 1 320px;
+  font-size: 0.86rem;
+  color: var(--pp-muted);
+  line-height: 1.55;
+}
+.beta-banner strong { color: var(--pp-cream); }
+.beta-banner code { color: var(--pp-cyan); background: rgba(46, 240, 228, 0.1); padding: 1px 5px; border-radius: 4px; }
+
 .product-card h2 {
   margin: 12px 0 8px;
   font-family: 'Fraunces', Georgia, serif;
