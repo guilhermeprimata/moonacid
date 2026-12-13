@@ -4,7 +4,8 @@
 #include "mna/storage.h"
 
 extern void mna_fm1_bsp_boot_init(void);
-extern void mna_fm1_irq_enable_and_backlight(void);
+extern void mna_fm1_start_irqs(void);
+extern void mna_fm1_show_audio_err(void);
 extern void mna_fm1_housekeeping(void);
 
 static mna_engine_t g_engine;
@@ -57,9 +58,13 @@ int main(void)
         mna_gfx_clear_dirty(&g_ui.gfx);
     }
 
-    /* Audio init must run with global IRQs disabled */
-    (void)mna_hal_audio_start(fm1_audio_cb, sr, 64u, &g_engine);
-    mna_fm1_irq_enable_and_backlight();
+    /* Audio init MUST run with global IRQs disabled and BEFORE fm1_guard_lock_top() */
+    bool audio_ok = mna_hal_audio_start(fm1_audio_cb, sr, 128u, &g_engine);
+    mna_fm1_start_irqs();
+    if (!audio_ok) {
+        mna_fm1_show_audio_err();
+        g_ui.needs_full_redraw = true;
+    }
 
     uint32_t last_us = mna_hal_time_us();
     uint32_t last_led_us = last_us;
@@ -68,7 +73,7 @@ int main(void)
 
         uint32_t now_us = mna_hal_time_us();
         uint32_t dt_ms = (now_us - last_us) / 1000u;
-        if (dt_ms >= 16u) {
+        if (dt_ms >= 20u) {
             last_us = now_us;
             mna_ui_tick(&g_ui, dt_ms);
         }

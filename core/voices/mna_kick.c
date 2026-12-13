@@ -73,7 +73,7 @@ float mna_kick_tick(mna_kick_t *k)
     k->phase += sweep / k->sample_rate;
     if (k->phase >= 1.0f) k->phase -= 1.0f;
 
-    float body = sinf(MNA_TWO_PI * k->phase);
+    float body = mna_fast_sin_phase(k->phase);
     if (k->params.style == MNA_STYLE_909) {
         /* Slight triangle-like odd harmonic warmth on 909 body */
         body = mna_fast_tanhf(body * (1.15f + k->params.drive * 0.8f));

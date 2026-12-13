@@ -19,7 +19,7 @@ void mna_svf_set(mna_svf_t *f, float cutoff_hz, float q, float sample_rate)
     if (!f || sample_rate <= 0.0f) return;
     float fc = mna_clampf(cutoff_hz, 10.0f, sample_rate * 0.45f);
     float q_clamped = mna_clampf(q, 0.5f, 20.0f);
-    f->g = tanf(MNA_PI * fc / sample_rate);
+    f->g = mna_fast_tanf(MNA_PI * fc / sample_rate);
     f->k = 1.0f / q_clamped;
     f->a1 = 1.0f / (1.0f + f->g * (f->g + f->k));
     f->a2 = f->g * f->a1;
@@ -50,7 +50,7 @@ void mna_onepole_set(mna_onepole_t *f, float cutoff_hz, float sample_rate)
 {
     if (!f || sample_rate <= 0.0f) return;
     float fc = mna_clampf(cutoff_hz, 5.0f, sample_rate * 0.45f);
-    float wd = tanf(MNA_PI * fc / sample_rate);
+    float wd = mna_fast_tanf(MNA_PI * fc / sample_rate);
     f->g = wd / (1.0f + wd);
 }
 
@@ -82,7 +82,7 @@ void mna_diode_set(mna_diode_ladder_t *f, float cutoff_hz, float reso_0_1, float
     if (!f || sample_rate <= 0.0f) return;
     float fc = mna_clampf(cutoff_hz, 15.0f, sample_rate * 0.42f);
     float r = mna_clampf(reso_0_1, 0.0f, 1.0f);
-    float wd = tanf(MNA_PI * fc / sample_rate);
+    float wd = mna_fast_tanf(MNA_PI * fc / sample_rate);
     f->g = wd / (1.0f + wd);
     /* Self-oscillation threshold ~17 in diode ladder; keep <= 16.5 for musical control */
     f->k = r * (f->mode_18db ? 14.5f : 16.0f);

@@ -22,7 +22,7 @@ Muitas especificações informais na internet divergem do que o hardware realmen
 | **NOINIT RAM** | `0x01C7C000`, **~15 KiB** (`0x3D50`) | Sobrevive soft-reboot — usar para **boot-loop guard** anti-brick. |
 | **Flash de Dados (`FL_DATA`)** | `[0x97000, 0xE0000)` (~292 KiB), setores de **4 KiB** | Ex.: 2 slots A/B de 64 KiB em `0x0A0000` e `0x0B0000`. Chips reais: Puya (`0x856014`) e UC (`0xB36014`). |
 | **Áudio** | **44.117,647 Hz fixo** (`24 MHz / 544`, `FM1_AUDIO_RATE`), **sem 48 kHz** | Formato DMA: **`int32_t` estéreo Q23** (24 bits sign-extended; multiplicar float clipado em `[-1, 1]` por `8388607.0f` — driver não satura). |
-| **Bloco DMA de Áudio** | Ping-pong em SRAM (`[0x01C00000, 0x01C7FD50)`), alinhado em 4 B | **64 frames/metade** (`128 int32_t`, ~1,45 ms) validado com **0 underruns (`starvedHalves: 0`)**! |
+| **Bloco DMA de Áudio** | Ping-pong em SRAM (`[0x01C00000, 0x01C7FD50)`), alinhado em 4 B | **128 frames/metade** (`256 int32_t`, ~2,90 ms, `69.632` ticks TIMER4 @ 24 MHz) — baixa latência (< 3 ms) com **0 underruns (`starvedHalves: 0`) em `FM1_STRICT=1` @ 360 MHz**! |
 | **Display** | ST7789 **240×240 RGB565** via SPI1 compartilhado | `fm1_lcd_blit` / `fm1_lcd_fill_rect` são **bloqueantes** — nunca chamar de ISR; usar **dirty rectangles**. |
 | **Teclas e Botões (`FM1_NKEY=41`)** | IDs **`0..13`** = 14 botões de painel (`0=OCT-`, `1=OCT+`, `2..13` botões do painel) · IDs **`14..40`** = **27 teclas musicais** (`F3..G5`) | `fm1_input_edges(&released)`, `fm1_input_note_edges()`, `fm1_in.notes`, `fm1_in.buttons`. |
 | **Encoders (`FM1_NENC=7`)** | **7 encoders rotativos** lidos via `fm1_enc_take(e)` | **Não existem rodas Pitch/Mod analógicas!** O único potenciômetro analógico livre é o **`MASTER` (`PB6`, 0..1023)** + bateria (`PB1`). |
@@ -39,29 +39,35 @@ Muitas especificações informais na internet divergem do que o hardware realmen
 - **Regra de licença:** nunca copiar código de firmwares GPL/proprietários externos; usar apenas o BSP MPL-2.0 como submodule intocado e escrever 100% do app próprio.
 - **Assembly obrigatório do BSP no link:** `chip/crt0.S`, `chip/fm1_vec.S`, `chip/fm1_isr.S`.
 
-### Ordem Exata de Inicialização (validada em `platform/fm1/mna_hal_fm1.c`)
+### Ordem Exata de Inicialização (validada em hardware real e `fm1-base` / `mna_hal_fm1.c`)
 1. **`fm1_cstart()`** (chamada por `crt0.S`):
-   - `fm1_time_init()` e `fm1_wdt_arm(0x0Du)` (armar watchdog).
-   - **Boot-loop guard em `.noinit`:** verificar struct com `magic`, `pending`, `failed`. Se `failed >= 2`, zerar e chamar **`fm1_enter_uboot()`** imediatamente (salva o aparelho de qualquer firmware travado!).
+   - **`fm1_cpu1_stop()`** (segurar CPU1 antes de tocar na RAM), `fm1_time_init()`, `fm1_reset_reason()` e `fm1_wdt_arm(0x0Du)` (armar watchdog).
+   - **Boot-loop guard em `.noinit` (NÃO-`static` `volatile`):** struct com `magic`, `pending`, `failed`. Se `failed >= 2`, zerar e chamar **`fm1_enter_uboot()`** imediatamente (salva o aparelho de qualquer firmware travado!).
    - `fm1_irq_init()`.
    - Zerar `.bss`, copiar `.data` (`_data_load → _data_start`) e `.ram_text` (`_rt_load → _rt_start`).
+   - **`fm1_mailbox_clear()`** (antes de ligar os guardas).
    - `fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC)`.
    - Chamar `main()`.
-2. **Boot de periféricos (`main` antes de ligar IRQs):**
-   - `fm1_clock_stock()`, `fl_plain_window_init()`, checar `fl_jedec()` (`0x856014u || 0xB36014u`), se OK chamar `ota_boot_cleanup()`.
-   - `fm1_lcd_init()`, `fm1_input_init()`, `fm1_adc_init()`, `usb_start()`, `fm1_timer5_start(isr_timer5, 4u)`, `fm1_guard_lock_top()`.
-   - Inicializar engine, carregar estado salvo da flash e renderizar primeira tela no LCD.
-   - **CRÍTICO:** chamar **`fm1_audio_init_checked(dma_buf, total_words, half_words, FM1_AUDIO_RATE, isr_alnk0, 3u)`** **com as IRQs globais ainda DESABILITADAS!**
-   - Só depois chamar `fm1_irq_enable_all()` e `fm1_lcd_backlight(1u)`.
+2. **Boot de periféricos (`main` com IRQs DESABILITADAS e topo da RAM AINDA DESTRAVADO):**
+   - **Rails de energia antes da carga 360 MHz:** loop de até 3 tentativas de `fm1_vdc14_raise(7u)` (1,60 V) + `fm1_sysvdd_raise(15u)` (1,38 V) checando readback, depois `fm1_power_stock()` e `fm1_clock_stock()`.
+   - **Flash:** `fl_jedec()` primeiro (`0x856014u || 0xB36014u`); somente se OK chamar `ota_boot_cleanup()`, restaurar `g_audio_muted = 0u` (pois `ota_boot_cleanup() → ota_erase()` pode silenciar DMA!) e então `fl_plain_window_init()`.
+   - `fm1_lcd_init()`, `fm1_input_init()`, `fm1_adc_init()`.
+   - Inicializar engine, carregar estado salvo da flash e renderizar primeira tela (Splash) no LCD.
+   - **CRÍTICO (NUNCA TRAVAR O TOPO ANTES DISSO!):** chamar **`fm1_audio_init_checked(dma_buf, total_words, half_words, FM1_AUDIO_RATE, isr_alnk0, 3u)`** (grava `FM1_VEC[11]` = `0x01C7FE2C`), `usb_start()` e `fm1_timer5_start(isr_timer5, 4u)` (grava `FM1_VEC[63]` = `0x01C7FEFC`) com **IRQs globais DESABILITADAS** e **`fm1_guard_lock_top()` AINDA NÃO CHAMADO**!
+   - **SOMENTE APÓS O ÚLTIMO `fm1_irq_attach()`:** chamar **`fm1_guard_lock_top()`** (trava escrita em `0x01C7FD50..0x01C7FFFF` — travar antes faz o hardware AC791N disparar exceção `DBG_MSG` bit 13 ao registrar `FM1_IRQ_ALNK0`, derrubando o aparelho da splash para tela preta em UBOOT!).
+   - **Backlight ANTES das IRQs:** chamar `fm1_lcd_backlight(1u)` **ANTES** de `fm1_irq_enable_all()` (`PA2` divide a Porta A com a varredura `TIMER5` de 10 kHz — RMW com IRQ ligada causa corrida!).
+   - Por fim, chamar **`fm1_irq_enable_all()`**.
+   - **Atalho físico de recuperação no boot:** `fm1_delay_ms(30u)`; se `REC` (`fm1_in.buttons & (1u << 13)`) estiver pressionado, exibir aviso e entrar em `fm1_enter_uboot()`.
 3. **ISRs obrigatórias:**
-   - `fm1_alnk0_irq()`: `p = fm1_audio_pending(); fm1_audio_ack_aux(p);` se `p & FM1_AUDIO_HALF`: pegar `half = fm1_audio_free_half()`, rodar DSP, converter `float → int32_t Q23` com clip, chamar `fm1_audio_ack_half()`. Medição de CPU: `dt = fm1_ticks() - t0;` (24 MHz → 64 frames = `34816` ticks → `pct = (dt * 100u) / 34816u`).
-   - `fm1_timer5_irq()`: `fm1_timer5_ack()`, `fm1_input_tick()`, incrementar `g_ms` a cada 10 ticks e chamar `usb_poll()` a cada 5 ticks.
+   - `fm1_alnk0_irq()`: `p = fm1_audio_pending(); fm1_audio_ack_aux(p);` se `p & FM1_AUDIO_HALF`: pegar `half = fm1_audio_free_half()`, rodar DSP (sem `powf`/`tanf`/`logf`/`expf` de software por amostra!), converter `float → int32_t Q23` com clip, chamar `fm1_audio_ack_half()` e medir `dt` cobrindo toda a rotina (`128 frames = 69.632 ticks @ 24 MHz`).
+   - `fm1_timer5_irq()`: `fm1_timer5_ack()`, `fm1_input_tick()`, incrementar `g_ms` com contador `if (++sub_ms >= 10u)` (nunca loop `while` com `last_t = 0`!) e chamar `usb_poll()` a cada 5 ticks.
 4. **Loop principal (`for (;;)`):**
    - `fm1_wdt_feed()`, `usb_retry(now)`, `ota_service()`.
-   - Tratar `usb.uboot_req` (`usb_detach(); fm1_delay_ms(30); fm1_enter_uboot();`) e `usb.ota_req` (`if (g_flash_ok) ota_session();`).
-   - Após `now > 2000u` ms estáveis, limpar `g_guard.pending = 0; g_guard.failed = 0;` (confirma boot saudável).
+   - Tratar `usb.uboot_req` (`usb_detach(); fm1_delay_ms(30); fm1_clock_restore(); fm1_enter_uboot();`) e `usb.ota_req` (`if (g_flash_ok) { silence_dma(); ota_session(); g_audio_muted = 0; }`).
+   - Checar retorno de `fm1_lcd_blit()` (`-1` desliga SPI1 → chamar `fm1_lcd_init()` para recuperar!).
+   - Após `now > 2000u` ms estáveis, limpar `boot_guard.pending = 0; boot_guard.failed = 0;` (confirma boot saudável).
    - **Flash save:** apagar/escrever na Flash trava o XIP — pausar/silenciar o áudio durante o save e gravar em slots A/B atômicos com cabeçalho `magic + version + seq_gen + len + crc32`.
-5. **Fault handler (`fm1_fault`)** exigido por `fm1_irq.h`: pintar tela vermelha (`0xF800`), esperar `1500 ms` e chamar `fm1_reboot()`.
+5. **Fault handler (`fm1_fault`)** exigido por `fm1_irq.h`: chamar `fm1_audio_stop()`, garantir SPI1/backlight ON, imprimir na tela vermelha os registradores `VEC`, `PC`, `RET`, `EMU`, `DBG`, `SP`, `UP`, `CNT`, esperar `4000 ms` alimentando `fm1_wdt_feed()`, chamar `fm1_clock_restore()` e `fm1_reboot()`.
 
 ---
 
@@ -84,8 +90,8 @@ Estas 6 armadilhas consumiram bastante depuração no MOONACID — já comece co
    - Sintoma: erro de link `undefined symbol: __sync_val_compare_and_swap_4`.
    - **Fix:** passar flag explícita `-D<PROJ>_TARGET_FM1=1` no script de build; quando definida, implementar a fila lock-free SPSC (UI ↔ Áudio) com `volatile uint32_t` + barreira de compilador `__asm__ volatile("" ::: "memory")` (suficiente e seguro em single-core).
 4. **Ambiente 100% freestanding (`-fno-builtin`, sem `libm`/`libc`):**
-   - Flags exatas:
-     `clang -target pi32v2 -Os -mfprev1 -D<PROJ>_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror`
+   - Flags exatas (incluir obrigatoriamente `-mcpu=r3 -ffp-contract=off` e validar no link que não existem símbolos soft-double `__adddf3`/`__muldf3`/`__divdf3`):
+     `clang -target pi32v2 -Os -mcpu=r3 -mfprev1 -ffp-contract=off -D<PROJ>_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror`
    - O `felucca-bsp` fornece `chip/libc.c` (`memset`, `memcpy`, `memcmp`). Você precisa manter:
      - Headers locais mínimos em `platform/fm1/include/{math.h,stdio.h,string.h}` (antes dos includes do sistema).
      - Um `fm1_libc_math.c` próprio (~160 linhas, pode copiar direto de `c:\Moominix\platform\fm1\fm1_libc_math.c`) com `fabsf`, `fmaxf`, `floorf`, `sqrtf`, `sinf`, `cosf`, `tanf`, `expf`, `logf`, `powf`, `strlen` e `snprintf`.

@@ -57,7 +57,7 @@ float mna_ride_tick(mna_ride_t *r)
     /* Subtle FM shimmer on 909 ride */
     r->fm_phase += (470.0f * r->params.tune) / r->sample_rate;
     if (r->fm_phase >= 1.0f) r->fm_phase -= 1.0f;
-    float fm = (r->params.style == MNA_STYLE_909) ? sinf(MNA_TWO_PI * r->fm_phase) * 0.18f : 0.0f;
+    float fm = (r->params.style == MNA_STYLE_909) ? mna_fast_sin_phase(r->fm_phase) * 0.18f : 0.0f;
 
     float metal = 0.0f;
     for (int i = 0; i < 6; ++i) {

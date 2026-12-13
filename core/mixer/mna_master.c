@@ -36,7 +36,7 @@ void mna_master_process(mna_master_t *m, float *l, float *r)
         float fc;
         if (dj < 0.5f) {
             float t = dj / 0.48f; /* 0..1 */
-            fc = 80.0f * powf(200.0f, t);
+            fc = 80.0f * mna_fast_powf(200.0f, t);
             mna_svf_set(&m->svf_l, fc, m->dj_reso, m->sample_rate);
             mna_svf_set(&m->svf_r, fc, m->dj_reso, m->sample_rate);
             float lp, bp, hp;
@@ -46,7 +46,7 @@ void mna_master_process(mna_master_t *m, float *l, float *r)
             xr = lp;
         } else {
             float t = (dj - 0.52f) / 0.48f; /* 0..1 */
-            fc = 40.0f * powf(220.0f, t);
+            fc = 40.0f * mna_fast_powf(220.0f, t);
             mna_svf_set(&m->svf_l, fc, m->dj_reso, m->sample_rate);
             mna_svf_set(&m->svf_r, fc, m->dj_reso, m->sample_rate);
             float lp, bp, hp;

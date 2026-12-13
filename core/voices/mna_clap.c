@@ -63,7 +63,7 @@ float mna_clap_tick(mna_clap_t *c)
     if (c->sample_pos < 4u * b) {
         uint32_t local = c->sample_pos % b;
         float t = (float)local / (float)b;
-        burst_env = expf(-t * 5.0f);
+        burst_env = mna_fast_expf(-t * 5.0f);
     } else {
         burst_env = 0.55f * tail;
     }

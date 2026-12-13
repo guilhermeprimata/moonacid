@@ -151,12 +151,12 @@ float mna_acid_tick(mna_acid_voice_t *v)
     float drive    = mna_smooth_tick(&v->sm_drive);
 
     if (v->params.extended_mode && v->params.filter_tracking > 0.0f) {
-        float track_ratio = powf(2.0f, ((v->curr_midi - 36.0f) / 12.0f) * v->params.filter_tracking);
+        float track_ratio = mna_fast_exp2f(((v->curr_midi - 36.0f) * (1.0f / 12.0f)) * v->params.filter_tracking);
         base_cut *= track_ratio;
     }
 
     float mod_oct = (meg * env_mod * 4.8f) + (v->accent_sweep_cap * v->params.accent_amt * 2.4f);
-    float eff_cutoff = mna_clampf(base_cut * powf(2.0f, mod_oct), 30.0f, v->sample_rate * 0.42f);
+    float eff_cutoff = mna_clampf(base_cut * mna_fast_exp2f(mod_oct), 30.0f, v->sample_rate * 0.42f);
 
     /* 4. Diode Ladder Filter with resonance low-end body compensation & warm drive */
     v->filter.drive = 1.25f + reso * 0.65f;

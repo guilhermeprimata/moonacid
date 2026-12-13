@@ -11,8 +11,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 CC="$TC/pi32v2/bin/clang -target pi32v2"
-CFLAGS_CORE="-Os -mfprev1 -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror"
-CFLAGS_HAL="-Os -mfprev1 -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Wno-unused-function"
+CFLAGS_CORE="-Os -mcpu=r3 -mfprev1 -ffp-contract=off -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror"
+CFLAGS_HAL="-Os -mcpu=r3 -mfprev1 -ffp-contract=off -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Wno-unused-function"
 INC="-I$ROOT/platform/fm1/include -I$ROOT/core/include -I$ROOT/core/dsp -I$ROOT/core/ui -I$ROOT/hal"
 
 echo "[1/5] Assembling BSP startup & IRQ vectors..."
@@ -46,9 +46,19 @@ python3 - "$TC" "$OUT" "$OUT/moonacid.bin" <<'PY'
 import re, subprocess, sys
 tc, out, dest = sys.argv[1:]
 syms = subprocess.run([f"{tc}/common/bin/objdump", "-t", f"{out}/moonacid.elf"], capture_output=True, text=True, check=True).stdout
-load = int(re.search(r"^([0-9a-f]+) .*\s_data_load$", syms, re.M).group(1), 16)
-rt_load = int(re.search(r"^([0-9a-f]+) .*\s_rt_load$", syms, re.M).group(1), 16)
-start = int(re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M).group(1), 16)
+for bad in ("__adddf3", "__subdf3", "__muldf3", "__divdf3", "__extendsfdf2", "__truncdfsf2"):
+    assert bad not in syms, f"unexpected soft-double symbol in moonacid.elf: {bad}"
+def sym(name):
+    m = re.search(rf"^([0-9a-f]+) .*\s{re.escape(name)}$", syms, re.M)
+    assert m, f"missing symbol: {name}"
+    return int(m.group(1), 16)
+load = sym("_data_load")
+rt_load = sym("_rt_load")
+start = sym("_start")
+data_start = sym("_data_start")
+data_end = sym("_data_end")
+bss_start = sym("_bss_start")
+bss_end = sym("_bss_end")
 assert start == 0x02000120, f"unexpected _start: {hex(start)}"
 img = bytearray(open(f"{out}/text.bin", "rb").read())
 data = open(f"{out}/data.bin", "rb").read()
@@ -59,7 +69,11 @@ for at, part in sorted([(rt_load, rt), (load, data)]):
         img += b"\xff" * (at - 0x02000120 - len(img)) + part
 img += b"\xff" * (-len(img) % 4)
 open(dest, "wb").write(img)
-print(f"moonacid.bin: {len(img)} bytes (slot max 581564 bytes)")
+ram_used = (data_end - data_start) + (bss_end - bss_start)
+print(f"moonacid.bin (XIP Flash): {len(img)} bytes / 581564 max ({len(img)*100.0/581564.0:.1f}%)")
+print(f"moonacid.elf (Static SRAM): {ram_used} bytes / 442368 max ({ram_used*100.0/442368.0:.1f}%)")
+assert len(img) <= 560000, f"Flash image too large: {len(img)}"
+assert ram_used <= 420000, f"SRAM usage too high: {ram_used}"
 PY
 
 echo "[4/5] Building felucca-bsp update loader (loader.bin -> LZ4 ota.bin)..."

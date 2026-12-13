@@ -36,7 +36,7 @@ void mna_comp_process_stereo(mna_comp_t *c, float *l, float *r, float sc_key)
     float gain = 1.0f;
     if (c->env > c->threshold) {
         float over = c->env / c->threshold;
-        float target = powf(over, (1.0f / c->ratio) - 1.0f);
+        float target = mna_fast_powf(over, (1.0f / c->ratio) - 1.0f);
         gain = target;
     }
 

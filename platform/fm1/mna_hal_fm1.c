@@ -1,5 +1,6 @@
 /* MOONACID HAL implementation for M-VAVE FM-1 over felucca-bsp (MPL-2.0) */
 #include "mna_hal.h"
+#include "mna/ui.h"
 
 #define FELUCCA_CDC 0
 #define FELUCCA_OTA 1
@@ -32,7 +33,9 @@ extern int main(void);
 extern void isr_alnk0(void);
 extern void isr_timer5(void);
 
-#define FM1_BLOCK_FRAMES 64u
+/* 128 frames @ 44,117.647 Hz = 2.90 ms per half-buffer (69,632 TIMER4 ticks @ 24 MHz).
+ * Low latency (< 3 ms) while comfortably absorbing 10 kHz TIMER5 and sequencer peaks. */
+#define FM1_BLOCK_FRAMES 128u
 #define FM1_HALF_WORDS   (FM1_BLOCK_FRAMES * FM1_AUDIO_CHANNELS)
 
 static int32_t  g_dma_buf[2u * FM1_HALF_WORDS] __attribute__((aligned(4)));
@@ -41,6 +44,7 @@ static uint16_t g_fb[MNA_DISP_W * MNA_DISP_H];
 
 static mna_audio_cb_t    g_audio_cb = NULL;
 static void             *g_audio_user = NULL;
+static int               g_audio_last_rc = 0;
 static uint8_t           g_cpu_load = 0u;
 static volatile uint32_t g_ms = 0u;
 static uint8_t           g_flash_ok = 0u;
@@ -48,6 +52,40 @@ static uint8_t           g_boots_ok = 0u;
 static volatile uint8_t  g_audio_muted = 0u;
 static uint32_t          g_btn_pend = 0u;
 static uint32_t          g_key_pend = 0u;
+
+/* Non-static volatile in .noinit (same contract as fm1_crash in fm1_irq.h):
+ * prevents -Os from assuming zero-init or folding magic checks away. */
+volatile struct {
+    uint32_t magic;
+    uint32_t pending;
+    uint32_t failed;
+} mna_boot_guard __attribute__((section(".noinit")));
+
+static void fmt_hex8(char *dst, uint32_t v)
+{
+    static const char H[16] = "0123456789ABCDEF";
+    for (int i = 7; i >= 0; --i) {
+        dst[7 - i] = H[(v >> (i * 4)) & 0xFu];
+    }
+    dst[8] = '\0';
+}
+
+static void fmt_kv_hex(char *dst, const char *label, uint32_t v)
+{
+    while (*label) *dst++ = *label++;
+    fmt_hex8(dst, v);
+}
+
+static void mna_fm1_show_banner(const char *title, const char *sub, uint16_t bg)
+{
+    mna_gfx_t g;
+    mna_gfx_init(&g, g_fb);
+    mna_gfx_fill_rect(&g, 0u, 0u, MNA_DISP_W, MNA_DISP_H, bg);
+    mna_gfx_draw_rect(&g, 8u, 76u, 224u, 88u, 0xFFFFu);
+    mna_gfx_draw_text(&g, 18u, 96u, title, 0xFFFFu, bg, 1u);
+    mna_gfx_draw_text(&g, 18u, 124u, sub, 0xFFE0u, bg, 1u);
+    (void)fm1_lcd_blit(0u, 0u, MNA_DISP_W, MNA_DISP_H, g_fb, MNA_DISP_W * MNA_DISP_H);
+}
 
 static void mna_audio_silence_dma(void)
 {
@@ -58,18 +96,47 @@ static void mna_audio_silence_dma(void)
     __asm__ volatile("csync" ::: "memory");
 }
 
-static volatile struct {
-    uint32_t magic;
-    uint32_t pending;
-    uint32_t failed;
-} g_guard __attribute__((section(".noinit")));
-
-/* --- Fault handler required by fm1_irq.h --- */
+/* --- Fault handler required by fm1_irq.h (IRQs are already OFF here) --- */
 static void fm1_fault(const fm1_crash_t *c)
 {
-    (void)c;
-    fm1_lcd_fill_rect(0u, 0u, 240u, 240u, 0xF800u);
-    fm1_delay_ms(1500u);
+    fm1_audio_stop();
+    if (!(FM1_LCD_SPI_CON & 1u)) {
+        (void)fm1_lcd_init();
+    }
+    fm1_lcd_backlight(1u);
+
+    mna_gfx_t g;
+    char line[32];
+    const uint16_t bg = 0x8000u; /* Dark crimson */
+    mna_gfx_init(&g, g_fb);
+    mna_gfx_fill_rect(&g, 0u, 0u, MNA_DISP_W, MNA_DISP_H, bg);
+    mna_gfx_draw_text(&g, 16u, 12u, "MOONACID FAULT", 0xFFFFu, bg, 2u);
+    if (c) {
+        fmt_kv_hex(line, "VEC: ", c->vec);
+        mna_gfx_draw_text(&g, 16u, 44u, line, 0xFFE0u, bg, 1u);
+        fmt_kv_hex(line, "PC : ", c->pc);
+        mna_gfx_draw_text(&g, 16u, 62u, line, 0xFFFFu, bg, 1u);
+        fmt_kv_hex(line, "RET: ", c->rets);
+        mna_gfx_draw_text(&g, 16u, 80u, line, 0xFFFFu, bg, 1u);
+        fmt_kv_hex(line, "EMU: ", c->emu);
+        mna_gfx_draw_text(&g, 16u, 98u, line, 0x07FFu, bg, 1u);
+        fmt_kv_hex(line, "DBG: ", c->dbg);
+        mna_gfx_draw_text(&g, 16u, 116u, line, 0x07FFu, bg, 1u);
+        fmt_kv_hex(line, "SP : ", c->sp);
+        mna_gfx_draw_text(&g, 16u, 134u, line, 0xFFFFu, bg, 1u);
+        fmt_kv_hex(line, "UP : ", c->uptime_ms);
+        mna_gfx_draw_text(&g, 16u, 152u, line, 0xFFE0u, bg, 1u);
+        fmt_kv_hex(line, "CNT: ", c->count);
+        mna_gfx_draw_text(&g, 16u, 170u, line, 0xFFFFu, bg, 1u);
+    }
+    mna_gfx_draw_text(&g, 16u, 206u, "REBOOTING IN 4S...", 0xFFE0u, bg, 1u);
+    (void)fm1_lcd_blit(0u, 0u, MNA_DISP_W, MNA_DISP_H, g_fb, MNA_DISP_W * MNA_DISP_H);
+
+    for (uint32_t i = 0u; i < 80u; ++i) {
+        fm1_wdt_feed();
+        fm1_delay_ms(50u);
+    }
+    fm1_clock_restore();
     fm1_reboot();
 }
 
@@ -105,10 +172,11 @@ static void ota_show(uint32_t step, int32_t code)
 }
 static void ota_commit(const uint8_t *parm)
 {
-    g_guard.pending = 0u;
-    g_guard.failed = 0u;
+    mna_boot_guard.pending = 0u;
+    mna_boot_guard.failed = 0u;
     usb_detach();
     fm1_delay_ms(30u);
+    fm1_clock_restore();
     fm1_enter_update(parm);
 }
 
@@ -123,17 +191,18 @@ void fm1_alnk0_irq(void)
         if (g_audio_cb && !g_audio_muted) {
             uint32_t t0 = fm1_ticks();
             g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES, g_audio_user);
-            uint32_t dt = fm1_ticks() - t0;
-            /* Physical period of 64 frames @ 44117.647 Hz is ~34,816 ticks of 24 MHz TIMER4 */
-            uint32_t pct = (dt * 100u) / 34816u;
-            g_cpu_load = (uint8_t)(pct > 255u ? 255u : pct);
-
             for (uint32_t i = 0u; i < FM1_HALF_WORDS; ++i) {
                 float s = g_flt_buf[i];
                 if (s > 1.0f) s = 1.0f;
                 if (s < -1.0f) s = -1.0f;
                 dst[i] = (int32_t)(s * 8388607.0f);
             }
+            fm1_audio_ack_half();
+            uint32_t dt = fm1_ticks() - t0;
+            /* Physical period of 128 frames @ 44117.647 Hz is 69,632 ticks of 24 MHz TIMER4 */
+            uint32_t pct = (dt * 100u) / 69632u;
+            g_cpu_load = (uint8_t)(pct > 255u ? 255u : pct);
+            return;
         } else {
             for (uint32_t i = 0u; i < FM1_HALF_WORDS; ++i) {
                 dst[i] = 0;
@@ -145,16 +214,12 @@ void fm1_alnk0_irq(void)
 
 void fm1_timer5_irq(void)
 {
+    static uint32_t sub_ms = 0u;
     static uint32_t sub_usb = 0u;
-    static uint32_t last_t = 0u;
-    static uint32_t acc_t = 0u;
-    uint32_t t = fm1_ticks();
     fm1_timer5_ack();
     fm1_input_tick();
-    acc_t += t - last_t;
-    last_t = t;
-    while (acc_t >= 1000u * FM1_TICKS_PER_US) {
-        acc_t -= 1000u * FM1_TICKS_PER_US;
+    if (++sub_ms >= 10u) {
+        sub_ms = 0u;
         g_ms++;
     }
     if (++sub_usb >= 5u) {
@@ -171,9 +236,10 @@ bool mna_hal_audio_start(mna_audio_cb_t cb, uint32_t sample_rate,
     (void)block_size;
     g_audio_cb = cb;
     g_audio_user = user;
-    int rc = fm1_audio_init_checked(g_dma_buf, sizeof(g_dma_buf) / sizeof(g_dma_buf[0]),
-                                    FM1_HALF_WORDS, FM1_AUDIO_RATE, isr_alnk0, 3u);
-    return (rc == FM1_AUDIO_OK);
+    g_audio_muted = 0u;
+    g_audio_last_rc = fm1_audio_init_checked(g_dma_buf, sizeof(g_dma_buf) / sizeof(g_dma_buf[0]),
+                                             FM1_HALF_WORDS, FM1_AUDIO_RATE, isr_alnk0, 3u);
+    return (g_audio_last_rc == FM1_AUDIO_OK);
 }
 
 void mna_hal_audio_stop(void)
@@ -270,14 +336,22 @@ uint16_t *mna_hal_display_framebuffer(void)
 
 void mna_hal_display_flush_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {
-    if (w == 0u || h == 0u) return;
+    if (w == 0u || h == 0u || x >= MNA_DISP_W || y >= MNA_DISP_H) return;
+    if ((uint32_t)x + w > MNA_DISP_W) w = (uint16_t)(MNA_DISP_W - x);
+    if ((uint32_t)y + h > MNA_DISP_H) h = (uint16_t)(MNA_DISP_H - y);
+    int rc = 0;
     if (x == 0u && w == MNA_DISP_W) {
-        (void)fm1_lcd_blit(0u, y, w, h, &g_fb[(uint32_t)y * MNA_DISP_W], (uint32_t)w * (uint32_t)h);
+        rc = fm1_lcd_blit(0u, y, w, h, &g_fb[(uint32_t)y * MNA_DISP_W], (uint32_t)w * (uint32_t)h);
     } else {
         for (uint16_t r = 0u; r < h; ++r) {
-            (void)fm1_lcd_blit(x, (uint16_t)(y + r), w, 1u,
-                               &g_fb[(uint32_t)(y + r) * MNA_DISP_W + x], w);
+            rc = fm1_lcd_blit(x, (uint16_t)(y + r), w, 1u,
+                              &g_fb[(uint32_t)(y + r) * MNA_DISP_W + x], w);
+            if (rc == -1) break;
         }
+    }
+    if (rc == -1) {
+        /* fm1_lcd_done() turns SPI1 off on timeout: re-init panel SPI safely */
+        (void)fm1_lcd_init();
     }
 }
 
@@ -303,7 +377,7 @@ size_t mna_hal_storage_slot_count(void) { return 2u; }
 
 bool mna_hal_storage_read(uint32_t slot, uint32_t offset, void *dst, size_t len)
 {
-    if (slot >= 2u || !dst || offset + len > FM1_SLOT_SIZE) return false;
+    if (slot >= 2u || !g_flash_ok || !dst || offset + len > FM1_SLOT_SIZE) return false;
     return fl_read(FM1_SLOT_BASE + slot * FM1_SLOT_SIZE + offset, (uint8_t *)dst, (uint32_t)len) == 0;
 }
 
@@ -340,26 +414,65 @@ uint8_t  mna_hal_cpu_load_pct(void) { return g_cpu_load; }
 /* --- BSP Boot & Housekeeping Hooks --- */
 void mna_fm1_bsp_boot_init(void)
 {
-    fm1_clock_stock();
-    (void)fl_plain_window_init();
+    /* Match stock M-VAVE rails (VDC14=1.60V, SYSVDD=1.38V) before heavy 360 MHz XIP load */
+    for (uint32_t tries = 0u; tries < 3u; ++tries) {
+        fm1_vdc14_raise(7u);
+        fm1_sysvdd_raise(15u);
+        if (fm1_vdc14() == 7u && fm1_sysvdd() == 15u) break;
+    }
+    (void)fm1_power_stock();
+    (void)fm1_clock_stock();
     {
         uint32_t id = fl_jedec();
         g_jedec_id = id;
         g_flash_ok = (id == 0x856014u || id == 0xB36014u) ? 1u : 0u;
-        if (g_flash_ok) ota_boot_cleanup();
+        if (g_flash_ok) {
+            ota_boot_cleanup();
+            g_audio_muted = 0u; /* ota_boot_cleanup() -> ota_erase() silences DMA; restore before audio start */
+            (void)fl_plain_window_init();
+        }
     }
-    fm1_lcd_init();
+    (void)fm1_lcd_init();
     fm1_input_init();
     fm1_adc_init();
-    usb_start();
-    fm1_timer5_start(isr_timer5, 4u);
-    fm1_guard_lock_top();
+    /* NOTE: usb_start(), fm1_timer5_start(), fm1_guard_lock_top(), and
+     * fm1_irq_enable_all() are deferred until mna_fm1_start_irqs() AFTER
+     * mna_hal_audio_start() attaches FM1_IRQ_ALNK0 to FM1_VEC[11]. */
 }
 
-void mna_fm1_irq_enable_and_backlight(void)
+void mna_fm1_start_irqs(void)
 {
-    fm1_irq_enable_all();
+    usb_start();
+    fm1_timer5_start(isr_timer5, 4u);
+    /* Lock 0x01C7FD50..0x01C7FFFF ONLY AFTER the last fm1_irq_attach() (ALNK0 + TIMER5) */
+    fm1_guard_lock_top();
+    /* Backlight shares Port A with TIMER5 scan: always touch while IRQs are still OFF */
     fm1_lcd_backlight(1u);
+    fm1_irq_enable_all();
+
+    /* Hardware recovery escape: holding REC (btn 13) at power-on enters UBOOT cleanly */
+    fm1_delay_ms(30u);
+    if (fm1_in.buttons & (1u << 13)) {
+        mna_fm1_show_banner("UPDATE MODE (REC)", "ENTERING UBOOT...", 0x001Fu);
+        fm1_delay_ms(300u);
+        mna_boot_guard.pending = 0u;
+        mna_boot_guard.failed = 0u;
+        usb_detach();
+        fm1_delay_ms(30u);
+        fm1_clock_restore();
+        fm1_enter_uboot();
+    }
+}
+
+void mna_fm1_show_audio_err(void)
+{
+    char sub[32];
+    fmt_kv_hex(sub, "RC:", (uint32_t)g_audio_last_rc);
+    mna_fm1_show_banner("AUDIO INIT WARN", sub, 0x8200u);
+    for (uint32_t i = 0u; i < 30u; ++i) {
+        fm1_wdt_feed();
+        fm1_delay_ms(50u);
+    }
 }
 
 void mna_fm1_housekeeping(void)
@@ -368,8 +481,11 @@ void mna_fm1_housekeeping(void)
     fm1_wdt_feed();
     usb_retry(now);
     if (usb.uboot_req) {
+        mna_boot_guard.pending = 0u;
+        mna_boot_guard.failed = 0u;
         usb_detach();
         fm1_delay_ms(30u);
+        fm1_clock_restore();
         fm1_enter_uboot();
     }
     ota_service();
@@ -383,8 +499,8 @@ void mna_fm1_housekeeping(void)
     }
     if (!g_boots_ok && now > 2000u) {
         g_boots_ok = 1u;
-        g_guard.pending = 0u;
-        g_guard.failed = 0u;
+        mna_boot_guard.pending = 0u;
+        mna_boot_guard.failed = 0u;
     }
 }
 
@@ -392,24 +508,27 @@ void mna_fm1_housekeeping(void)
 void fm1_cstart(void)
 {
     uint32_t *s, *d;
+    fm1_cpu1_stop();
     fm1_time_init();
+    fm1_reset_reason();
     fm1_wdt_arm(0x0Du);
-    if (g_guard.magic != 0x4D4E4131u || g_guard.pending > 1u || g_guard.failed > 1u) {
-        g_guard.magic = 0x4D4E4131u;
-        g_guard.failed = 0u;
-        g_guard.pending = 0u;
+    if (mna_boot_guard.magic != 0x4D4E4131u || mna_boot_guard.pending > 1u || mna_boot_guard.failed > 1u) {
+        mna_boot_guard.magic = 0x4D4E4131u;
+        mna_boot_guard.failed = 0u;
+        mna_boot_guard.pending = 0u;
     }
-    if (g_guard.pending) g_guard.failed++;
-    g_guard.pending = 1u;
-    if (g_guard.failed >= 2u) {
-        g_guard.failed = 0u;
-        g_guard.pending = 0u;
+    if (mna_boot_guard.pending) mna_boot_guard.failed++;
+    mna_boot_guard.pending = 1u;
+    if (mna_boot_guard.failed >= 2u) {
+        mna_boot_guard.failed = 0u;
+        mna_boot_guard.pending = 0u;
         fm1_enter_uboot();
     }
     fm1_irq_init();
     for (d = _bss_start; d < _bss_end; d++) *d = 0u;
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++) *d = *s;
     for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++) *d = *s;
+    fm1_mailbox_clear();
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
     (void)main();
     for (;;) ;
