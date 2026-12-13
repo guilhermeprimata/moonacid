@@ -89,14 +89,19 @@ Estas 6 armadilhas consumiram bastante depuração no MOONACID — já comece co
    - O `felucca-bsp` fornece `chip/libc.c` (`memset`, `memcpy`, `memcmp`). Você precisa manter:
      - Headers locais mínimos em `platform/fm1/include/{math.h,stdio.h,string.h}` (antes dos includes do sistema).
      - Um `fm1_libc_math.c` próprio (~160 linhas, pode copiar direto de `c:\Moominix\platform\fm1\fm1_libc_math.c`) com `fabsf`, `fmaxf`, `floorf`, `sqrtf`, `sinf`, `cosf`, `tanf`, `expf`, `logf`, `powf`, `strlen` e `snprintf`.
-5. **`objcopy` e `size` da JieLi têm peculiaridades:**
+5. **`objcopy`, falta do utilitário `size` e CONTÊINER LZ4 OBRIGATÓRIO do `ota.bin` (CRÍTICO PARA M-UPGRADE!):**
    - **Não existe** binário `size` no toolchain JieLi → usar `$TC/common/bin/objdump -h app.elf`.
-   - `objcopy -O binary` direto no ELF inteiro falha/infla endereços → extrair separadamente `-j .text`, `-j .data`, `-j .ram_text` e montar o `app.bin` flat com Python alinhando aos símbolos `_data_load` e `_rt_load` relativos a `0x02000120` com padding `0xFF` (reutilizar exatamente o bloco Python de `c:\Moominix\platform\fm1\build_fm1_app.sh` linhas 41–63!).
-   - **Compilar também o loader OTA do BSP** (`loader/crt0_ldr.S` + `loader/loader.c` com `loader/loader.ld` → `objcopy -O binary -j .text loader.elf ota.bin`).
+   - `objcopy -O binary` direto no ELF inteiro falha/infla endereços → extrair separadamente `-j .text`, `-j .data`, `-j .ram_text` e montar o `app.bin` flat com Python alinhando aos símbolos `_data_load` e `_rt_load` relativos a `0x02000120` com padding `0xFF`.
+   - **ARMADILHA FATAL DO M-UPGRADE / SPL (`ota.bin`):** **NUNCA** passar o `objcopy -O binary -j .text loader.elf` cru direto como `ota.bin` para o `fm1pkg.py`! O firmware stock da M-VAVE (`FM-1_015`/`FM-1_016`), o `chip/ota.c` e o SPL da JieLi **rejeitam** um `ota.bin` cru (M-UPGRADE falha no stage `prepare-read` com timeout `error 258` logo após ler os primeiros 512 bytes de `ota.bin`!).
+   - **Formato obrigatório de `ota.bin` (`tools/pack_ota.py`):** compilar `loader/crt0_ldr.S` + `loader/loader.c` com **`-DLDR_SLOT_SWITCH=1`** (`loader/loader.ld`) → `loader.bin` cru → embrulhar via **`python3 tools/pack_ota.py loader.bin ota.bin`**, que gera:
+     - **Header JLFS externo (32 B):** `crc16`, `dcrc(inner+blocks)`, `offset=0x20`, `size <= 0x4E00`, `flags=0x41`, `name="usb_hid_ota.bin\0"`.
+     - **Header interno (32 B):** `crc16`, `dcrc(loader.bin cru)`, `raw_size <= 0x14000`, `load_addr=0x01C0A800`, `flags=0`, `name="usb_hid_ota.bin\0"`.
+     - **Blocos LZ4 raw de 4096 B:** `[clen:u32][dlen:u32][lz4_bytes]` (`clen <= 4096`), preservando `"FELUCCA-LOADER-1"` legível nos primeiros literais LZ4 (`ota[0x48..0x88]`).
+   - **Identidade única por firmware (`--product` e `FELUCCA_ID`):** usar formato `FM-1_NNN` (3 dígitos, limite do M-UPGRADE 3.11) e um número distinto por projeto (ex.: `FM-1_701` para MOONACID, `FM-1_702` para MOONLOFI), definindo também `FELUCCA_USB_PRODUCT` contendo `"FM-1"`, `OTA_FLASH_ID()` e silenciando o DMA de áudio durante `ota_erase`/`ota_session`.
    - **Empacotar `.fwsc`:**
      ```sh
      AC79_SDK="$SDK" python3 third_party/felucca-bsp/tools/fm1pkg.py \
-       app.bin ota.bin build/<nome>.fwsc --product FM-1_701
+       app.bin ota.bin build/<nome>.fwsc --product FM-1_70X
      ```
 6. **Higiene de inicialização e áudio:**
    - Sempre fazer `memset(engine, 0, sizeof(*engine))` no `init()` (evita `SIGBUS`/UB em testes Linux).

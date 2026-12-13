@@ -62,19 +62,50 @@ open(dest, "wb").write(img)
 print(f"moonacid.bin: {len(img)} bytes (slot max 581564 bytes)")
 PY
 
-echo "[4/5] Building felucca-bsp update loader (ota.bin)..."
+echo "[4/5] Building felucca-bsp update loader (loader.bin -> LZ4 ota.bin)..."
 $CC -c "$BSP/loader/crt0_ldr.S" -o "$OUT/crt0_ldr.o"
-$CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
+$CC -Os -ffunction-sections -fno-builtin -DLDR_SLOT_SWITCH=1 -Wall -Wno-unused-function \
     -I"$BSP/chip" -I"$BSP/boards/fm1" -I"$BSP/loader" \
     -c "$BSP/loader/loader.c" -o "$OUT/loader.o"
 "$TC/pi32v2/bin/ld" --gc-sections -e _start -T "$BSP/loader/loader.ld" \
     "$OUT/crt0_ldr.o" "$OUT/loader.o" -o "$OUT/loader.elf"
-"$TC/common/bin/objcopy" -O binary -j .text "$OUT/loader.elf" "$OUT/ota.bin"
+"$TC/common/bin/objdump" -h "$OUT/loader.elf"
+"$TC/common/bin/objcopy" -O binary -j .text "$OUT/loader.elf" "$OUT/loader.bin"
+python3 "$ROOT/tools/pack_ota.py" "$OUT/loader.bin" "$OUT/ota.bin"
 
 echo "[5/5] Packaging build/moonacid.fwsc..."
 AC79_SDK="$SDK" python3 "$BSP/tools/fm1pkg.py" \
     "$OUT/moonacid.bin" "$OUT/ota.bin" "$ROOT/build/moonacid.fwsc" \
     --product FM-1_701
+python3 - "$ROOT/build/moonacid.fwsc" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("tools").resolve()))
+import pack_ota
+raw = Path(sys.argv[1]).read_bytes()
+assert b"FELUCCA-LOADER-1" in raw, "missing FELUCCA-LOADER-1 marker in final .fwsc"
+# Strip 20 .fwsc marker bytes and verify embedded ota.bin container
+logical = bytearray()
+for i in range(20):
+    logical += raw[i * 0x30 : i * 0x30 + 0x2F]
+logical += raw[20 * 0x30:]
+import struct
+def enc(buf, off, size, key=0xFFFF):
+    for i in range(size):
+        buf[off + i] ^= key & 0xFF
+        key = ((key << 1) ^ (0x1021 if key & 0x8000 else 0)) & 0xFFFF
+hdr = bytearray(logical[0:0x40]); enc(hdr, 0, 0x40)
+_, _, _, nfiles = struct.unpack_from("<HHIH", hdr, 0)
+found_ota = False
+for i in range(nfiles):
+    e = bytearray(logical[0x40 + i * 0x50 : 0x40 + (i + 1) * 0x50]); enc(e, 0, 0x50)
+    typ, _, _, _, off, sz, _ = struct.unpack_from("<HHHHIII", e, 0)
+    if typ == 100:
+        pack_ota.verify_ota(bytes(logical[off : off + sz]))
+        found_ota = True
+assert found_ota, "ota.bin entry (type 100) missing from .fwsc"
+print("Verified final .fwsc: valid UFW + LZ4 usb_hid_ota.bin + FELUCCA-LOADER-1")
+PY
 cp "$OUT/moonacid.bin" "$ROOT/build/moonacid.bin"
 (cd "$ROOT/build" && sha256sum moonacid.fwsc > moonacid.fwsc.sha256)
 ls -lh "$ROOT/build/moonacid.fwsc" "$ROOT/build/moonacid.bin"

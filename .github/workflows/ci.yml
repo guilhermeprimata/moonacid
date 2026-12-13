@@ -85,6 +85,11 @@ jobs:
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/.jieli/ac79-sdk"
           sh platform/fm1/build_fm1_app.sh
+      - name: Verify .fwsc against real felucca-bsp chip/ota.c ota_stage()
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Wno-unused-function -Ithird_party/felucca-bsp/chip \
+            tools/verify_fwsc_ota.c -o build/verify_fwsc_ota
+          ./build/verify_fwsc_ota build/moonacid.fwsc
       - name: Upload moonacid.fwsc artifact
         uses: actions/upload-artifact@v4
         with:

@@ -4,7 +4,12 @@
 #define FELUCCA_CDC 0
 #define FELUCCA_OTA 1
 #define FELUCCA_ID "FM-1_701"
+#define FELUCCA_USB_MANUFACTURER "Projeto Primata"
+#define FELUCCA_USB_PRODUCT      "MOONACID FM-1"
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
+
+static uint32_t          g_jedec_id = 0u;
+#define OTA_FLASH_ID()   g_jedec_id
 
 #include "fm1_time.h"
 #include "fm1_sys.h"
@@ -40,8 +45,18 @@ static uint8_t           g_cpu_load = 0u;
 static volatile uint32_t g_ms = 0u;
 static uint8_t           g_flash_ok = 0u;
 static uint8_t           g_boots_ok = 0u;
+static volatile uint8_t  g_audio_muted = 0u;
 static uint32_t          g_btn_pend = 0u;
 static uint32_t          g_key_pend = 0u;
+
+static void mna_audio_silence_dma(void)
+{
+    g_audio_muted = 1u;
+    for (uint32_t i = 0u; i < 2u * FM1_HALF_WORDS; ++i) {
+        g_dma_buf[i] = 0;
+    }
+    __asm__ volatile("csync" ::: "memory");
+}
 
 static volatile struct {
     uint32_t magic;
@@ -66,6 +81,7 @@ static int ota_erase(uint32_t off)
 {
     uint32_t took = 0u;
     if (!ota_in_area(off, 0x1000u) || (off & 0xFFFu)) return -8;
+    mna_audio_silence_dma();
     return fl_erase4k(off, &took);
 }
 static int ota_prog(uint32_t off, const void *p, uint32_t n)
@@ -104,7 +120,7 @@ void fm1_alnk0_irq(void)
     if (p & FM1_AUDIO_HALF) {
         uint32_t half = fm1_audio_free_half();
         int32_t *dst = g_dma_buf + half * FM1_HALF_WORDS;
-        if (g_audio_cb) {
+        if (g_audio_cb && !g_audio_muted) {
             uint32_t t0 = fm1_ticks();
             g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES, g_audio_user);
             uint32_t dt = fm1_ticks() - t0;
@@ -129,12 +145,16 @@ void fm1_alnk0_irq(void)
 
 void fm1_timer5_irq(void)
 {
-    static uint32_t sub_ms = 0u;
     static uint32_t sub_usb = 0u;
+    static uint32_t last_t = 0u;
+    static uint32_t acc_t = 0u;
+    uint32_t t = fm1_ticks();
     fm1_timer5_ack();
     fm1_input_tick();
-    if (++sub_ms >= 10u) {
-        sub_ms = 0u;
+    acc_t += t - last_t;
+    last_t = t;
+    while (acc_t >= 1000u * FM1_TICKS_PER_US) {
+        acc_t -= 1000u * FM1_TICKS_PER_US;
         g_ms++;
     }
     if (++sub_usb >= 5u) {
@@ -290,17 +310,26 @@ bool mna_hal_storage_read(uint32_t slot, uint32_t offset, void *dst, size_t len)
 bool mna_hal_storage_erase_slot(uint32_t slot)
 {
     if (slot >= 2u || !g_flash_ok) return false;
+    mna_audio_silence_dma();
     uint32_t took = 0u;
+    bool ok = true;
     for (uint32_t off = 0u; off < FM1_SLOT_SIZE; off += 4096u) {
-        if (fl_erase4k(FM1_SLOT_BASE + slot * FM1_SLOT_SIZE + off, &took) != 0) return false;
+        if (fl_erase4k(FM1_SLOT_BASE + slot * FM1_SLOT_SIZE + off, &took) != 0) {
+            ok = false;
+            break;
+        }
     }
-    return true;
+    g_audio_muted = 0u;
+    return ok;
 }
 
 bool mna_hal_storage_write(uint32_t slot, uint32_t offset, const void *src, size_t len)
 {
     if (slot >= 2u || !g_flash_ok || !src || offset + len > FM1_SLOT_SIZE) return false;
-    return fl_write(FM1_SLOT_BASE + slot * FM1_SLOT_SIZE + offset, (const uint8_t *)src, (uint32_t)len) == 0;
+    mna_audio_silence_dma();
+    bool ok = (fl_write(FM1_SLOT_BASE + slot * FM1_SLOT_SIZE + offset, (const uint8_t *)src, (uint32_t)len) == 0);
+    g_audio_muted = 0u;
+    return ok;
 }
 
 /* --- HAL Time & CPU --- */
@@ -315,6 +344,7 @@ void mna_fm1_bsp_boot_init(void)
     (void)fl_plain_window_init();
     {
         uint32_t id = fl_jedec();
+        g_jedec_id = id;
         g_flash_ok = (id == 0x856014u || id == 0xB36014u) ? 1u : 0u;
         if (g_flash_ok) ota_boot_cleanup();
     }
@@ -345,7 +375,11 @@ void mna_fm1_housekeeping(void)
     ota_service();
     if (usb.ota_req) {
         usb.ota_req = 0u;
-        if (g_flash_ok) ota_session();
+        if (g_flash_ok) {
+            mna_audio_silence_dma();
+            (void)ota_session();
+            g_audio_muted = 0u;
+        }
     }
     if (!g_boots_ok && now > 2000u) {
         g_boots_ok = 1u;
