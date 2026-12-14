@@ -241,6 +241,14 @@ void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down)
         int ai = (ui->selected_track == 5u) ? 1 : 0;
         eng->test_tone_enabled = false;
         mna_acid_note_on(&eng->acid[ai], (uint8_t)(29u + key_id), false, false);
+        if(eng->seq.motion_rec && eng->seq.playing) {
+            unsigned t=(unsigned)ai+4u;
+            mna_track_t *trk=&eng->project.banks[eng->project.active_bank%MNA_MAX_BANKS][eng->project.active_pattern%MNA_PATTERNS_PER_BANK].tracks[t];
+            unsigned len=trk->length?trk->length:16u; if(len>MNA_MAX_STEPS)len=MNA_MAX_STEPS;
+            unsigned idx=(eng->seq.step_idx[t]+len-1u)%len;
+            trk->steps[idx].active=1u; trk->steps[idx].note=(uint8_t)(29u+key_id);
+            trk->steps[idx].probability=100u; ui->needs_full_redraw=true;
+        }
         return;
     }
     if (key_id < 16u) {
@@ -264,6 +272,36 @@ void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool dow
         return;
     }
 
+    if (btn_id>=22u && btn_id<=31u) {
+        mna_ui_page_t page=MNA_PAGE_STEPS;
+        switch(btn_id) {
+        case 22: page=ui->page==MNA_PAGE_PERF?MNA_PAGE_FX:MNA_PAGE_PERF; break;
+        case 23: page=MNA_PAGE_VOICE; break;
+        case 24: page=MNA_PAGE_MIXER; break;
+        case 25: page=MNA_PAGE_FX; break;
+        case 26: page=MNA_PAGE_GEN; if(ui->page==page){mna_ui_on_button(ui,eng,4u,true);return;} break;
+        case 27: page=MNA_PAGE_GLOBAL; break;
+        case 28: page=MNA_PAGE_STEPS; break;
+        case 29: page=MNA_PAGE_SONG; break;
+        case 30: page=MNA_PAGE_RAND; if(ui->page==page){mna_ui_on_button(ui,eng,8u,true);return;} break;
+        case 31: page=MNA_PAGE_STEPS; if(ui->page==page) ui->step_page^=1u; break;
+        default: break;
+        }
+        mna_ui_set_page(ui,page); ui->needs_full_redraw=true; return;
+    }
+    if (btn_id==33u) {
+        eng->seq.motion_rec=!eng->seq.motion_rec;
+        ui->key_note_mode=eng->seq.motion_rec;
+        if(eng->seq.motion_rec) {
+            if(ui->selected_track<4u) ui->selected_track=4u;
+            mna_ui_set_page(ui,MNA_PAGE_STEPS);
+            if(!eng->seq.playing) {
+                mna_cmd_t c={.type=MNA_CMD_SEQ_START,.fval=0.0f,.uval=0u};
+                mna_engine_post_cmd(eng,&c);
+            }
+        }
+        ui->needs_full_redraw=true; return;
+    }
     if (ui->page == MNA_PAGE_PERF && (btn_id == 3u || btn_id == 9u)) {
         ui->perf_slot = (uint8_t)((ui->perf_slot + (btn_id == 3u ? 1u : 3u)) & 3u);
         ui->needs_full_redraw = true;

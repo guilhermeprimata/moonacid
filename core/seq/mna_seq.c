@@ -136,10 +136,12 @@ void mna_seq_advance(mna_seq_t *seq, mna_project_t *proj, uint32_t frames,
     uint32_t remaining = frames;
     while (remaining > 0u) {
         uint32_t step_len = seq->samples_per_16th;
-        /* Apply swing to odd steps */
-        if ((seq->global_step & 1u) != 0u && proj->global_swing > 0u) {
-            uint32_t swing_add = (step_len * proj->global_swing) / 200u;
-            step_len += swing_add;
+        /* Long/short pair: swing redistributes time, never slows the BPM. */
+        if (proj->global_swing > 0u) {
+            uint32_t sw = proj->global_swing > 75u ? 75u : proj->global_swing;
+            uint32_t swing_add = (step_len * sw) / 200u;
+            if (seq->global_step & 1u) step_len += swing_add;
+            else step_len -= swing_add;
         }
 
         if (seq->sample_in_step >= step_len) {

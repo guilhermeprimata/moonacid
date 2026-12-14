@@ -53,6 +53,7 @@ void mna_acid_set_params(mna_acid_voice_t *v, const mna_acid_params_t *p)
 {
     if (!v || !p) return;
     v->params = *p;
+    v->control_div=0u;
     v->params.cutoff_hz = mna_clampf(p->cutoff_hz, 30.0f, 16000.0f);
     v->params.resonance = mna_clampf(p->resonance, 0.0f, 1.0f);
     v->params.env_mod = mna_clampf(p->env_mod, 0.0f, 1.0f);
@@ -78,6 +79,7 @@ void mna_acid_note_on(mna_acid_voice_t *v, uint8_t midi_note, bool accent, bool 
     if (!v) return;
     bool was_sliding = v->sliding && v->gate_active;
     v->target_midi = (float)midi_note;
+    v->control_div=0u;
     if (!was_sliding) {
         v->curr_midi = v->target_midi;
     }
@@ -119,6 +121,11 @@ float mna_acid_tick(mna_acid_voice_t *v)
 {
     if (!v) return 0.0f;
 
+    if (v->vca_env.stage==MNA_ENV_IDLE && v->meg_env.stage==MNA_ENV_IDLE && !v->gate_active) {
+        v->control_div=0u;
+        return 0.0f;
+    }
+    bool update=(v->control_div++ & 7u)==0u;
     /* 1. RC Pitch Slide */
     if (v->sliding) {
         v->curr_midi += (v->target_midi - v->curr_midi) * v->slide_coeff;
@@ -126,8 +133,10 @@ float mna_acid_tick(mna_acid_voice_t *v)
         v->curr_midi = v->target_midi;
     }
 
-    float freq = mna_midi_to_hz(v->curr_midi + v->params.tuning_semi);
-    mna_osc_set_freq(&v->osc, freq, v->sample_rate);
+    if (update) {
+        float freq=mna_midi_to_hz(v->curr_midi+v->params.tuning_semi);
+        mna_osc_set_freq(&v->osc,freq,v->sample_rate);
+    }
 
     /* 2. Oscillator: warm 303-style saw or asymmetric comparator square derived from saw */
     float raw_saw = mna_osc_tick(&v->osc, MNA_WAVE_SAW);
@@ -150,6 +159,7 @@ float mna_acid_tick(mna_acid_voice_t *v)
     float env_mod  = mna_smooth_tick(&v->sm_env_mod);
     float drive    = mna_smooth_tick(&v->sm_drive);
 
+    if (update) {
     if (v->params.extended_mode && v->params.filter_tracking > 0.0f) {
         float track_ratio = mna_fast_exp2f(((v->curr_midi - 36.0f) * (1.0f / 12.0f)) * v->params.filter_tracking);
         base_cut *= track_ratio;
@@ -161,6 +171,7 @@ float mna_acid_tick(mna_acid_voice_t *v)
     /* 4. Diode Ladder Filter with resonance low-end body compensation & warm drive */
     v->filter.drive = 1.25f + reso * 0.65f;
     mna_diode_set(&v->filter, eff_cutoff, reso, v->sample_rate);
+    }
     float filt_in = osc_out * (0.85f + reso * 0.35f);
     float filt_out = mna_diode_tick(&v->filter, filt_in);
 

@@ -18,6 +18,7 @@ void mna_comp_set(mna_comp_t *c, float threshold, float ratio,
     c->ratio = mna_clampf(ratio, 1.0f, 16.0f);
     c->makeup = mna_clampf(makeup, 0.5f, 4.0f);
     c->amount = mna_clampf(amount, 0.0f, 1.0f);
+    c->gain_tick=0u; c->cached_gain=1.0f;
 
     float sa = (atk_ms > 0.1f ? atk_ms : 0.1f) * 0.001f * sr;
     float srel = (rel_ms > 5.0f ? rel_ms : 5.0f) * 0.001f * sr;
@@ -33,6 +34,7 @@ void mna_comp_process_stereo(mna_comp_t *c, float *l, float *r, float sc_key)
     float coeff = (abs_key > c->env) ? c->atk_coeff : c->rel_coeff;
     c->env = mna_flush_denormal(c->env + (abs_key - c->env) * coeff);
 
+    if ((c->gain_tick++ & 7u)==0u) {
     float gain = 1.0f;
     if (c->env > c->threshold) {
         float over = c->env / c->threshold;
@@ -40,7 +42,9 @@ void mna_comp_process_stereo(mna_comp_t *c, float *l, float *r, float sc_key)
         gain = target;
     }
 
-    float eff_gain = mna_lerpf(1.0f, gain * c->makeup, c->amount);
+    c->cached_gain=gain;
+    }
+    float eff_gain = mna_lerpf(1.0f, c->cached_gain * c->makeup, c->amount);
     *l *= eff_gain;
     *r *= eff_gain;
 }

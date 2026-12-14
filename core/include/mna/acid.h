@@ -37,6 +37,7 @@ typedef struct {
 } mna_acid_params_t;
 
 typedef struct {
+    uint8_t control_div;
     float              sample_rate;
     mna_acid_params_t  params;
 

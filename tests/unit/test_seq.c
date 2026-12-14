@@ -157,8 +157,17 @@ MNA_TEST(test_seq_midi_clock_sync)
     MNA_ASSERT_FALSE(slave.playing);
 }
 
+MNA_TEST(test_fm1_half_rate_timing)
+{
+    static mna_project_t proj; mna_project_init_defaults(&proj);
+    proj.bpm=120.0f; proj.global_swing=50u; proj.song_mode=0;
+    mna_seq_t seq; mna_seq_init(&seq,22059.0f,120.0f); mna_seq_start(&seq,&proj);
+    for(unsigned i=0;i<22059u*8u;++i) mna_seq_advance(&seq,&proj,1u,NULL,NULL);
+    MNA_ASSERT_TRUE(seq.global_step>=64u && seq.global_step<=65u);
+}
 int main(void)
 {
+    MNA_RUN_TEST(test_fm1_half_rate_timing);
     MNA_RUN_TEST(test_seq_zero_sample_jitter);
     MNA_RUN_TEST(test_seq_elektron_conditions_and_acidgen);
     MNA_RUN_TEST(test_seq_midi_clock_sync);

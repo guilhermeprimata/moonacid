@@ -20,6 +20,8 @@ typedef struct {
     float ratio;     /* 1.0 .. 12.0 */
     float makeup;    /* 1.0 .. 4.0 */
     float amount;    /* 0.0 .. 1.0 (ducking/comp mix) */
+    float cached_gain;
+    uint8_t gain_tick;
 } mna_comp_t;
 
 void  mna_comp_init(mna_comp_t *c, float sample_rate);
@@ -28,7 +30,11 @@ void  mna_comp_set(mna_comp_t *c, float threshold, float ratio,
 void  mna_comp_process_stereo(mna_comp_t *c, float *l, float *r, float sc_key);
 
 /* --- Synced Delay (Tape / Ping-Pong) --- */
-#define MNA_DELAY_MAX_SAMPLES 16384u /* 16384 * 2 * 2B = 64 KB static SRAM */
+#ifdef MNA_TARGET_FM1
+#define MNA_DELAY_MAX_SAMPLES 8192u
+#else
+#define MNA_DELAY_MAX_SAMPLES 16384u
+#endif // original 16384u /* 16384 * 2 * 2B = 64 KB static SRAM */
 
 typedef enum {
     MNA_DELAY_TAPE = 0,
@@ -87,6 +93,7 @@ void mna_reverb_process(mna_reverb_t *r, float in_l, float in_r, float *out_l, f
 typedef struct {
     float       sample_rate;
     float       dj_filter;      /* 0.5 = bypass, <0.5 = LP, >0.5 = HP */
+    float       last_dj, last_dj_reso;
     float       dj_reso;        /* 0.5 .. 4.0 */
     mna_svf_t   svf_l;
     mna_svf_t   svf_r;

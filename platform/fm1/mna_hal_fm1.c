@@ -35,11 +35,17 @@ extern void isr_timer5(void);
 
 /* 128 frames @ 44,117.647 Hz = 2.90 ms per half-buffer (69,632 TIMER4 ticks @ 24 MHz).
  * Low latency (< 3 ms) while comfortably absorbing 10 kHz TIMER5 and sequencer peaks. */
-#define FM1_BLOCK_FRAMES 128u
+#define FM1_BLOCK_FRAMES 256u
+#define FM1_DSP_RATE 22059u
+#define FM1_PERIOD_TICKS 139264u
 #define FM1_HALF_WORDS   (FM1_BLOCK_FRAMES * FM1_AUDIO_CHANNELS)
 
 static int32_t  g_dma_buf[2u * FM1_HALF_WORDS] __attribute__((aligned(4)));
-static float    g_flt_buf[FM1_BLOCK_FRAMES * 2u];
+static float    g_flt_buf[FM1_BLOCK_FRAMES]; /* stereo at half the physical rate */
+static int32_t g_prev_pcm[2];
+static uint32_t g_audio_late;
+static uint8_t g_cpu_peak;
+static uint32_t g_prev_notes, g_key_up_pend;
 static uint16_t g_fb[MNA_DISP_W * MNA_DISP_H];
 
 static mna_audio_cb_t    g_audio_cb = NULL;
@@ -90,6 +96,7 @@ static void mna_fm1_show_banner(const char *title, const char *sub, uint16_t bg)
 static void mna_audio_silence_dma(void)
 {
     g_audio_muted = 1u;
+    g_prev_pcm[0] = g_prev_pcm[1] = 0;
     for (uint32_t i = 0u; i < 2u * FM1_HALF_WORDS; ++i) {
         g_dma_buf[i] = 0;
     }
@@ -190,17 +197,25 @@ void fm1_alnk0_irq(void)
         int32_t *dst = g_dma_buf + half * FM1_HALF_WORDS;
         if (g_audio_cb && !g_audio_muted) {
             uint32_t t0 = fm1_ticks();
-            g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES, g_audio_user);
-            for (uint32_t i = 0u; i < FM1_HALF_WORDS; ++i) {
-                float s = g_flt_buf[i];
-                /* Experimental hardware ceiling: -18 dBFS, same 24-bit PCM format. */
-                if (!(s >= -1.0f && s <= 1.0f)) s = 0.0f;
-                dst[i] = (int32_t)(s * 1048575.0f);
+            g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES / 2u, g_audio_user);
+            /* 22.059 kHz engine -> 44.118 kHz I2S, linear interpolator.
+             * Keep the signed 24-bit PCM ceiling from the last build. */
+            for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES/2u; ++i) {
+                for (unsigned ch = 0; ch < 2u; ++ch) {
+                    float sample = g_flt_buf[2u*i+ch];
+                    if (!(sample >= -1.0f && sample <= 1.0f)) sample = 0.0f;
+                    int32_t pcm = (int32_t)(sample * 1048575.0f);
+                    dst[4u*i+ch] = (g_prev_pcm[ch] + pcm) / 2;
+                    dst[4u*i+2u+ch] = pcm;
+                    g_prev_pcm[ch] = pcm;
+                }
             }
             fm1_audio_ack_half();
             uint32_t dt = fm1_ticks() - t0;
             /* Physical period of 128 frames @ 44117.647 Hz is 69,632 ticks of 24 MHz TIMER4 */
-            uint32_t pct = (dt * 100u) / 69632u;
+            uint32_t pct = dt >= 3u*FM1_PERIOD_TICKS ? 255u : (dt * 100u) / FM1_PERIOD_TICKS;
+            if (dt >= FM1_PERIOD_TICKS) ++g_audio_late;
+            if (pct > g_cpu_peak) g_cpu_peak = (uint8_t)(pct > 255u ? 255u : pct);
             g_cpu_load = (uint8_t)(pct > 255u ? 255u : pct);
             return;
         } else {
@@ -249,29 +264,18 @@ void mna_hal_audio_stop(void)
 
 uint32_t mna_hal_audio_sample_rate(void)
 {
-    return 44118u;
+    return FM1_DSP_RATE;
 }
 
 /* --- HAL Input --- */
 /* Map physical FM-1 buttons (0..13) to MOONACID logical button IDs:
  * 0:OCT- -> Prev Track (9), 1:OCT+ -> Next Track (3),
  * remaining 12 panel buttons -> Play/Stop, Page, Mutate, Wave/Style, Gen, RandMix, NoteMode */
-static const uint16_t k_fm1_btn_map[14] = {
-    9u,  /* 0: OCT- -> Prev Track */
-    3u,  /* 1: OCT+ -> Next Track */
-    2u,  /* 2: Prev Page */
-    1u,  /* 3: Next Page */
-    0u,  /* 4: Play / Stop */
-    4u,  /* 5: Mutate Acid */
-    11u, /* 6: Wave / 808-909 Style */
-    6u,  /* 7: Generate Acid */
-    8u,  /* 8: Apply Random Mix */
-    10u, /* 9: Toggle Steps / Notes */
-    0u,  /* 10: Play / Stop */
-    1u,  /* 11: Next Page */
-    0u,  /* 12: Play / Stop */
-    10u  /* 13: Toggle Steps / Notes */
-};
+/* Matrix labels: OCT-, OCT+, FX, SEL, ENV, LFO, EDIT, GLO,
+ * HOME, SAVE, ARP, SEQ, PLAY, REC. */
+static const uint16_t k_fm1_btn_map[14] = {9,3,22,23,24,25,26,27,28,29,30,31,0,33};
+/* Raw encoder IDs: SELECT=0, ALGORITHM=1, PRESETS=6, K1..4=2..5. */
+static const uint8_t k_enc_map[7] = {6,4,0,1,2,3,5};
 
 bool mna_hal_input_poll(mna_input_event_t *out_evt)
 {
@@ -293,7 +297,10 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
         g_btn_pend = 0u;
     }
 
-    g_key_pend |= fm1_input_note_edges();
+    uint32_t notes = fm1_in.notes;
+    g_key_pend |= fm1_input_note_edges() | (notes & ~g_prev_notes);
+    g_key_up_pend |= g_prev_notes & ~notes;
+    g_prev_notes = notes;
     if (g_key_pend) {
         for (uint16_t k = 0u; k < 27u; ++k) {
             if (g_key_pend & (1u << k)) {
@@ -308,11 +315,18 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
         g_key_pend = 0u;
     }
 
+    if (g_key_up_pend) {
+        for (uint16_t k=0;k<27u;++k) if (g_key_up_pend & (1u<<k)) {
+            g_key_up_pend &= ~(1u<<k);
+            out_evt->type = MNA_EVT_KEY_UP; out_evt->code=k; out_evt->value=0;
+            out_evt->time_us=mna_hal_time_us(); return true;
+        }
+    }
     for (uint16_t e = 0u; e < FM1_NENC; ++e) {
         int32_t d = fm1_enc_take(e);
         if (d != 0) {
             out_evt->type = MNA_EVT_ENC_DELTA;
-            out_evt->code = e;
+            out_evt->code = k_enc_map[e];
             out_evt->value = (int16_t)d;
             out_evt->time_us = mna_hal_time_us();
             return true;
@@ -321,12 +335,29 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
     return false;
 }
 
-void mna_hal_led_set(uint16_t led_id, uint8_t r, uint8_t g, uint8_t b)
+void mna_fm1_led_level(uint16_t id, uint8_t level)
 {
-    if (led_id < FM1_NKEY) {
-        fm1_led_key(led_id, (r > 0u || g > 0u || b > 0u) ? 1 : 0);
+    static uint8_t prev[FM1_NKEY], ready;
+    if (!ready) { for (unsigned i=0;i<FM1_NKEY;++i) prev[i]=255u; ready=1u; }
+    if (id >= FM1_NKEY || prev[id]==level) return;
+    prev[id]=level;
+    for (unsigned p=0;p<FM1_NCOL;++p) for (unsigned r=1;r<5u;++r) {
+        if (FM1_KEYMAP[r][p] != (int8_t)id) continue;
+        uint8_t bit=(uint8_t)(1u<<r);
+        fm1_led[p]&=(uint8_t)~bit; fm1_led_dim[p]&=(uint8_t)~bit;
+        fm1_led_mid[p]&=(uint8_t)~bit; fm1_led_breath[p]&=(uint8_t)~bit;
+        if (level==1u) fm1_led_dim[p]|=bit;
+        else if(level==2u) fm1_led_mid[p]|=bit;
+        else if(level>=3u) fm1_led[p]|=bit;
+        return;
     }
 }
+void mna_hal_led_set(uint16_t id,uint8_t r,uint8_t g,uint8_t b)
+{
+    mna_fm1_led_level(id,(r||g||b)?3u:0u);
+}
+uint32_t mna_fm1_audio_late(void) { return g_audio_late; }
+uint8_t mna_fm1_cpu_peak(void) { return g_cpu_peak; }
 
 /* --- HAL Display --- */
 uint16_t *mna_hal_display_framebuffer(void)

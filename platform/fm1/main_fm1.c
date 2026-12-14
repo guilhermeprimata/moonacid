@@ -2,6 +2,10 @@
 #include "mna/engine.h"
 #include "mna/ui.h"
 #include "mna/storage.h"
+#include <stdio.h>
+extern void mna_fm1_led_level(uint16_t,uint8_t);
+extern uint32_t mna_fm1_audio_late(void);
+extern uint8_t mna_fm1_cpu_peak(void);
 
 extern void mna_fm1_bsp_boot_init(void);
 extern void mna_fm1_start_irqs(void);
@@ -24,10 +28,26 @@ static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
     const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
     uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.step_idx[trk_idx] % 16u) : 255u;
 
+    for (unsigned k=0;k<14u;++k) mna_fm1_led_level(k,1u);
+    unsigned active = 8u;
+    switch(ui->page) {
+    case MNA_PAGE_PERF: case MNA_PAGE_FX: active=2; break;
+    case MNA_PAGE_VOICE: active=3; break;
+    case MNA_PAGE_MIXER: active=4; break;
+    case MNA_PAGE_GEN: active=6; break;
+    case MNA_PAGE_RAND: active=10; break;
+    case MNA_PAGE_GLOBAL: active=7; break;
+    case MNA_PAGE_SONG: active=9; break;
+    case MNA_PAGE_STEPS: active=11; break;
+    default: break;
+    }
+    mna_fm1_led_level(active,3u);
+    mna_fm1_led_level(12u,eng->seq.playing?3u:1u);
+    mna_fm1_led_level(13u,eng->seq.motion_rec?3u:1u);
     if (ui->page == MNA_PAGE_PERF) {
         for (unsigned k = 0; k < 27u; ++k) {
             uint8_t lv = mna_ui_live_led(ui,k);
-            mna_hal_led_set((uint16_t)(14u+k), lv ? 255u : 0u,0u,0u);
+            mna_fm1_led_level((uint16_t)(14u+k),lv);
         }
         return;
     }
@@ -78,7 +98,8 @@ int main(void)
     uint32_t observed_groups = saved_groups;
     uint32_t changed_us = mna_hal_time_us();
     uint32_t last_us = mna_hal_time_us();
-    uint32_t last_led_us = last_us;
+    uint32_t last_led_us = last_us, last_draw_us=last_us, last_diag_us=last_us;
+    bool save_pending=false;
     for (;;) {
         mna_fm1_housekeeping();
 
@@ -90,10 +111,13 @@ int main(void)
         }
 
         mna_input_event_t evt;
-        while (mna_hal_input_poll(&evt)) {
+        for (unsigned budget=0; budget<24u && mna_hal_input_poll(&evt); ++budget) {
             if (evt.type == MNA_EVT_KEY_DOWN) {
                 mna_ui_on_key(&g_ui, &g_engine, evt.code, true);
+            } else if (evt.type == MNA_EVT_KEY_UP) {
+                mna_ui_on_key(&g_ui,&g_engine,evt.code,false);
             } else if (evt.type == MNA_EVT_BTN_DOWN) {
+                if (evt.code == 29u) { save_pending=true; changed_us=now_us; }
                 mna_ui_on_button(&g_ui, &g_engine, evt.code, true);
             } else if (evt.type == MNA_EVT_ENC_DELTA) {
                 mna_ui_on_encoder(&g_ui, &g_engine, evt.code, evt.value);
@@ -106,16 +130,32 @@ int main(void)
             observed_groups = g_engine.project.live_groups;
             changed_us = now_us;
         }
-        if (!g_engine.seq.playing && saved_groups != observed_groups && now_us - changed_us >= 2000000u) {
-            if (mna_storage_save(&sio, &g_engine.project)) saved_groups = observed_groups;
+        if (!g_engine.seq.playing && (save_pending || saved_groups != observed_groups) && now_us - changed_us >= 2000000u) {
+            if (mna_storage_save(&sio, &g_engine.project)) { saved_groups = observed_groups; save_pending=false; }
+            g_ui.needs_full_redraw=true;
             changed_us = mna_hal_time_us();
         }
-        if (now_us - last_led_us >= 25000u) {
+        if (now_us - last_led_us >= 50000u) {
             last_led_us = now_us;
             update_step_leds(&g_ui, &g_engine);
         }
 
+        if (g_ui.page==MNA_PAGE_GLOBAL && now_us-last_diag_us>=500000u) {
+            last_diag_us=now_us; g_ui.needs_full_redraw=true;
+        }
+        uint32_t draw_period=g_ui.page==MNA_PAGE_SCREENSAVER?125000u:50000u;
+        if (mna_hal_cpu_load_pct()>80u) draw_period=125000u;
+        if (now_us-last_draw_us<draw_period) continue;
+        last_draw_us=now_us;
         mna_ui_render(&g_ui, &g_engine);
+        if (g_ui.gfx.dirty && g_ui.page==MNA_PAGE_GLOBAL) {
+            char buf[38];
+            snprintf(buf,sizeof(buf),"CPU %u%% PEAK %u%%",(unsigned)mna_hal_cpu_load_pct(),(unsigned)mna_fm1_cpu_peak());
+            mna_gfx_draw_text(&g_ui.gfx,8u,100u,buf,0xffffu,0x0822u,1u);
+            snprintf(buf,sizeof(buf),"LATE BLOCKS %u",(unsigned)mna_fm1_audio_late());
+            mna_gfx_draw_text(&g_ui.gfx,8u,118u,buf,0xffffu,0x0822u,1u);
+            mna_gfx_draw_text(&g_ui.gfx,8u,136u,"DSP 22K / OUTPUT 44K",0x07bfu,0x0822u,1u);
+        }
         if (g_ui.gfx.dirty) {
             mna_hal_display_flush_rect(g_ui.gfx.dx0, g_ui.gfx.dy0,
                                        (uint16_t)(g_ui.gfx.dx1 - g_ui.gfx.dx0),

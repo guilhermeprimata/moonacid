@@ -8,6 +8,7 @@ void mna_master_init(mna_master_t *m, float sample_rate)
     if (!m) return;
     memset(m, 0, sizeof(*m));
     m->sample_rate = (sample_rate > 0.0f) ? sample_rate : 44118.0f;
+    m->last_dj = -1.0f;
     m->dj_filter = 0.5f; /* bypass */
     m->dj_reso = 1.2f;
     mna_svf_init(&m->svf_l);
@@ -32,23 +33,29 @@ void mna_master_process(mna_master_t *m, float *l, float *r)
 
     /* 1. Bipolar DJ Filter (0.5 = bypass, <0.5 = LP, >0.5 = HP) */
     float dj = mna_clampf(m->dj_filter, 0.0f, 1.0f);
+    bool update = dj!=m->last_dj || m->dj_reso!=m->last_dj_reso;
+    m->last_dj=dj; m->last_dj_reso=m->dj_reso;
     if (fabsf(dj - 0.5f) > 0.02f) {
         float fc;
         if (dj < 0.5f) {
+            if(update) {
             float t = dj / 0.48f; /* 0..1 */
             fc = 80.0f * mna_fast_powf(200.0f, t);
             mna_svf_set(&m->svf_l, fc, m->dj_reso, m->sample_rate);
             mna_svf_set(&m->svf_r, fc, m->dj_reso, m->sample_rate);
+            }
             float lp, bp, hp;
             mna_svf_tick(&m->svf_l, xl, &lp, &bp, &hp);
             xl = lp;
             mna_svf_tick(&m->svf_r, xr, &lp, &bp, &hp);
             xr = lp;
         } else {
+            if(update) {
             float t = (dj - 0.52f) / 0.48f; /* 0..1 */
             fc = 40.0f * mna_fast_powf(220.0f, t);
             mna_svf_set(&m->svf_l, fc, m->dj_reso, m->sample_rate);
             mna_svf_set(&m->svf_r, fc, m->dj_reso, m->sample_rate);
+            }
             float lp, bp, hp;
             mna_svf_tick(&m->svf_l, xl, &lp, &bp, &hp);
             xl = hp;
