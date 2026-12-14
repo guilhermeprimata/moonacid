@@ -87,6 +87,9 @@ static void mna_engine_apply_cmd(mna_engine_t *eng, const mna_cmd_t *cmd)
         mna_acid_note_off(&eng->acid[0]);
         mna_acid_note_off(&eng->acid[1]);
         break;
+    case MNA_CMD_PERFORMANCE:
+        mna_perf_apply(&eng->mixer.performance,cmd->uval,(float)eng->sample_rate);
+        break;
     case MNA_CMD_SYNC_PROJECT:
         mna_engine_sync_params(eng);
         break;

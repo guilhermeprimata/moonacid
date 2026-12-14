@@ -18,12 +18,20 @@ static void fm1_audio_cb(float *out_lr, uint32_t frames, void *user)
 
 static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
 {
+    if(ui->page==MNA_PAGE_PERFORMANCE) {
+        for(uint16_t k=0;k<27u;k++) {
+            uint8_t level=mna_ui_performance_led(ui,k);
+            mna_hal_led_set((uint16_t)(14u+k),level>=3u?255u:(level?16u:0u),0u,0u);
+        }
+        return;
+    }
     uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
     uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
     uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
     const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
     uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.step_idx[trk_idx] % 16u) : 255u;
 
+    for(uint16_t k=16u;k<27u;k++)mna_hal_led_set((uint16_t)(14u+k),0u,0u,0u);
     /* Keys 14..29 correspond to the first 16 note keys (steps 1..16) */
     for (uint16_t i = 0u; i < 16u; ++i) {
         uint8_t step_idx = (uint8_t)(ui->step_page * 16u + i);

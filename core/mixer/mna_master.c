@@ -78,10 +78,10 @@ void mna_master_process(mna_master_t *m, float *l, float *r)
     xl *= m->master_gain;
     xr *= m->master_gain;
 
-    /* 4. Always-active Protection Limiter (<= 0 dBFS / 1.0f) */
+    /* 4. Stereo peak limiter: catch the current sample before conversion */
     float pk = fmaxf(fabsf(xl), fabsf(xr));
-    float lim_coeff = (pk > m->limiter_env) ? 0.5f : 0.002f;
-    m->limiter_env = mna_flush_denormal(m->limiter_env + (pk - m->limiter_env) * lim_coeff);
+    float released = m->limiter_env * 0.9997f;
+    m->limiter_env = pk > released ? pk : mna_flush_denormal(released);
     if (m->limiter_env > 0.95f) {
         float g = 0.95f / m->limiter_env;
         xl *= g;

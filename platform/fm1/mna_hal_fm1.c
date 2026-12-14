@@ -180,6 +180,33 @@ static void ota_commit(const uint8_t *parm)
     fm1_enter_update(parm);
 }
 
+/* Apply the physical MASTER after all voices, effects and patch gains.
+ * Zero-initialized ADC and gain keep startup silent. 20 counts of deadband
+ * absorb noise at the bottom stop. Peak trim = 1/4 (-12.04 dBFS). */
+static void fm1_output_block(int32_t *dst, const float *src, uint16_t raw)
+{
+    static float gain;
+    float pos = (raw > 20u && raw <= 1023u)
+              ? (float)(raw - 20u) * (1.0f / 1003.0f) : 0.0f;
+    float target = pos * pos * 0.25f;
+    /* Limit upward slew to about 23 ms for a full-scale change.
+     * Ramp down within one block, including the transition to silence. */
+    float rise = (float)FM1_BLOCK_FRAMES * (0.25f / 1024.0f);
+    if (target > gain + rise) target = gain + rise;
+    float step = (target - gain) * (1.0f / (float)FM1_BLOCK_FRAMES);
+    for (uint32_t i = 0u; i < FM1_HALF_WORDS; i += 2u) {
+        float frame_gain = gain + step * (float)(1u + i / 2u);
+        float scale = frame_gain * 8388607.0f;
+        for (uint32_t ch = 0u; ch < 2u; ++ch) {
+            float s = src[i + ch];
+            if (!(s >= -1.0f && s <= 1.0f))
+                s = s > 1.0f ? 1.0f : (s < -1.0f ? -1.0f : 0.0f);
+            dst[i + ch] = (int32_t)(s * scale);
+        }
+    }
+    gain = target;
+}
+
 /* --- ISRs --- */
 void fm1_alnk0_irq(void)
 {
@@ -191,12 +218,7 @@ void fm1_alnk0_irq(void)
         if (g_audio_cb && !g_audio_muted) {
             uint32_t t0 = fm1_ticks();
             g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES, g_audio_user);
-            for (uint32_t i = 0u; i < FM1_HALF_WORDS; ++i) {
-                float s = g_flt_buf[i];
-                if (s > 1.0f) s = 1.0f;
-                if (s < -1.0f) s = -1.0f;
-                dst[i] = (int32_t)(s * 8388607.0f);
-            }
+            fm1_output_block(dst, g_flt_buf, fm1_an.master);
             fm1_audio_ack_half();
             uint32_t dt = fm1_ticks() - t0;
             /* Physical period of 128 frames @ 44117.647 Hz is 69,632 ticks of 24 MHz TIMER4 */
@@ -323,8 +345,21 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
 
 void mna_hal_led_set(uint16_t led_id, uint8_t r, uint8_t g, uint8_t b)
 {
-    if (led_id < FM1_NKEY) {
-        fm1_led_key(led_id, (r > 0u || g > 0u || b > 0u) ? 1 : 0);
+    if (led_id >= FM1_NKEY) return;
+    uint8_t level=r>g?r:g;
+    if(b>level)level=b;
+    for(uint32_t p=0u;p<FM1_NCOL;p++) {
+        for(uint32_t row=1u;row<5u;row++) {
+            if(FM1_KEYMAP[row][p]!=(int8_t)led_id)continue;
+            uint8_t bit=(uint8_t)(1u<<row);
+            fm1_led[p]&=(uint8_t)~bit;
+            fm1_led_dim[p]&=(uint8_t)~bit;
+            fm1_led_mid[p]&=(uint8_t)~bit;
+            fm1_led_breath[p]&=(uint8_t)~bit;
+            if(level>=128u)fm1_led[p]|=bit;
+            else if(level)fm1_led_dim[p]|=bit;
+            return;
+        }
     }
 }
 
@@ -435,6 +470,7 @@ void mna_fm1_bsp_boot_init(void)
     (void)fm1_lcd_init();
     fm1_input_init();
     fm1_adc_init();
+    fm1_an.con = (uint16_t)FM1_ADC_CON(7u, 2u);
     /* NOTE: usb_start(), fm1_timer5_start(), fm1_guard_lock_top(), and
      * fm1_irq_enable_all() are deferred until mna_fm1_start_irqs() AFTER
      * mna_hal_audio_start() attaches FM1_IRQ_ALNK0 to FM1_VEC[11]. */
