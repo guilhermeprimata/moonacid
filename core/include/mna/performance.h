@@ -2,7 +2,6 @@
 #define MNA_PERFORMANCE_H
 #include <stdint.h>
 #include <stdbool.h>
-#include <string.h>
 
 /* Runtime performance overlay. Project and flash format remain unchanged.
  * UI commands are applied at audio block boundaries through the engine queue. */
@@ -23,7 +22,7 @@ static inline uint8_t mna_perf_key_number(uint16_t key) {
     return key<27u ? map[key] : 0u;
 }
 static inline void mna_perf_controls_init(mna_perf_controls_t *c, uint8_t tracks) {
-    memset(c,0,sizeof(*c));
+    for(unsigned i=0;i<sizeof(*c);i++)((unsigned char *)c)[i]=0u;
     for(unsigned s=0;s<4;s++) {
         c->value[s][0]=100u; c->value[s][2]=100u;
         for(unsigned t=0;t<tracks;t++)
@@ -68,7 +67,7 @@ static inline void mna_perf_rebuild(mna_performance_t *p,float sr) {
     }
 }
 static inline void mna_perf_init(mna_performance_t *p,uint8_t tracks,float sr) {
-    memset(p,0,sizeof(*p)); p->tracks=tracks;
+    for(unsigned i=0;i<sizeof(*p);i++)((unsigned char *)p)[i]=0u; p->tracks=tracks;
     mna_perf_controls_init(&p->controls,tracks);
     for(unsigned t=0;t<tracks;t++)p->gain[t]=1.0f;
     mna_perf_rebuild(p,sr);
