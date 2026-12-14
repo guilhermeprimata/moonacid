@@ -1,6 +1,7 @@
 /* MOONACID HAL implementation for M-VAVE FM-1 over felucca-bsp (MPL-2.0) */
 #include "mna_hal.h"
 #include "mna/ui.h"
+#include "fm1_master_gain.h"
 
 #define FELUCCA_CDC 0
 #define FELUCCA_OTA 1
@@ -43,6 +44,29 @@ extern void isr_timer5(void);
 static int32_t  g_dma_buf[2u * FM1_HALF_WORDS] __attribute__((aligned(4)));
 static float    g_flt_buf[FM1_BLOCK_FRAMES]; /* stereo at half the physical rate */
 static int32_t g_prev_pcm[2];
+/* Main-loop ADC owns the output level, audio ISR reads one aligned word
+ * per block. Start muted until a real pot reading is obtained. */
+static volatile float g_master_target;
+static float g_master_current;
+static uint16_t g_master_raw=0xffffu;
+static int32_t g_master_filtered_q4;
+static uint32_t g_master_last_poll, g_master_last_valid;
+static uint8_t g_master_adc_pending;
+
+static void master_accept(uint16_t raw)
+{
+    if(raw>1023u)return;
+    if(g_master_raw==0xffffu)g_master_filtered_q4=(int32_t)raw*16;
+    else g_master_filtered_q4+=((int32_t)raw*16-g_master_filtered_q4)/2;
+    g_master_raw=raw;
+    /* End stops are immediate targets; in-between values are filtered. */
+    uint16_t filtered=(uint16_t)((g_master_filtered_q4+8)/16);
+    if(raw<=12u || raw>=1008u)filtered=raw;
+    g_master_target=fm1_master_gain(filtered);
+}
+unsigned mna_fm1_master_raw(void){return g_master_raw;}
+unsigned mna_fm1_master_pct(void){return (unsigned)(g_master_target*100.0f+0.5f);}
+
 static uint32_t g_audio_late;
 static uint8_t g_cpu_peak;
 static uint32_t g_prev_notes, g_key_up_pend;
@@ -96,7 +120,8 @@ static void mna_fm1_show_banner(const char *title, const char *sub, uint16_t bg)
 static void mna_audio_silence_dma(void)
 {
     g_audio_muted = 1u;
-    g_prev_pcm[0] = g_prev_pcm[1] = 0;
+    g_prev_pcm[0]=g_prev_pcm[1]=0;
+    g_master_current=0.0f;
     for (uint32_t i = 0u; i < 2u * FM1_HALF_WORDS; ++i) {
         g_dma_buf[i] = 0;
     }
@@ -198,18 +223,25 @@ void fm1_alnk0_irq(void)
         if (g_audio_cb && !g_audio_muted) {
             uint32_t t0 = fm1_ticks();
             g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES / 2u, g_audio_user);
+            /* Apply the physical MASTER after all synths, FX and limiting.
+             * One ramp per block prevents zipper noise and preserves -18 dBFS. */
+            const float target=g_master_target;
+            float level=g_master_current;
+            const float increment=(target-level)*(2.0f/(float)FM1_BLOCK_FRAMES);
             /* 22.059 kHz engine -> 44.118 kHz I2S, linear interpolator.
              * Keep the signed 24-bit PCM ceiling from the last build. */
             for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES/2u; ++i) {
+                level+=increment;
                 for (unsigned ch = 0; ch < 2u; ++ch) {
                     float sample = g_flt_buf[2u*i+ch];
                     if (!(sample >= -1.0f && sample <= 1.0f)) sample = 0.0f;
-                    int32_t pcm = (int32_t)(sample * 1048575.0f);
+                    int32_t pcm=(int32_t)(sample*(1048575.0f*level));
                     dst[4u*i+ch] = (g_prev_pcm[ch] + pcm) / 2;
                     dst[4u*i+2u+ch] = pcm;
                     g_prev_pcm[ch] = pcm;
                 }
             }
+            g_master_current=target;
             fm1_audio_ack_half();
             uint32_t dt = fm1_ticks() - t0;
             /* Physical period of 128 frames @ 44117.647 Hz is 69,632 ticks of 24 MHz TIMER4 */
@@ -466,6 +498,10 @@ void mna_fm1_bsp_boot_init(void)
     (void)fm1_lcd_init();
     fm1_input_init();
     fm1_adc_init();
+    /* No analog key scanner on MOONACID: dedicated pot conversion. */
+    fm1_an.con=0u;
+    int32_t initial=fm1_adc_read(FM1_ADC_MASTER);
+    if(initial>=0)master_accept((uint16_t)initial);
     /* NOTE: usb_start(), fm1_timer5_start(), fm1_guard_lock_top(), and
      * fm1_irq_enable_all() are deferred until mna_fm1_start_irqs() AFTER
      * mna_hal_audio_start() attaches FM1_IRQ_ALNK0 to FM1_VEC[11]. */
@@ -506,9 +542,32 @@ void mna_fm1_show_audio_err(void)
     }
 }
 
+/* Nonblocking dedicated conversion: only used when matrix ADC is off.
+ * Do not wait with interrupts disabled; the DSP must remain realtime. */
+static void master_poll(uint32_t now)
+{
+
+    if(g_master_adc_pending){
+        if(fm1_adc_done()){
+            master_accept((uint16_t)fm1_adc_take());
+            g_master_adc_pending=0u;
+            g_master_last_valid=now;
+        }else if(now-g_master_last_poll>=10u){
+            fm1_adc_abort();g_master_adc_pending=0u;
+        }
+    }else if(now-g_master_last_poll>=10u){
+        g_master_last_poll=now;
+        fm1_adc_start(FM1_ADC_MASTER,FM1_ADC_CON_SDK);
+        g_master_adc_pending=1u;
+    }
+    /* Failed ADC must not leave a loud, stale physical level indefinitely. */
+    if(now-g_master_last_valid>=500u)g_master_target=0.0f;
+}
+
 void mna_fm1_housekeeping(void)
 {
     uint32_t now = g_ms;
+    master_poll(now);
     fm1_wdt_feed();
     usb_retry(now);
     if (usb.uboot_req) {

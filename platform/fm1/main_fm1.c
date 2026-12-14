@@ -6,6 +6,8 @@
 extern void mna_fm1_led_level(uint16_t,uint8_t);
 extern uint32_t mna_fm1_audio_late(void);
 extern uint8_t mna_fm1_cpu_peak(void);
+extern unsigned mna_fm1_master_raw(void);
+extern unsigned mna_fm1_master_pct(void);
 
 extern void mna_fm1_bsp_boot_init(void);
 extern void mna_fm1_start_irqs(void);
@@ -154,7 +156,8 @@ int main(void)
             mna_gfx_draw_text(&g_ui.gfx,8u,100u,buf,0xffffu,0x0822u,1u);
             snprintf(buf,sizeof(buf),"LATE BLOCKS %u",(unsigned)mna_fm1_audio_late());
             mna_gfx_draw_text(&g_ui.gfx,8u,118u,buf,0xffffu,0x0822u,1u);
-            mna_gfx_draw_text(&g_ui.gfx,8u,136u,"DSP 22K / OUTPUT 44K",0x07bfu,0x0822u,1u);
+            snprintf(buf,sizeof(buf),"MASTER %u%% ADC %u",mna_fm1_master_pct(),mna_fm1_master_raw());
+            mna_gfx_draw_text(&g_ui.gfx,8u,136u,buf,0x07bfu,0x0822u,1u);
         }
         if (g_ui.gfx.dirty) {
             mna_hal_display_flush_rect(g_ui.gfx.dx0, g_ui.gfx.dy0,

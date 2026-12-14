@@ -1,3 +1,4 @@
+#include "../../platform/fm1/include/fm1_master_gain.h"
 #include "mna_test.h"
 #include "mna/ui.h"
 #include "mna_hal.h"
@@ -101,8 +102,24 @@ MNA_TEST(test_live_groups)
     MNA_ASSERT_TRUE(ui.gfx.dirty);
 }
 
+MNA_TEST(test_physical_master_curve)
+{
+    MNA_ASSERT_TRUE(fm1_master_gain(0u)==0.0f);
+    MNA_ASSERT_TRUE(fm1_master_gain(12u)==0.0f);
+    MNA_ASSERT_TRUE(fm1_master_gain(1023u)==1.0f);
+    MNA_ASSERT_TRUE(fm1_master_gain(65535u)==0.0f);
+    float prev=0.0f;
+    for(unsigned k=0;k<=1023u;++k){
+        float g=fm1_master_gain((uint16_t)k);
+        MNA_ASSERT_TRUE(g>=prev && g<=1.0f);
+        prev=g;
+    }
+    MNA_ASSERT_TRUE(fm1_master_gain(510u)>0.24f && fm1_master_gain(510u)<0.26f);
+}
+
 int main(void)
 {
+    MNA_RUN_TEST(test_physical_master_curve);
     MNA_RUN_TEST(test_live_groups);
     MNA_RUN_TEST(test_ui_dirty_rects_and_navigation);
     MNA_TEST_SUMMARY();
