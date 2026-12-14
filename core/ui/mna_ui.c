@@ -79,10 +79,6 @@ void mna_ui_init(mna_ui_t *ui, uint16_t *fb)
     mna_gfx_init(&ui->gfx, fb);
     ui->page = MNA_PAGE_SPLASH;
     ui->prev_page = MNA_PAGE_STEPS;
-    ui->perf_masks[0] = 0x1eu; /* kick, else kick, ride, clap */
-    ui->perf_masks[1] = 0x20u; /* hats */
-    ui->perf_masks[2] = 0x40u; /* acid A */
-    ui->perf_masks[3] = 0x80u; /* acid B */
     ui->selected_track = 4u; /* ACID A */
     ui->needs_full_redraw = true;
     ui->acidgen_cfg.scale = MNA_SCALE_MINOR;
@@ -116,6 +112,7 @@ void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms)
     if (ui->page == MNA_PAGE_SPLASH || ui->page == MNA_PAGE_SCREENSAVER) {
         return;
     }
+    if (ui->page == MNA_PAGE_PERF) return; /* live page must stay visible */
     ui->idle_ms += dt_ms;
     if (ui->idle_ms >= MNA_SCREENSAVER_TIMEOUT_MS) {
         ui->prev_page = ui->page;
@@ -124,36 +121,89 @@ void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms)
     }
 }
 
+/* Sketch numbering: white keys 1..16 and black keys 17..27, left to right.
+ * HAL and simulator use chromatic F3..G5 indices. */
+static const uint8_t live_assign_keys[8] = {14,16,18,19,21,23,24,26};
+static const uint8_t live_mute_keys[4] = {4,6,7,9};
+static const uint8_t live_solo_keys[4] = {3,5,8,10};
+static const uint8_t live_channels[6] = {1,3,4,5,6,7};
+static const char *live_names[6] = {"K","R","C","H","A","B"};
+static const char *live_rows[5] = {"VOL","REV","LPF","SAT","DLY"};
+
+static uint8_t live_mask(const mna_engine_t *eng, unsigned slot)
+{
+    return (uint8_t)((eng->project.live_groups >> (slot * 8u)) & MNA_LIVE_CHANNEL_MASK);
+}
 static void live_sync(mna_engine_t *eng)
 {
     mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
     mna_engine_post_cmd(eng, &cmd);
 }
-
+static void live_routing(mna_ui_t *ui, mna_engine_t *eng)
+{
+    uint8_t mute = 0u, solo = 0u;
+    for (unsigned g = 0; g < 4u; ++g) {
+        if (ui->perf_mute & (1u << g)) mute |= live_mask(eng,g);
+        if (ui->perf_solo & (1u << g)) solo |= live_mask(eng,g);
+    }
+    eng->mixer.live_mute_mask = mute;
+    eng->mixer.live_solo_mask = solo;
+}
+uint8_t mna_ui_live_led(const mna_ui_t *ui, unsigned raw_key)
+{
+    for (unsigned g = 0; g < 4u; ++g) {
+        if (raw_key == live_mute_keys[g]) return (ui->perf_mute & (1u << g)) ? 3u : 1u;
+        if (raw_key == live_solo_keys[g]) return (ui->perf_solo & (1u << g)) ? 3u : 1u;
+    }
+    return 0u;
+}
 static void live_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key)
 {
-    if (key < MNA_CH_COUNT) ui->perf_masks[ui->perf_slot] ^= (uint8_t)(1u << key);
-    else if (key < 12u) {
-        uint8_t mask = ui->perf_masks[key - 8u];
-        bool any_on = false;
-        for (unsigned i = 0; i < MNA_CH_COUNT; ++i)
-            if ((mask & (1u << i)) && !eng->project.mixer_strips[i].mute) any_on = true;
-        for (unsigned i = 0; i < MNA_CH_COUNT; ++i)
-            if (mask & (1u << i)) eng->project.mixer_strips[i].mute = any_on;
-        live_sync(eng);
-    } else if (key < 16u) ui->perf_slot = (uint8_t)(key - 12u);
+    if (key == 0u || key == 2u) {
+        ui->perf_row = (uint8_t)((ui->perf_row + (key == 0u ? 4u : 1u)) % 5u);
+    }
+    for (unsigned g = 0; g < 4u; ++g) {
+        if (key == live_mute_keys[g]) ui->perf_mute ^= (uint8_t)(1u << g);
+        if (key == live_solo_keys[g]) ui->perf_solo ^= (uint8_t)(1u << g);
+    }
+    for (unsigned t = 0; t < sizeof(live_channels); ++t) {
+        if (key == live_assign_keys[t])
+            eng->project.live_groups ^= (uint32_t)1u << (ui->perf_slot * 8u + live_channels[t]);
+    }
+    live_routing(ui,eng);
     ui->needs_full_redraw = true;
 }
-
+static float *live_param(mna_engine_t *eng, unsigned ch, unsigned row)
+{
+    switch (row) {
+        case 1: return &eng->project.mixer_strips[ch].send_reverb;
+        case 2: return &eng->mixer.live_lpf[ch];
+        case 3: return &eng->mixer.live_sat[ch];
+        case 4: return &eng->project.mixer_strips[ch].send_delay;
+        default: return &eng->project.mixer_strips[ch].volume;
+    }
+}
+static float live_value(const mna_engine_t *eng, unsigned ch, unsigned row)
+{
+    switch (row) {
+        case 1: return eng->project.mixer_strips[ch].send_reverb;
+        case 2: return eng->mixer.live_lpf[ch];
+        case 3: return eng->mixer.live_sat[ch];
+        case 4: return eng->project.mixer_strips[ch].send_delay;
+        default: return eng->project.mixer_strips[ch].volume;
+    }
+}
 static void live_gain(mna_ui_t *ui, mna_engine_t *eng, uint16_t slot, int16_t delta)
 {
+    uint8_t mask = live_mask(eng,slot);
     for (unsigned i = 0; i < MNA_CH_COUNT; ++i) {
-        if (ui->perf_masks[slot] & (1u << i)) {
-            float v = eng->project.mixer_strips[i].volume + (float)delta * 0.025f;
-            eng->project.mixer_strips[i].volume = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        if (mask & (1u << i)) {
+            float *param = live_param(eng,i,ui->perf_row);
+            float v = *param + (float)delta * 0.025f;
+            *param = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
         }
     }
-    live_sync(eng);
+    if (ui->perf_row == 0u || ui->perf_row == 1u || ui->perf_row == 4u) live_sync(eng);
     ui->needs_full_redraw = true;
 }
 
@@ -333,6 +383,11 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
     if (!ui || !eng || delta == 0) return;
     if (wake_if_screensaver(ui)) return;
 
+    if (ui->page == MNA_PAGE_PERF && enc_id == 4u) {
+        ui->perf_row = (uint8_t)((ui->perf_row + (delta > 0 ? 1u : 4u)) % 5u);
+        ui->needs_full_redraw = true;
+        return;
+    }
     if (ui->page == MNA_PAGE_PERF && enc_id < 4u) {
         live_gain(ui, eng, enc_id, delta);
         return;
@@ -826,37 +881,43 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_draw_text(g, 12u, 44u, "GLOBAL & MIDI CLOCK", C_CYAN, C_BG, 1u);
         mna_gfx_draw_text(g, 12u, 68u, "X0X-STYLE SEQUENCER", C_ACID, C_BG, 1u);
     } else if (ui->page == MNA_PAGE_PERF) {
-        mna_gfx_draw_text(g, 6u, 29u, "OCT +/- SLOT | KEYS 1-8 ASSIGN", C_MUTED, C_BG, 1u);
         for (unsigned slot = 0; slot < 4u; ++slot) {
-            uint16_t x = (uint16_t)(4u + (slot & 1u) * 118u);
-            uint16_t y = (uint16_t)(42u + (slot >> 1u) * 76u);
+            uint16_t x = (uint16_t)(2u + slot * 60u);
             uint16_t col = slot == ui->perf_slot ? C_CYAN : C_MUTED;
-            uint8_t mask = ui->perf_masks[slot];
-            char title[18];
-            snprintf(title, sizeof(title), "P%d GROUP %d", (int)slot+1, (int)slot+1);
-            mna_gfx_fill_rect(g, x, y, 114u, 72u, C_PANEL);
-            mna_gfx_draw_rect(g, x, y, 114u, 72u, col);
-            mna_gfx_draw_text(g, x+4u, y+4u, title, col, C_PANEL, 1u);
-            float sum = 0.0f; unsigned n = 0u;
-            for (unsigned t = 0; t < MNA_CH_COUNT; ++t) {
-                if (!(mask & (1u << t))) continue;
-                unsigned j = n++;
-                char tag[3] = { (char)('1'+t), eng->project.mixer_strips[t].mute ? 'M' : ' ', 0 };
-                mna_gfx_draw_text(g, x+5u+(j%4u)*26u, y+19u+(j/4u)*12u, tag, C_TXT, C_PANEL, 1u);
-                sum += eng->project.mixer_strips[t].volume;
+            uint8_t mask = live_mask(eng,slot);
+            mna_gfx_fill_rect(g, x, 26u, 58u, 182u, C_PANEL);
+            mna_gfx_draw_rect(g, x, 26u, 58u, 182u, col);
+            char title[10]; snprintf(title, sizeof(title), "CHAIN%d", (int)slot+1);
+            mna_gfx_draw_text(g, x+4u, 29u, title, col, C_PANEL, 1u);
+            char tr[9]; unsigned n = 0;
+            for (unsigned t = 0; t < sizeof(live_channels); ++t)
+                if (mask & (1u << live_channels[t])) tr[n++] = live_names[t][0];
+            tr[n] = 0;
+            mna_gfx_draw_text(g, x+4u, 39u, n ? tr : "-", C_TXT, C_PANEL, 1u);
+            for (unsigned row = 0; row < 5u; ++row) {
+                uint16_t y = (uint16_t)(51u + row*25u);
+                uint16_t rc = row == ui->perf_row ? C_CYAN : C_MUTED;
+                float sum = 0.0f; unsigned num = 0u;
+                for (unsigned t = 0; t < MNA_CH_COUNT; ++t)
+                    if (mask & (1u << t)) { sum += live_value(eng,t,row); ++num; }
+                float v = num ? sum/(float)num : 0.0f;
+                if (!(v >= 0.0f)) v = 0.0f;
+                if (v > 1.0f) v = 1.0f;
+                char val[10]; snprintf(val,sizeof(val),"%s %d",live_rows[row],(int)(v*100.0f));
+                mna_gfx_draw_text(g,x+3u,y+2u,val,row==ui->perf_row?C_TXT:C_MUTED,C_PANEL,1u);
+                mna_gfx_draw_rect(g,x+3u,y+12u,52u,7u,rc);
+                mna_gfx_fill_rect(g,x+5u,y+14u,(uint16_t)(48.0f*v),3u,rc);
             }
-            if (!n) mna_gfx_draw_text(g, x+5u, y+19u, "EMPTY", C_MUTED, C_PANEL, 1u);
-            float v = n ? sum / (float)n : 0.0f;
-            if (!(v >= 0.0f)) v = 0.0f;
-            if (v > 1.0f) v = 1.0f;
-            mna_gfx_draw_rect(g, x+5u, y+48u, 104u, 7u, col);
-            mna_gfx_fill_rect(g, x+7u, y+50u, (uint16_t)(100.0f*v), 3u, col);
-            char value[18]; snprintf(value, sizeof(value), "AVG %d%%", (int)(100.0f*v));
-            mna_gfx_draw_text(g, x+5u, y+59u, value, C_TXT, C_PANEL, 1u);
+            bool solo = (ui->perf_solo & (1u << slot)) != 0u;
+            bool mute = (ui->perf_mute & (1u << slot)) != 0u;
+            mna_gfx_fill_rect(g,x+2u,177u,54u,13u,solo?C_ACID:C_BG);
+            mna_gfx_draw_text(g,x+5u,180u,"SOLO",solo?C_BG:C_TXT,solo?C_ACID:C_BG,1u);
+            mna_gfx_fill_rect(g,x+2u,192u,54u,13u,mute?C_MAGENTA:C_BG);
+            mna_gfx_draw_text(g,x+5u,195u,"MUTE",mute?C_BG:C_TXT,mute?C_MAGENTA:C_BG,1u);
         }
-        mna_gfx_draw_text(g, 6u, 195u, "KEY 9-12 MUTE | 13-16 SLOT", C_MUTED, C_BG, 1u);
-        mna_gfx_draw_text(g, 6u, 215u, "1 DRUMS 2 KICK 3 ELSE 4 RIDE", C_TXT, C_BG, 1u);
-        mna_gfx_draw_text(g, 6u, 228u, "5 CLAP 6 HATS 7 A 8 B", C_TXT, C_BG, 1u);
+        mna_gfx_draw_text(g,3u,211u,"K1-4 EDIT | K5/1-2 ROW | OCT CHAIN",C_TXT,C_BG,1u);
+        mna_gfx_draw_text(g,3u,222u,"9-16 ASSIGN  3-6 MUTE 18-21 SOLO",C_MUTED,C_BG,1u);
+        mna_gfx_draw_text(g,3u,232u,"AUTO SAVE ASSIGN: STOP + 2S",C_MUTED,C_BG,1u);
     } else if (ui->page == MNA_PAGE_ABOUT) {
         mna_gfx_draw_text(g, 30u, 30u, "MOONACID V" MNA_VERSION_STRING, C_ACID, C_BG, 2u);
         mna_gfx_draw_text(g, 45u, 50u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);

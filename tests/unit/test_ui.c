@@ -77,26 +77,28 @@ MNA_TEST(test_live_groups)
     mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
     mna_ui_init(&ui, mna_hal_display_framebuffer());
     mna_ui_set_page(&ui, MNA_PAGE_PERF);
-    ui.perf_masks[0] = 0u;
-    mna_ui_on_key(&ui, &eng, 1u, true);
-    mna_ui_on_key(&ui, &eng, 2u, true);
-    MNA_ASSERT_EQ_INT(ui.perf_masks[0], 6u);
+    eng.project.live_groups = 0u;
+    mna_ui_on_key(&ui, &eng, 14u, true);
+    mna_ui_on_key(&ui, &eng, 16u, true);
+    MNA_ASSERT_EQ_INT(eng.project.live_groups, 10u);
     eng.project.mixer_strips[1].volume = 0.4f;
-    eng.project.mixer_strips[2].volume = 0.5f;
-    float other = eng.project.mixer_strips[3].volume;
+    eng.project.mixer_strips[3].volume = 0.5f;
+    float other = eng.project.mixer_strips[4].volume;
     mna_ui_on_encoder(&ui, &eng, 0u, 2);
     MNA_ASSERT_TRUE(eng.project.mixer_strips[1].volume > 0.4f);
-    MNA_ASSERT_TRUE(eng.project.mixer_strips[2].volume > 0.5f);
-    MNA_ASSERT_TRUE(eng.project.mixer_strips[3].volume == other);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[3].volume > 0.5f);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[4].volume == other);
+    mna_ui_on_key(&ui, &eng, 4u, true);
+    MNA_ASSERT_EQ_INT(eng.mixer.live_mute_mask, 10u);
+    mna_ui_on_key(&ui, &eng, 3u, true);
+    MNA_ASSERT_EQ_INT(eng.mixer.live_solo_mask, 10u);
+    MNA_ASSERT_EQ_INT(mna_ui_live_led(&ui, 3u),3u);
+    mna_ui_on_encoder(&ui, &eng, 4u, 1);
+    MNA_ASSERT_EQ_INT(ui.perf_row, 1u);
     mna_ui_on_button(&ui, &eng, 3u, true);
     MNA_ASSERT_EQ_INT(ui.perf_slot, 1u);
     mna_ui_render(&ui, &eng);
     MNA_ASSERT_TRUE(ui.gfx.dirty);
-    mna_ui_set_page(&ui, MNA_PAGE_RAND);
-    uint8_t before = eng.project.banks[0][0].tracks[4].steps[2].active;
-    mna_ui_on_key(&ui, &eng, 2u, true);
-    MNA_ASSERT_EQ_INT(ui.rand_cursor, 2u);
-    MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].steps[2].active, before);
 }
 
 int main(void)

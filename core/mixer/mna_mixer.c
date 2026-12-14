@@ -63,13 +63,21 @@ static void apply_strip_mono(mna_mixer_t *mx, mna_channel_id_t ch, float in,
     mna_smooth_set_target(&mx->sm_vol[ch], st->volume);
     float vol = mna_smooth_tick(&mx->sm_vol[ch]);
 
-    if (st->mute || (any_solo && !st->solo)) {
+    if (st->mute || (any_solo && !st->solo) || (mx->live_mute_mask & (1u << ch)) ||
+        (mx->live_solo_mask && !(mx->live_solo_mask & (1u << ch)))) {
         *out_l = 0.0f;
         *out_r = 0.0f;
         return;
     }
 
     float s = in;
+    float amt = mx->live_lpf[ch];
+    float a = 1.0f - 0.997f * amt;
+    a = a * a;
+    mx->live_lp_state[ch] += a * (s - mx->live_lp_state[ch]);
+    if (amt > 0.001f) s = mx->live_lp_state[ch];
+    float sat = mx->live_sat[ch];
+    if (sat > 0.001f) s = mna_fast_tanhf(s * (1.0f + sat * 3.0f)) / (1.0f + sat);
     if (st->drive > 0.01f) {
         s = mna_fast_tanhf(s * (1.0f + st->drive * 4.0f));
     }

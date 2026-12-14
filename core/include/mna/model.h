@@ -116,7 +116,11 @@ typedef struct {
 
     mna_song_entry_t  song[MNA_SONG_MAX_LEN];
     mna_pattern_t     banks[MNA_MAX_BANKS][MNA_PATTERNS_PER_BANK];
+    uint32_t          live_groups; /* 4 packed channel masks; appended for legacy compatibility */
 } mna_project_t;
+
+#define MNA_LIVE_DEFAULT_GROUPS 0x80403802u
+#define MNA_LIVE_CHANNEL_MASK 0xfau
 
 void mna_project_init_defaults(mna_project_t *proj);
 

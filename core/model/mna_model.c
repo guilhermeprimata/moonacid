@@ -34,6 +34,7 @@ void mna_project_init_defaults(mna_project_t *proj)
 {
     if (!proj) return;
     memset(proj, 0, sizeof(*proj));
+    proj->live_groups = MNA_LIVE_DEFAULT_GROUPS;
 
     proj->magic = 0x43414E4Du; /* 'MNAC' */
     proj->format_version = 1u;

@@ -24,6 +24,14 @@ static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
     const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
     uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.step_idx[trk_idx] % 16u) : 255u;
 
+    if (ui->page == MNA_PAGE_PERF) {
+        for (unsigned k = 0; k < 27u; ++k) {
+            uint8_t lv = mna_ui_live_led(ui,k);
+            mna_hal_led_set((uint16_t)(14u+k), lv ? 255u : 0u,0u,0u);
+        }
+        return;
+    }
+    for (unsigned k=16u;k<27u;++k) mna_hal_led_set((uint16_t)(14u+k),0u,0u,0u);
     /* Keys 14..29 correspond to the first 16 note keys (steps 1..16) */
     for (uint16_t i = 0u; i < 16u; ++i) {
         uint8_t step_idx = (uint8_t)(ui->step_page * 16u + i);
@@ -66,6 +74,9 @@ int main(void)
         g_ui.needs_full_redraw = true;
     }
 
+    uint32_t saved_groups = g_engine.project.live_groups;
+    uint32_t observed_groups = saved_groups;
+    uint32_t changed_us = mna_hal_time_us();
     uint32_t last_us = mna_hal_time_us();
     uint32_t last_led_us = last_us;
     for (;;) {
@@ -89,6 +100,16 @@ int main(void)
             }
         }
 
+        /* Debounced A/B project commit only when transport is stopped.
+         * Never erase flash during performance; do not retry on every loop. */
+        if (observed_groups != g_engine.project.live_groups) {
+            observed_groups = g_engine.project.live_groups;
+            changed_us = now_us;
+        }
+        if (!g_engine.seq.playing && saved_groups != observed_groups && now_us - changed_us >= 2000000u) {
+            if (mna_storage_save(&sio, &g_engine.project)) saved_groups = observed_groups;
+            changed_us = mna_hal_time_us();
+        }
         if (now_us - last_led_us >= 25000u) {
             last_led_us = now_us;
             update_step_leds(&g_ui, &g_engine);

@@ -48,7 +48,8 @@ typedef struct {
     uint8_t           mixer_cursor;   /* 0..7 */
     uint8_t           rand_cursor;    /* 0..7 */
     uint8_t           rand_mix_pct[MNA_CH_COUNT]; /* 0..100% per channel */
-    uint8_t           perf_masks[4];
+    uint8_t           perf_row; /* 0 volume, 1 reverb, 2 LPF, 3 sat, 4 delay */
+    uint8_t           perf_mute, perf_solo; /* group bitsets */
     uint8_t           perf_slot;
     bool              key_note_mode;  /* false = x0x steps, true = live acid keys */
     bool              needs_full_redraw;
@@ -77,6 +78,7 @@ void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms);
 void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down);
 void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool down);
 void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t delta);
+uint8_t mna_ui_live_led(const mna_ui_t *ui, unsigned raw_key);
 void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng);
 
 #ifdef __cplusplus

@@ -9,13 +9,15 @@ static bool validate_slot(const mna_storage_io_t *io, uint32_t slot,
     if (!io->read(slot, 0u, &hdr, sizeof(hdr))) return false;
     if (hdr.magic != MNA_SAVE_MAGIC) return false;
     if (hdr.format_version != 1u) return false;
-    if (hdr.payload_bytes != sizeof(mna_project_t)) return false;
+    const size_t legacy_bytes = sizeof(mna_project_t) - sizeof(uint32_t);
+    if (hdr.payload_bytes != sizeof(mna_project_t) && hdr.payload_bytes != legacy_bytes) return false;
 
-    if (!io->read(slot, (uint32_t)sizeof(hdr), tmp_proj, sizeof(mna_project_t))) {
+    if (!io->read(slot, (uint32_t)sizeof(hdr), tmp_proj, hdr.payload_bytes)) {
         return false;
     }
-    uint32_t crc = mna_crc32(tmp_proj, sizeof(mna_project_t));
+    uint32_t crc = mna_crc32(tmp_proj, hdr.payload_bytes);
     if (crc != hdr.crc32) return false;
+    if (hdr.payload_bytes == legacy_bytes) tmp_proj->live_groups = MNA_LIVE_DEFAULT_GROUPS;
 
     if (out_hdr) *out_hdr = hdr;
     return true;

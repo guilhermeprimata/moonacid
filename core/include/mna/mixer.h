@@ -118,6 +118,8 @@ typedef struct {
 } mna_strip_t;
 
 typedef struct {
+    uint8_t          live_mute_mask, live_solo_mask;
+    float            live_lpf[MNA_CH_COUNT], live_sat[MNA_CH_COUNT], live_lp_state[MNA_CH_COUNT];
     float            sample_rate;
     mna_strip_t      strips[MNA_CH_COUNT];
     mna_smooth_t     sm_vol[MNA_CH_COUNT];

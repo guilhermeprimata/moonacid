@@ -60,7 +60,10 @@ bool mna_sysex_decode_project(const uint8_t *syx, size_t len, mna_project_t *out
 
     static mna_project_t tmp;
     uint8_t *dst = (uint8_t *)&tmp;
-    const size_t raw_len = sizeof(mna_project_t);
+    const size_t legacy_bytes = sizeof(mna_project_t) - sizeof(uint32_t);
+    const size_t legacy_raw = legacy_bytes + 4u;
+    const size_t legacy_len = 7u + legacy_raw + (legacy_raw + 6u) / 7u;
+    const size_t raw_len = len == legacy_len ? legacy_bytes : sizeof(mna_project_t);
     uint8_t crc_bytes[4] = {0, 0, 0, 0};
 
     size_t in_pos = 6u;
@@ -91,6 +94,7 @@ bool mna_sysex_decode_project(const uint8_t *syx, size_t len, mna_project_t *out
     if (mna_crc32(&tmp, raw_len) != expected_crc) return false;
     if (tmp.magic != MNA_SAVE_MAGIC || tmp.format_version != 1u) return false;
 
+    if (raw_len == legacy_bytes) tmp.live_groups = MNA_LIVE_DEFAULT_GROUPS;
     *out_proj = tmp;
     return true;
 }

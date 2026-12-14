@@ -73,8 +73,33 @@ MNA_TEST(test_sysex_roundtrip_bit_identical)
     MNA_ASSERT_EQ_INT(memcmp(&orig, &decoded, sizeof(orig)), 0);
 }
 
+MNA_TEST(test_live_groups_persist)
+{
+    static mna_project_t orig, loaded;
+    mna_project_init_defaults(&orig);
+    mna_storage_io_t io = { .read = mna_hal_storage_read, .erase_slot = mna_hal_storage_erase_slot,
+        .write = mna_hal_storage_write, .slot_count = 2u };
+    mna_hal_storage_erase_slot(0u);
+    mna_hal_storage_erase_slot(1u);
+    orig.live_groups = 0x8040200au;
+    MNA_ASSERT_TRUE(mna_storage_save(&io,&orig));
+    MNA_ASSERT_TRUE(mna_storage_load(&io,&loaded,NULL));
+    MNA_ASSERT_EQ_INT(loaded.live_groups,orig.live_groups);
+    /* Legacy payload (without appended mask word) remains readable. */
+    mna_hal_storage_erase_slot(0u);
+    mna_hal_storage_erase_slot(1u);
+    mna_save_header_t hdr = { .magic = MNA_SAVE_MAGIC, .format_version = 1u,
+        .seq_gen = 1u, .payload_bytes = sizeof(orig)-4u };
+    hdr.crc32 = mna_crc32(&orig,hdr.payload_bytes);
+    MNA_ASSERT_TRUE(mna_hal_storage_write(0u,sizeof(hdr),&orig,hdr.payload_bytes));
+    MNA_ASSERT_TRUE(mna_hal_storage_write(0u,0u,&hdr,sizeof(hdr)));
+    MNA_ASSERT_TRUE(mna_storage_load(&io,&loaded,NULL));
+    MNA_ASSERT_EQ_INT(loaded.live_groups,MNA_LIVE_DEFAULT_GROUPS);
+}
+
 int main(void)
 {
+    MNA_RUN_TEST(test_live_groups_persist);
     MNA_RUN_TEST(test_storage_ab_slots_and_corruption_recovery);
     MNA_RUN_TEST(test_sysex_roundtrip_bit_identical);
     MNA_TEST_SUMMARY();
