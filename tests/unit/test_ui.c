@@ -70,8 +70,38 @@ MNA_TEST(test_ui_dirty_rects_and_navigation)
     MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].steps[2].active, step2_before);
 }
 
+MNA_TEST(test_live_groups)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_PERF);
+    ui.perf_masks[0] = 0u;
+    mna_ui_on_key(&ui, &eng, 1u, true);
+    mna_ui_on_key(&ui, &eng, 2u, true);
+    MNA_ASSERT_EQ_INT(ui.perf_masks[0], 6u);
+    eng.project.mixer_strips[1].volume = 0.4f;
+    eng.project.mixer_strips[2].volume = 0.5f;
+    float other = eng.project.mixer_strips[3].volume;
+    mna_ui_on_encoder(&ui, &eng, 0u, 2);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[1].volume > 0.4f);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[2].volume > 0.5f);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[3].volume == other);
+    mna_ui_on_button(&ui, &eng, 3u, true);
+    MNA_ASSERT_EQ_INT(ui.perf_slot, 1u);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    mna_ui_set_page(&ui, MNA_PAGE_RAND);
+    uint8_t before = eng.project.banks[0][0].tracks[4].steps[2].active;
+    mna_ui_on_key(&ui, &eng, 2u, true);
+    MNA_ASSERT_EQ_INT(ui.rand_cursor, 2u);
+    MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].steps[2].active, before);
+}
+
 int main(void)
 {
+    MNA_RUN_TEST(test_live_groups);
     MNA_RUN_TEST(test_ui_dirty_rects_and_navigation);
     MNA_TEST_SUMMARY();
 }

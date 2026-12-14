@@ -8,7 +8,8 @@
     6: ['DENS', 'ACC%', 'SLD%', 'SCALE'],        /* GEN */
     7: ['CHAN', 'AMT%', '—', '—'],               /* RAND */
     8: ['—', '—', '—', '—'],                     /* GLOBAL */
-    9: ['—', '—', '—', '—']                      /* ABOUT */
+    9: ['—', '—', '—', '—'],                     /* ABOUT */
+    10: ['VOL1', 'VOL2', 'VOL3', 'VOL4']          /* LIVE */
   };
 
   const TRACK_NAMES = ['2:KICK', '4:RIDE', '5:CLAP', '6:HATS', '7:ACID A', '8:ACID B'];

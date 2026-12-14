@@ -25,11 +25,12 @@ typedef enum {
     MNA_PAGE_RAND,
     MNA_PAGE_GLOBAL,
     MNA_PAGE_ABOUT,
+    MNA_PAGE_PERF,
     MNA_PAGE_SCREENSAVER,
     MNA_PAGE_COUNT
 } mna_ui_page_t;
 
-#define MNA_PAGE_NAV_END MNA_PAGE_ABOUT
+#define MNA_PAGE_NAV_END MNA_PAGE_PERF
 
 typedef struct {
     uint16_t *fb; /* 240 x 240 RGB565 */
@@ -47,6 +48,8 @@ typedef struct {
     uint8_t           mixer_cursor;   /* 0..7 */
     uint8_t           rand_cursor;    /* 0..7 */
     uint8_t           rand_mix_pct[MNA_CH_COUNT]; /* 0..100% per channel */
+    uint8_t           perf_masks[4];
+    uint8_t           perf_slot;
     bool              key_note_mode;  /* false = x0x steps, true = live acid keys */
     bool              needs_full_redraw;
     uint32_t          idle_ms;

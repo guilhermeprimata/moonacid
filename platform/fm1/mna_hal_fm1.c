@@ -193,9 +193,9 @@ void fm1_alnk0_irq(void)
             g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES, g_audio_user);
             for (uint32_t i = 0u; i < FM1_HALF_WORDS; ++i) {
                 float s = g_flt_buf[i];
-                if (s > 1.0f) s = 1.0f;
-                if (s < -1.0f) s = -1.0f;
-                dst[i] = (int32_t)(s * 8388607.0f);
+                /* Experimental hardware ceiling: -18 dBFS, same 24-bit PCM format. */
+                if (!(s >= -1.0f && s <= 1.0f)) s = 0.0f;
+                dst[i] = (int32_t)(s * 1048575.0f);
             }
             fm1_audio_ack_half();
             uint32_t dt = fm1_ticks() - t0;
