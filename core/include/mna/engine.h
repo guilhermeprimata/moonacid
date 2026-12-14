@@ -12,6 +12,7 @@ extern "C" {
 
 typedef enum {
     MNA_CMD_NONE = 0,
+    MNA_CMD_PERFORMANCE,
     MNA_CMD_SET_TEST_TONE,
     MNA_CMD_SET_TEST_FREQ,
     MNA_CMD_SEQ_START,

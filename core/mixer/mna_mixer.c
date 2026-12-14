@@ -7,6 +7,7 @@ void mna_mixer_init(mna_mixer_t *mx, float sample_rate)
 {
     if (!mx) return;
     memset(mx, 0, sizeof(*mx));
+    mna_perf_init(&mx->performance, 6u, sample_rate);
     mx->sample_rate = (sample_rate > 0.0f) ? sample_rate : 44118.0f;
 
     for (int i = 0; i < MNA_CH_COUNT; ++i) {
@@ -69,7 +70,8 @@ static void apply_strip_mono(mna_mixer_t *mx, mna_channel_id_t ch, float in,
         return;
     }
 
-    float s = in;
+    unsigned t=ch==MNA_CH_KICK?0u:(ch==MNA_CH_RIDE?1u:(ch==MNA_CH_CLAP?2u:(ch==MNA_CH_HIHATS?3u:(ch==MNA_CH_ACID_A?4u:5u))));
+    float s = mna_perf_process(&mx->performance,t,in);
     if (st->drive > 0.01f) {
         s = mna_fast_tanhf(s * (1.0f + st->drive * 4.0f));
     }
@@ -87,10 +89,12 @@ static void apply_strip_mono(mna_mixer_t *mx, mna_channel_id_t ch, float in,
     float pk = fmaxf(fabsf(l), fabsf(r));
     if (pk > mx->peak[ch]) mx->peak[ch] = pk;
 
-    *del_l += l * st->send_delay;
-    *del_r += r * st->send_delay;
-    *rev_l += l * st->send_reverb;
-    *rev_r += r * st->send_reverb;
+    float sd=mna_perf_send(st->send_delay,mx->performance.delay[t]);
+    float sr=mna_perf_send(st->send_reverb,mx->performance.reverb[t]);
+    *del_l += l * sd;
+    *del_r += r * sd;
+    *rev_l += l * sr;
+    *rev_r += r * sr;
 }
 
 static void apply_strip_stereo(mna_mixer_t *mx, mna_channel_id_t ch,

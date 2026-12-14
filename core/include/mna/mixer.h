@@ -2,6 +2,7 @@
 #define MNA_MIXER_H
 
 #include "mna/types.h"
+#include "mna/performance.h"
 #include "mna/acid.h"
 #include "mna/drums.h"
 #include "mna_filter.h"
@@ -118,6 +119,7 @@ typedef struct {
 } mna_strip_t;
 
 typedef struct {
+    mna_performance_t performance;
     float            sample_rate;
     mna_strip_t      strips[MNA_CH_COUNT];
     mna_smooth_t     sm_vol[MNA_CH_COUNT];

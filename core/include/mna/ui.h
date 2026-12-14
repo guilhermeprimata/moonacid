@@ -24,6 +24,7 @@ typedef enum {
     MNA_PAGE_GEN,
     MNA_PAGE_RAND,
     MNA_PAGE_GLOBAL,
+    MNA_PAGE_PERFORMANCE,
     MNA_PAGE_ABOUT,
     MNA_PAGE_SCREENSAVER,
     MNA_PAGE_COUNT
@@ -38,6 +39,9 @@ typedef struct {
 } mna_gfx_t;
 
 typedef struct {
+    mna_perf_controls_t performance;
+    uint8_t performance_row, performance_slot;
+    bool performance_assign;
     mna_gfx_t         gfx;
     mna_ui_page_t     page;
     mna_ui_page_t     prev_page;
@@ -66,6 +70,8 @@ void mna_gfx_draw_text(mna_gfx_t *g, uint16_t x, uint16_t y, const char *s, uint
 /* Lightweight QR Code matrix generator (max 29x29 Version 3) */
 int  mna_qr_encode(const char *text, uint8_t out_modules[29 * 29]);
 void mna_gfx_draw_qr(mna_gfx_t *g, uint16_t x, uint16_t y, uint8_t scale, const char *text);
+
+uint8_t mna_ui_performance_led(const mna_ui_t *ui,uint16_t key);
 
 /* UI Controller */
 void mna_ui_init(mna_ui_t *ui, uint16_t *fb);
