@@ -56,14 +56,14 @@ void mna_mixer_set_bpm(mna_mixer_t *mx, float bpm)
 }
 
 static void apply_strip_mono(mna_mixer_t *mx, mna_channel_id_t ch, float in,
-                             bool any_solo, float *out_l, float *out_r,
+                             bool solo_muted, float *out_l, float *out_r,
                              float *del_l, float *del_r, float *rev_l, float *rev_r)
 {
     mna_strip_t *st = &mx->strips[ch];
     mna_smooth_set_target(&mx->sm_vol[ch], st->volume);
     float vol = mna_smooth_tick(&mx->sm_vol[ch]);
 
-    if (st->mute || (any_solo && !st->solo) || (mx->live_mute_mask & (1u << ch)) ||
+    if (st->mute || solo_muted || (mx->live_mute_mask & (1u << ch)) ||
         (mx->live_solo_mask && !(mx->live_solo_mask & (1u << ch)))) {
         *out_l = 0.0f;
         *out_r = 0.0f;
@@ -158,22 +158,28 @@ void mna_mixer_process_frame(mna_mixer_t *mx,
     for (int i = 0; i < MNA_CH_COUNT; ++i) {
         if (mx->strips[i].solo) { any_solo = true; break; }
     }
+    bool drums_solo = mx->strips[MNA_CH_DRUMS_GROUP].solo;
+    bool elsek_solo = mx->strips[MNA_CH_ELSEKICK_GROUP].solo || drums_solo;
 
     float del_l = 0.0f, del_r = 0.0f;
     float rev_l = 0.0f, rev_r = 0.0f;
 
     /* Channels 4, 5, 6 -> 3: Elsekick Group */
     float rl, rr, cl, cr, hl, hr;
-    apply_strip_mono(mx, MNA_CH_RIDE,   ride_in,   any_solo, &rl, &rr, &del_l, &del_r, &rev_l, &rev_r);
-    apply_strip_mono(mx, MNA_CH_CLAP,   clap_in,   any_solo, &cl, &cr, &del_l, &del_r, &rev_l, &rev_r);
-    apply_strip_mono(mx, MNA_CH_HIHATS, hihats_in, any_solo, &hl, &hr, &del_l, &del_r, &rev_l, &rev_r);
+    bool mute_ride   = any_solo && !(mx->strips[MNA_CH_RIDE].solo || elsek_solo);
+    bool mute_clap   = any_solo && !(mx->strips[MNA_CH_CLAP].solo || elsek_solo);
+    bool mute_hihats = any_solo && !(mx->strips[MNA_CH_HIHATS].solo || elsek_solo);
+    apply_strip_mono(mx, MNA_CH_RIDE,   ride_in,   mute_ride,   &rl, &rr, &del_l, &del_r, &rev_l, &rev_r);
+    apply_strip_mono(mx, MNA_CH_CLAP,   clap_in,   mute_clap,   &cl, &cr, &del_l, &del_r, &rev_l, &rev_r);
+    apply_strip_mono(mx, MNA_CH_HIHATS, hihats_in, mute_hihats, &hl, &hr, &del_l, &del_r, &rev_l, &rev_r);
 
     float ek_l = rl + cl + hl;
     float ek_r = rr + cr + hr;
 
     /* Channel 2: Kick */
     float kl, kr;
-    apply_strip_mono(mx, MNA_CH_KICK, kick_in, any_solo, &kl, &kr, &del_l, &del_r, &rev_l, &rev_r);
+    bool mute_kick = any_solo && !(mx->strips[MNA_CH_KICK].solo || drums_solo);
+    apply_strip_mono(mx, MNA_CH_KICK, kick_in, mute_kick, &kl, &kr, &del_l, &del_r, &rev_l, &rev_r);
     float kick_key = 0.5f * (fabsf(kl) + fabsf(kr));
 
     /* Elsekick Group bus comp + kick sidechain */
@@ -189,8 +195,10 @@ void mna_mixer_process_frame(mna_mixer_t *mx,
 
     /* Channels 7 & 8: ACID A & ACID B with Kick Sidechain */
     float al, ar, bl, br;
-    apply_strip_mono(mx, MNA_CH_ACID_A, acid_a_in, any_solo, &al, &ar, &del_l, &del_r, &rev_l, &rev_r);
-    apply_strip_mono(mx, MNA_CH_ACID_B, acid_b_in, any_solo, &bl, &br, &del_l, &del_r, &rev_l, &rev_r);
+    bool mute_acid_a = any_solo && !mx->strips[MNA_CH_ACID_A].solo;
+    bool mute_acid_b = any_solo && !mx->strips[MNA_CH_ACID_B].solo;
+    apply_strip_mono(mx, MNA_CH_ACID_A, acid_a_in, mute_acid_a, &al, &ar, &del_l, &del_r, &rev_l, &rev_r);
+    apply_strip_mono(mx, MNA_CH_ACID_B, acid_b_in, mute_acid_b, &bl, &br, &del_l, &del_r, &rev_l, &rev_r);
 
     mx->acid_a_sc.amount = mx->sc_to_acid_a;
     mx->acid_b_sc.amount = mx->sc_to_acid_b;

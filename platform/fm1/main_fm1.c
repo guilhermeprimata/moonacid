@@ -35,17 +35,18 @@ static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
     uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
     uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
     const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-    uint8_t play_step = eng->seq.playing ? (uint8_t)(eng->seq.step_idx[trk_idx] % 16u) : 255u;
+    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+    uint8_t cur_step = eng->seq.playing ? (uint8_t)((eng->seq.step_idx[trk_idx] + len - 1u) % len) : 255u;
 
     for (unsigned k=0;k<14u;++k) mna_fm1_led_level(k,1u);
     unsigned active = 8u;
     switch(ui->page) {
     case MNA_PAGE_PERF: case MNA_PAGE_FX: active=2; break;
     case MNA_PAGE_VOICE: active=3; break;
-    case MNA_PAGE_MIXER: active=4; break;
+    case MNA_PAGE_MIXER: active=8; break;
     case MNA_PAGE_GEN: active=6; break;
     case MNA_PAGE_RAND: active=10; break;
-    case MNA_PAGE_GLOBAL: active=7; break;
+    case MNA_PAGE_GLOBAL: case MNA_PAGE_LENGTH: active=7; break;
     case MNA_PAGE_SONG: active=9; break;
     case MNA_PAGE_STEPS: active=11; break;
     default: break;
@@ -64,7 +65,7 @@ static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
     /* Keys 14..29 correspond to the first 16 note keys (steps 1..16) */
     for (uint16_t i = 0u; i < 16u; ++i) {
         uint8_t step_idx = (uint8_t)(ui->step_page * 16u + i);
-        bool on = (trk->steps[step_idx].active != 0u) || (i == play_step);
+        bool on = (step_idx < len) && ((trk->steps[step_idx].active != 0u) || (step_idx == cur_step));
         mna_hal_led_set((uint16_t)(14u + i), on ? 255u : 0u, 0u, 0u);
     }
 }
@@ -146,7 +147,7 @@ int main(void)
         uint32_t dt_ms = (now_us - last_us) / 1000u;
         if (dt_ms >= 20u) {
             last_us = now_us;
-            mna_ui_tick(&g_ui, dt_ms);
+            mna_ui_service(&g_ui, &g_engine, dt_ms);
         }
 
         mna_input_event_t evt;

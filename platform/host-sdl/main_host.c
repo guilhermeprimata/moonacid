@@ -32,12 +32,20 @@ static void host_ui_step_render(uint16_t *fb)
 }
 
 #if defined(MNA_USE_SDL2)
-static void handle_sdl_key(SDL_Keycode sym)
+static void handle_sdl_key(SDL_Keycode sym, bool down)
 {
+    if (sym == SDLK_TAB)         { mna_ui_on_button(&g_ui, &g_engine, 3u, down); return; }
+    if (sym == SDLK_BACKSPACE)   { mna_ui_on_button(&g_ui, &g_engine, 9u, down); return; }
+    if (sym == SDLK_HOME)        { mna_ui_on_button(&g_ui, &g_engine, 28u, down); return; }
+    if (sym == SDLK_F1)          { mna_ui_on_button(&g_ui, &g_engine, 27u, down); return; }
+    if (sym == SDLK_F2)          { mna_ui_on_button(&g_ui, &g_engine, 31u, down); return; }
+    if (sym == SDLK_F3)          { mna_ui_on_button(&g_ui, &g_engine, 30u, down); return; }
+    if (sym == SDLK_F4)          { mna_ui_on_button(&g_ui, &g_engine, 33u, down); return; }
+    if (!down) return;
+
     if (sym == SDLK_SPACE) mna_ui_on_button(&g_ui, &g_engine, 0u, true);
     else if (sym == SDLK_RIGHT) mna_ui_on_button(&g_ui, &g_engine, 1u, true);
     else if (sym == SDLK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
-    else if (sym == SDLK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
     else if (sym == SDLK_g)     mna_ui_on_button(&g_ui, &g_engine, 4u, true);
     else if (sym == SDLK_h)     mna_ui_on_button(&g_ui, &g_engine, 6u, true);
     else if (sym == SDLK_j)     mna_ui_on_button(&g_ui, &g_engine, 7u, true);
@@ -101,11 +109,13 @@ int main(int argc, char **argv)
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) {
                 running = false;
-            } else if (e.type == SDL_KEYDOWN) {
-                handle_sdl_key(e.key.keysym.sym);
+            } else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                handle_sdl_key(e.key.keysym.sym, true);
+            } else if (e.type == SDL_KEYUP) {
+                handle_sdl_key(e.key.keysym.sym, false);
             }
         }
-        mna_ui_tick(&g_ui, 16u);
+        mna_ui_service(&g_ui, &g_engine, 16u);
         host_ui_step_render(fb);
         SDL_UpdateTexture(tex, NULL, fb, (int)(MNA_DISP_W * sizeof(uint16_t)));
         SDL_RenderClear(ren);
@@ -130,12 +140,20 @@ typedef struct {
 
 static volatile bool g_running = true;
 
-static void handle_win_key(WPARAM wp)
+static void handle_win_key(WPARAM wp, bool down)
 {
+    if (wp == VK_TAB)       { mna_ui_on_button(&g_ui, &g_engine, 3u, down); return; }
+    if (wp == VK_BACK)      { mna_ui_on_button(&g_ui, &g_engine, 9u, down); return; }
+    if (wp == VK_HOME)      { mna_ui_on_button(&g_ui, &g_engine, 28u, down); return; }
+    if (wp == VK_F1)        { mna_ui_on_button(&g_ui, &g_engine, 27u, down); return; }
+    if (wp == VK_F2)        { mna_ui_on_button(&g_ui, &g_engine, 31u, down); return; }
+    if (wp == VK_F3)        { mna_ui_on_button(&g_ui, &g_engine, 30u, down); return; }
+    if (wp == VK_F4)        { mna_ui_on_button(&g_ui, &g_engine, 33u, down); return; }
+    if (!down) return;
+
     if (wp == VK_SPACE) mna_ui_on_button(&g_ui, &g_engine, 0u, true);
     else if (wp == VK_RIGHT) mna_ui_on_button(&g_ui, &g_engine, 1u, true);
     else if (wp == VK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
-    else if (wp == VK_TAB)   mna_ui_on_button(&g_ui, &g_engine, 3u, true);
     else if (wp == 'G')      mna_ui_on_button(&g_ui, &g_engine, 4u, true);
     else if (wp == 'H')      mna_ui_on_button(&g_ui, &g_engine, 6u, true);
     else if (wp == 'J')      mna_ui_on_button(&g_ui, &g_engine, 7u, true);
@@ -175,7 +193,13 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     if (msg == WM_KEYDOWN) {
-        handle_win_key(wp);
+        if ((lp & (1L << 30)) == 0) {
+            handle_win_key(wp, true);
+        }
+        return 0;
+    }
+    if (msg == WM_KEYUP) {
+        handle_win_key(wp, false);
         return 0;
     }
     return DefWindowProcA(hwnd, msg, wp, lp);
@@ -225,7 +249,7 @@ int main(int argc, char **argv)
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
         }
-        mna_ui_tick(&g_ui, 16u);
+        mna_ui_service(&g_ui, &g_engine, 16u);
         host_ui_step_render(fb);
         StretchDIBits(hdc, 0, 0, 480, 480, 0, 0, MNA_DISP_W, MNA_DISP_H,
                       fb, (BITMAPINFO *)&bmi, DIB_RGB_COLORS, SRCCOPY);

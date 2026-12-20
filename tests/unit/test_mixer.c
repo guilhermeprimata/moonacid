@@ -85,9 +85,77 @@ MNA_TEST(test_mixer_sidechain_and_limiter)
     }
 }
 
+MNA_TEST(test_mixer_solo_and_group_semantics)
+{
+    mna_mixer_t mx;
+    float l = 0.0f, r = 0.0f;
+
+    /* 1. Soloing Drums Group (ch 0) keeps Kick + Elsekick audible, silences Acid A/B */
+    mna_mixer_init(&mx, 44118.0f);
+    mx.delay.return_level = 0.0f;
+    mx.reverb.return_level = 0.0f;
+    mx.strips[MNA_CH_DRUMS_GROUP].solo = true;
+    for (int i = 0; i < 256; ++i) {
+        mna_mixer_process_frame(&mx, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, &l, &r);
+    }
+    MNA_ASSERT_NEAR(l, 0.0f, 1e-5f);
+    MNA_ASSERT_NEAR(r, 0.0f, 1e-5f);
+
+    mna_mixer_process_frame(&mx, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &l, &r);
+    MNA_ASSERT_TRUE(fabsf(l) > 0.05f);
+    mna_mixer_process_frame(&mx, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, &l, &r);
+    MNA_ASSERT_TRUE(fabsf(l) > 0.05f);
+
+    /* 2. Soloing Elsekick Group (ch 2) keeps Ride/Clap/Hats audible, silences Kick + Acid */
+    mna_mixer_init(&mx, 44118.0f);
+    mx.delay.return_level = 0.0f;
+    mx.reverb.return_level = 0.0f;
+    mx.strips[MNA_CH_ELSEKICK_GROUP].solo = true;
+    for (int i = 0; i < 256; ++i) {
+        mna_mixer_process_frame(&mx, 0.6f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, &l, &r);
+    }
+    MNA_ASSERT_NEAR(l, 0.0f, 1e-5f);
+
+    mna_mixer_process_frame(&mx, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, &l, &r);
+    MNA_ASSERT_TRUE(fabsf(l) > 0.05f);
+
+    /* 3. Soloing a leaf channel (Acid A) mutes everything else */
+    mna_mixer_init(&mx, 44118.0f);
+    mx.delay.return_level = 0.0f;
+    mx.reverb.return_level = 0.0f;
+    mx.strips[MNA_CH_ACID_A].solo = true;
+    for (int i = 0; i < 256; ++i) {
+        mna_mixer_process_frame(&mx, 0.5f, 0.4f, 0.4f, 0.4f, 0.0f, 0.5f, &l, &r);
+    }
+    MNA_ASSERT_NEAR(l, 0.0f, 1e-5f);
+    mna_mixer_process_frame(&mx, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, &l, &r);
+    MNA_ASSERT_TRUE(fabsf(l) > 0.05f);
+
+    /* 4. Mute still wins over solo */
+    mx.strips[MNA_CH_ACID_A].mute = true;
+    for (int i = 0; i < 256; ++i) {
+        mna_mixer_process_frame(&mx, 0.5f, 0.4f, 0.4f, 0.4f, 0.6f, 0.5f, &l, &r);
+    }
+    MNA_ASSERT_NEAR(l, 0.0f, 1e-5f);
+
+    /* Mute on leaf inside soloed Drums Group silences that leaf only */
+    mna_mixer_init(&mx, 44118.0f);
+    mx.delay.return_level = 0.0f;
+    mx.reverb.return_level = 0.0f;
+    mx.strips[MNA_CH_DRUMS_GROUP].solo = true;
+    mx.strips[MNA_CH_KICK].mute = true;
+    for (int i = 0; i < 256; ++i) {
+        mna_mixer_process_frame(&mx, 0.7f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, &l, &r);
+    }
+    MNA_ASSERT_NEAR(l, 0.0f, 1e-5f);
+    mna_mixer_process_frame(&mx, 0.7f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, &l, &r);
+    MNA_ASSERT_TRUE(fabsf(l) > 0.05f);
+}
+
 int main(void)
 {
     MNA_RUN_TEST(test_mixer_channel_order_and_group_mutes);
     MNA_RUN_TEST(test_mixer_sidechain_and_limiter);
+    MNA_RUN_TEST(test_mixer_solo_and_group_semantics);
     MNA_TEST_SUMMARY();
 }

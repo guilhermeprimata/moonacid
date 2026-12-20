@@ -56,6 +56,20 @@ void mna_web_btn(int btn_id)
 {
     unlock_audio();
     mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
+    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, false);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void mna_web_btn_down(int btn_id)
+{
+    unlock_audio();
+    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void mna_web_btn_up(int btn_id)
+{
+    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, false);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -163,7 +177,7 @@ static void web_frame(void)
             unlock_audio();
         }
     }
-    mna_ui_tick(&g_ui, 33u);
+    mna_ui_service(&g_ui, &g_engine, 33u);
     mna_ui_render(&g_ui, &g_engine);
     if (g_ui.gfx.dirty) {
         uint16_t *fb = mna_hal_display_framebuffer();

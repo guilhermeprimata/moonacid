@@ -2,6 +2,7 @@
 #include "mna_test.h"
 #include "mna/ui.h"
 #include "mna_hal.h"
+#include <math.h>
 #include <string.h>
 
 MNA_TEST(test_ui_dirty_rects_and_navigation)
@@ -97,6 +98,7 @@ MNA_TEST(test_live_groups)
     mna_ui_on_encoder(&ui, &eng, 4u, 1);
     MNA_ASSERT_EQ_INT(ui.perf_row, 1u);
     mna_ui_on_button(&ui, &eng, 3u, true);
+    mna_ui_on_button(&ui, &eng, 3u, false);
     MNA_ASSERT_EQ_INT(ui.perf_slot, 1u);
     mna_ui_render(&ui, &eng);
     MNA_ASSERT_TRUE(ui.gfx.dirty);
@@ -117,10 +119,352 @@ MNA_TEST(test_physical_master_curve)
     MNA_ASSERT_TRUE(fm1_master_gain(510u)>0.24f && fm1_master_gain(510u)<0.26f);
 }
 
+MNA_TEST(test_project_size_and_rec_hold_clear_track)
+{
+    MNA_ASSERT_EQ_INT((int)sizeof(mna_project_t), 50060);
+
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+
+    /* Configure track 4 (ACID A) with custom length & p-lock */
+    ui.selected_track = 4u;
+    mna_track_t *acid_a = &eng.project.banks[0][0].tracks[4];
+    mna_track_t *kick   = &eng.project.banks[0][0].tracks[0];
+    acid_a->length = 12u;
+    acid_a->steps[0].active = 1u;
+    acid_a->steps[0].plocks[0].param_id = MNA_PLOCK_CUTOFF;
+    acid_a->steps[0].plocks[0].value = 200u;
+    MNA_ASSERT_EQ_INT(kick->steps[0].active, 1);
+
+    /* Short REC press (<700ms) toggles motion_rec on release without clearing track */
+    mna_ui_on_button(&ui, &eng, 33u, true);
+    mna_ui_service(&ui, &eng, 200u);
+    MNA_ASSERT_FALSE(ui.hold_fired);
+    mna_ui_on_button(&ui, &eng, 33u, false);
+    MNA_ASSERT_TRUE(eng.seq.motion_rec);
+    MNA_ASSERT_EQ_INT(acid_a->steps[0].active, 1);
+
+    /* Toggle motion_rec back off */
+    mna_ui_on_button(&ui, &eng, 33u, true);
+    mna_ui_service(&ui, &eng, 100u);
+    mna_ui_on_button(&ui, &eng, 33u, false);
+    MNA_ASSERT_FALSE(eng.seq.motion_rec);
+
+    /* REC press-and-hold: must NOT fire before 700ms, fires ONCE at 700ms, suppresses short action */
+    mna_ui_on_button(&ui, &eng, 33u, true);
+    mna_ui_service(&ui, &eng, 680u);
+    MNA_ASSERT_FALSE(ui.hold_fired);
+    MNA_ASSERT_EQ_INT(acid_a->steps[0].active, 1);
+
+    mna_ui_service(&ui, &eng, 20u); /* 700ms total */
+    MNA_ASSERT_TRUE(ui.hold_fired);
+    MNA_ASSERT_EQ_INT(strcmp(ui.toast_msg, "TRACK CLEARED"), 0);
+    MNA_ASSERT_EQ_INT(acid_a->length, 12); /* length preserved */
+    for (uint32_t s = 0u; s < MNA_MAX_STEPS; ++s) {
+        MNA_ASSERT_EQ_INT(acid_a->steps[s].active, 0);
+        MNA_ASSERT_EQ_INT(acid_a->steps[s].plocks[0].param_id, MNA_PLOCK_NONE);
+    }
+    /* Kick track must remain untouched */
+    MNA_ASSERT_EQ_INT(kick->steps[0].active, 1);
+
+    /* Keeping REC held must NOT fire a second time */
+    acid_a->steps[1].active = 1u;
+    mna_ui_service(&ui, &eng, 800u);
+    MNA_ASSERT_EQ_INT(acid_a->steps[1].active, 1);
+
+    /* Releasing REC after hold must suppress short-press motion_rec toggle */
+    mna_ui_on_button(&ui, &eng, 33u, false);
+    MNA_ASSERT_FALSE(eng.seq.motion_rec);
+}
+
+MNA_TEST(test_oct_combo_clears_all_tracks_and_suppresses_short)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+    ui.selected_track = 4u;
+    eng.project.banks[0][0].tracks[4].length = 24u;
+
+    /* Short OCT+ and OCT- cycle tracks on release */
+    mna_ui_on_button(&ui, &eng, 3u, true);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 4);
+    mna_ui_on_button(&ui, &eng, 3u, false);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 5);
+
+    mna_ui_on_button(&ui, &eng, 9u, true);
+    mna_ui_on_button(&ui, &eng, 9u, false);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 4);
+
+    /* Pressing OCT+ and OCT- simultaneously clears all 6 tracks immediately */
+    mna_ui_on_button(&ui, &eng, 3u, true);
+    mna_ui_on_button(&ui, &eng, 9u, true);
+    MNA_ASSERT_EQ_INT(strcmp(ui.toast_msg, "PATTERN CLEARED"), 0);
+    for (uint32_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        for (uint32_t s = 0u; s < MNA_MAX_STEPS; ++s) {
+            MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[t].steps[s].active, 0);
+        }
+    }
+    MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].length, 24);
+
+    /* Releasing both suppresses normal track-change actions */
+    mna_ui_on_button(&ui, &eng, 3u, false);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 4);
+    mna_ui_on_button(&ui, &eng, 9u, false);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 4);
+
+    /* Subsequent short OCT+ works again */
+    mna_ui_on_button(&ui, &eng, 3u, true);
+    mna_ui_on_button(&ui, &eng, 3u, false);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 5);
+}
+
+MNA_TEST(test_home_mixer_controls_and_meters)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_VOICE);
+
+    /* HOME (btn 28) always navigates directly to MNA_PAGE_MIXER */
+    mna_ui_on_button(&ui, &eng, 28u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_MIXER);
+
+    /* K1 selects channel */
+    ui.mixer_cursor = 0u;
+    mna_ui_on_encoder(&ui, &eng, 0u, 1);
+    MNA_ASSERT_EQ_INT(ui.mixer_cursor, 1);
+    mna_ui_on_key(&ui, &eng, 6u, true);
+    MNA_ASSERT_EQ_INT(ui.mixer_cursor, 6);
+
+    /* K2 controls volume [0..1.2] */
+    float v0 = eng.project.mixer_strips[6].volume;
+    mna_ui_on_encoder(&ui, &eng, 1u, 2);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[6].volume > v0);
+    mna_ui_on_encoder(&ui, &eng, 1u, 40);
+    MNA_ASSERT_NEAR(eng.project.mixer_strips[6].volume, 1.2f, 1e-4f);
+
+    /* K3 controls mute (CW=ON, CCW=OFF) */
+    mna_ui_on_encoder(&ui, &eng, 2u, 1);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[6].mute);
+    mna_ui_on_encoder(&ui, &eng, 2u, -1);
+    MNA_ASSERT_FALSE(eng.project.mixer_strips[6].mute);
+
+    /* K4 controls solo (CW=ON, CCW=OFF) */
+    mna_ui_on_encoder(&ui, &eng, 3u, 1);
+    MNA_ASSERT_TRUE(eng.project.mixer_strips[6].solo);
+
+    /* Sync via engine process and verify mixer solo takes effect */
+    float buf[64 * 2];
+    mna_engine_process(&eng, buf, 64u);
+    MNA_ASSERT_TRUE(eng.mixer.strips[6].solo);
+
+    /* Render MIXER, verify idle redraw does NOT dirty, peak change DOES dirty */
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    mna_gfx_clear_dirty(&ui.gfx);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_FALSE(ui.gfx.dirty);
+
+    eng.mixer.peak[6] = 0.75f;
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+}
+
+MNA_TEST(test_glo_cycles_length_and_global_safe_while_playing)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    eng.test_tone_enabled = false;
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+
+    /* GLO (btn 27) cycles LENGTH <-> GLOBAL */
+    mna_ui_on_button(&ui, &eng, 27u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_LENGTH);
+    mna_ui_on_button(&ui, &eng, 27u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_GLOBAL);
+    mna_ui_on_button(&ui, &eng, 27u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_LENGTH);
+
+    /* K1 selects track 0..5 */
+    ui.selected_track = 0u;
+    mna_ui_on_encoder(&ui, &eng, 0u, 1);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 1);
+
+    /* K2 steps presets {4, 8, 12, 16, 24, 32} */
+    mna_track_t *t1 = &eng.project.banks[0][0].tracks[1];
+    MNA_ASSERT_EQ_INT(t1->length, 16);
+    mna_ui_on_encoder(&ui, &eng, 1u, 1);
+    MNA_ASSERT_EQ_INT(t1->length, 24);
+    mna_ui_on_encoder(&ui, &eng, 1u, 1);
+    MNA_ASSERT_EQ_INT(t1->length, 32);
+    mna_ui_on_encoder(&ui, &eng, 1u, -1);
+    MNA_ASSERT_EQ_INT(t1->length, 24);
+
+    /* K3 fine-steps 1..32 */
+    mna_ui_on_encoder(&ui, &eng, 2u, -1);
+    MNA_ASSERT_EQ_INT(t1->length, 23);
+
+    /* K4 sets ALL 6 tracks to preset length at once */
+    mna_ui_on_encoder(&ui, &eng, 3u, -1);
+    uint8_t all_len = eng.project.banks[0][0].tracks[0].length;
+    for (uint32_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[t].length, all_len);
+    }
+
+    /* Safe wrap while playing when playhead > new length */
+    mna_seq_start(&eng.seq, &eng.project);
+    eng.seq.step_idx[1] = 15u;
+    ui.selected_track = 1u;
+    mna_ui_on_encoder(&ui, &eng, 1u, -5); /* clamp to preset 4 */
+    MNA_ASSERT_EQ_INT(t1->length, 4);
+    MNA_ASSERT_TRUE(eng.seq.step_idx[1] < 4u);
+
+    float buf[256 * 2];
+    for (int i = 0; i < 8; ++i) {
+        mna_engine_process(&eng, buf, 256u);
+        for (int j = 0; j < 512; ++j) {
+            MNA_ASSERT_TRUE(isfinite(buf[j]));
+        }
+    }
+
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+}
+
+MNA_TEST(test_seq_hold_random_and_arp_hold_variation)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+    ui.selected_track = 4u; /* ACID A */
+    ui.step_page = 0u;
+
+    /* SEQ hold generates new random ACID pattern and suppresses step_page toggle */
+    mna_ui_on_button(&ui, &eng, 31u, true);
+    mna_ui_service(&ui, &eng, 700u);
+    MNA_ASSERT_EQ_INT(strcmp(ui.toast_msg, "NEW RANDOM TRACK"), 0);
+    mna_ui_on_button(&ui, &eng, 31u, false);
+    MNA_ASSERT_EQ_INT(ui.step_page, 0);
+
+    mna_track_t snap1 = eng.project.banks[0][0].tracks[4];
+
+    /* Successive SEQ hold must generate a different pattern */
+    mna_ui_on_button(&ui, &eng, 31u, true);
+    mna_ui_service(&ui, &eng, 700u);
+    mna_ui_on_button(&ui, &eng, 31u, false);
+    mna_track_t snap2 = eng.project.banks[0][0].tracks[4];
+    MNA_ASSERT_TRUE(memcmp(snap1.steps, snap2.steps, sizeof(snap1.steps)) != 0);
+
+    /* SEQ hold on drum tracks (Kick & Hihats) generates active differing drum patterns */
+    ui.selected_track = 0u;
+    mna_ui_on_button(&ui, &eng, 31u, true);
+    mna_ui_service(&ui, &eng, 700u);
+    mna_ui_on_button(&ui, &eng, 31u, false);
+    mna_track_t k1 = eng.project.banks[0][0].tracks[0];
+    int k_active = 0;
+    for (int s = 0; s < 16; ++s) k_active += k1.steps[s].active;
+    MNA_ASSERT_TRUE(k_active >= 1);
+
+    ui.selected_track = 3u;
+    mna_ui_on_button(&ui, &eng, 31u, true);
+    mna_ui_service(&ui, &eng, 700u);
+    mna_ui_on_button(&ui, &eng, 31u, false);
+    int h_active = 0;
+    for (int s = 0; s < 16; ++s) h_active += eng.project.banks[0][0].tracks[3].steps[s].active;
+    MNA_ASSERT_TRUE(h_active >= 1);
+
+    /* Short SEQ toggles step_page on release */
+    mna_ui_on_button(&ui, &eng, 31u, true);
+    mna_ui_service(&ui, &eng, 100u);
+    mna_ui_on_button(&ui, &eng, 31u, false);
+    MNA_ASSERT_EQ_INT(ui.step_page, 1);
+
+    /* ARP hold mutates ~20-30% across all 6 tracks while preserving pattern identity */
+    mna_pattern_t before = eng.project.banks[0][0];
+    mna_ui_on_button(&ui, &eng, 30u, true);
+    mna_ui_service(&ui, &eng, 700u);
+    MNA_ASSERT_EQ_INT(strcmp(ui.toast_msg, "PATTERN VARIATION"), 0);
+    mna_ui_on_button(&ui, &eng, 30u, false);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_STEPS); /* short ARP suppressed */
+
+    int changed = 0;
+    int total = 0;
+    for (uint32_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        uint8_t len = before.tracks[t].length;
+        for (uint8_t s = 0u; s < len; ++s) {
+            total++;
+            if (memcmp(&before.tracks[t].steps[s], &eng.project.banks[0][0].tracks[t].steps[s], sizeof(mna_step_t)) != 0) {
+                changed++;
+            }
+        }
+    }
+    MNA_ASSERT_TRUE(changed >= 10 && changed <= (total * 45) / 100);
+
+    /* Short ARP opens MNA_PAGE_RAND on release */
+    mna_ui_on_button(&ui, &eng, 30u, true);
+    mna_ui_service(&ui, &eng, 100u);
+    mna_ui_on_button(&ui, &eng, 30u, false);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_RAND);
+
+    /* Toast expiry clears toast and triggers redraw */
+    mna_ui_toast(&ui, "TEST TOAST");
+    MNA_ASSERT_TRUE(ui.toast_ms > 0u);
+    ui.needs_full_redraw = false;
+    mna_ui_service(&ui, &eng, MNA_UI_TOAST_MS + 100u);
+    MNA_ASSERT_EQ_INT((int)ui.toast_ms, 0);
+    MNA_ASSERT_TRUE(ui.needs_full_redraw);
+
+    /* Live playhead & hold-bar dirty-rect updates on MNA_PAGE_STEPS */
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+    ui.step_page = 0u;
+    mna_seq_start(&eng.seq, &eng.project);
+    mna_ui_render(&ui, &eng);
+    mna_gfx_clear_dirty(&ui.gfx);
+    MNA_ASSERT_FALSE(ui.gfx.dirty);
+
+    /* Advance sequencer past one 16th note so playhead moves -> dirty rect updates */
+    float buf[256 * 2];
+    uint8_t prev_step = ui.last_play_step;
+    for (int i = 0; i < 40 && eng.seq.step_idx[ui.selected_track] == 0u; ++i) {
+        mna_engine_process(&eng, buf, 256u);
+    }
+    for (int i = 0; i < 40; ++i) {
+        mna_engine_process(&eng, buf, 256u);
+    }
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.last_play_step != prev_step);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    /* Hold progress bar dirties ONLY the bottom 4px strip (y = 236..240) */
+    mna_ui_on_button(&ui, &eng, 31u, true);
+    mna_ui_service(&ui, &eng, 200u);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    MNA_ASSERT_EQ_INT((int)ui.gfx.dy0, 236);
+    MNA_ASSERT_EQ_INT((int)ui.gfx.dy1, 240);
+    mna_ui_on_button(&ui, &eng, 31u, false);
+}
+
 int main(void)
 {
     MNA_RUN_TEST(test_physical_master_curve);
     MNA_RUN_TEST(test_live_groups);
     MNA_RUN_TEST(test_ui_dirty_rects_and_navigation);
+    MNA_RUN_TEST(test_project_size_and_rec_hold_clear_track);
+    MNA_RUN_TEST(test_oct_combo_clears_all_tracks_and_suppresses_short);
+    MNA_RUN_TEST(test_home_mixer_controls_and_meters);
+    MNA_RUN_TEST(test_glo_cycles_length_and_global_safe_while_playing);
+    MNA_RUN_TEST(test_seq_hold_random_and_arp_hold_variation);
     MNA_TEST_SUMMARY();
 }

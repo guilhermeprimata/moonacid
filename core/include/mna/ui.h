@@ -13,6 +13,8 @@ extern "C" {
 #define MNA_UI_H 240u
 
 #define MNA_SCREENSAVER_TIMEOUT_MS 20000u
+#define MNA_UI_HOLD_MS             700u
+#define MNA_UI_TOAST_MS            1400u
 
 typedef enum {
     MNA_PAGE_SPLASH = 0,
@@ -26,11 +28,12 @@ typedef enum {
     MNA_PAGE_GLOBAL,
     MNA_PAGE_ABOUT,
     MNA_PAGE_PERF,
+    MNA_PAGE_LENGTH,
     MNA_PAGE_SCREENSAVER,
     MNA_PAGE_COUNT
 } mna_ui_page_t;
 
-#define MNA_PAGE_NAV_END MNA_PAGE_PERF
+#define MNA_PAGE_NAV_END MNA_PAGE_LENGTH
 
 typedef struct {
     uint16_t *fb; /* 240 x 240 RGB565 */
@@ -51,11 +54,32 @@ typedef struct {
     uint8_t           perf_row; /* 0 volume, 1 reverb, 2 LPF, 3 sat, 4 delay */
     uint8_t           perf_mute, perf_solo; /* group bitsets */
     uint8_t           perf_slot;
+    uint8_t           length_preset_idx; /* 0..5 -> {4, 8, 12, 16, 24, 32} */
     bool              key_note_mode;  /* false = x0x steps, true = live acid keys */
     bool              needs_full_redraw;
     uint32_t          idle_ms;
     uint32_t          anim_frame;
     mna_acidgen_cfg_t acidgen_cfg;
+
+    /* Hold-action & combo state */
+    uint16_t          hold_btn;
+    uint32_t          hold_ms;
+    bool              hold_active;
+    bool              hold_fired;
+    bool              hold_bar_dirty;
+    bool              oct_plus_down;
+    bool              oct_minus_down;
+    bool              oct_combo_fired;
+
+    /* Timed toast overlay banner */
+    char              toast_msg[36];
+    uint32_t          toast_ms;
+
+    /* Fresh non-repeating seed nonce & dirty-rect animation caches */
+    uint32_t          rand_nonce;
+    uint8_t           last_play_step;
+    bool              last_playing;
+    uint8_t           last_meter_px[MNA_CH_COUNT];
 } mna_ui_t;
 
 /* GFX & Font */
@@ -74,7 +98,9 @@ void mna_gfx_draw_qr(mna_gfx_t *g, uint16_t x, uint16_t y, uint8_t scale, const 
 /* UI Controller */
 void mna_ui_init(mna_ui_t *ui, uint16_t *fb);
 void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page);
+void mna_ui_toast(mna_ui_t *ui, const char *msg);
 void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms);
+void mna_ui_service(mna_ui_t *ui, mna_engine_t *eng, uint32_t dt_ms);
 void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down);
 void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool down);
 void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t delta);

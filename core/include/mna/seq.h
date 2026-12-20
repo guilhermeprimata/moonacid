@@ -77,6 +77,10 @@ typedef struct {
 
 void mna_acidgen_generate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg);
 void mna_acidgen_mutate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg, uint8_t amount_pct);
+void mna_drumgen_generate(mna_track_t *trk, uint8_t drum_track_idx,
+                          uint8_t density_pct, uint8_t accent_pct, uint32_t seed);
+void mna_pattern_vary(mna_pattern_t *pat, const mna_acidgen_cfg_t *cfg,
+                      uint8_t amount_pct, uint32_t seed);
 
 /* Per-channel dosage randomization (0% = keep all, 50% = half/half blend, 100% = full new) */
 void mna_randmix_apply(mna_project_t *proj, const uint8_t ch_pct[MNA_CH_COUNT], uint32_t seed);

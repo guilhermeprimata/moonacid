@@ -77,6 +77,186 @@ void mna_acidgen_mutate(mna_track_t *trk, const mna_acidgen_cfg_t *cfg, uint8_t 
     }
 }
 
+void mna_drumgen_generate(mna_track_t *trk, uint8_t drum_track_idx,
+                          uint8_t density_pct, uint8_t accent_pct, uint32_t seed)
+{
+    if (!trk) return;
+    uint32_t rng = seed ? seed : 0xD00D1909u;
+    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+    uint8_t dens = (density_pct < 10u) ? 10u : (density_pct > 100u ? 100u : density_pct);
+    uint8_t acc  = (accent_pct > 100u) ? 100u : accent_pct;
+    bool ride_offbeat = (xorshift32(&rng) & 1u) != 0u;
+    uint8_t active_count = 0u;
+
+    for (uint8_t i = 0u; i < len; ++i) {
+        mna_step_t *st = &trk->steps[i];
+        uint32_t prob = 0u;
+        uint8_t open_hat = 0u;
+
+        if (drum_track_idx == 0u) { /* Kick: downbeat-weighted + syncopation */
+            uint8_t sub = (uint8_t)(i & 3u);
+            if (sub == 0u) {
+                prob = (uint32_t)dens + 22u;
+                if (prob > 98u) prob = 98u;
+            } else if (sub == 2u) {
+                prob = ((uint32_t)dens * 32u) / 100u;
+            } else if (sub == 3u) {
+                prob = ((uint32_t)dens * 24u) / 100u;
+            } else {
+                prob = ((uint32_t)dens * 10u) / 100u;
+            }
+        } else if (drum_track_idx == 1u) { /* Ride: rhythmic 8ths/offbeats */
+            uint8_t sub = (uint8_t)(i & 3u);
+            if ((!ride_offbeat && (sub == 0u || sub == 2u)) || (ride_offbeat && sub == 2u)) {
+                prob = ((uint32_t)dens * 88u) / 100u;
+            } else if (sub == 1u || sub == 3u) {
+                prob = ((uint32_t)dens * 28u) / 100u;
+            } else {
+                prob = ((uint32_t)dens * 35u) / 100u;
+            }
+        } else if (drum_track_idx == 2u) { /* Clap: backbeat-weighted (steps 4, 12, ...) */
+            uint8_t sub8 = (uint8_t)(i & 7u);
+            if (sub8 == 4u) {
+                prob = (uint32_t)dens + 25u;
+                if (prob > 96u) prob = 96u;
+            } else if (sub8 == 7u || sub8 == 6u) {
+                prob = ((uint32_t)dens * 22u) / 100u;
+            } else if (sub8 == 2u) {
+                prob = ((uint32_t)dens * 14u) / 100u;
+            } else {
+                prob = ((uint32_t)dens * 6u) / 100u;
+            }
+        } else { /* Hihats: offbeat open hats + choked 16ths */
+            uint8_t sub = (uint8_t)(i & 3u);
+            if (sub == 2u) {
+                prob = (uint32_t)dens + 20u;
+                if (prob > 96u) prob = 96u;
+                uint32_t open_p = 40u + ((uint32_t)acc / 3u);
+                if (open_p > 85u) open_p = 85u;
+                open_hat = ((xorshift32(&rng) % 100u) < open_p) ? 1u : 0u;
+            } else if (sub == 1u || sub == 3u) {
+                prob = ((uint32_t)dens * 68u) / 100u;
+                open_hat = ((xorshift32(&rng) % 100u) < 8u) ? 1u : 0u;
+            } else {
+                prob = ((uint32_t)dens * 48u) / 100u;
+                open_hat = 0u; /* closed on downbeat chokes open hat */
+            }
+        }
+
+        uint8_t act = ((xorshift32(&rng) % 100u) < prob) ? 1u : 0u;
+        st->active = act;
+        st->note = 36u;
+        st->accent = (act && (xorshift32(&rng) % 100u) < acc) ? 1u : 0u;
+        st->slide = 0u;
+        st->tie = 0u;
+        st->hat_open = act ? open_hat : 0u;
+        st->probability = 100u;
+        st->condition = MNA_COND_ALWAYS;
+        for (uint32_t k = 0u; k < MNA_MAX_PLOCKS; ++k) {
+            st->plocks[k].param_id = MNA_PLOCK_NONE;
+            st->plocks[k].value = 0u;
+        }
+        if (act) active_count++;
+    }
+
+    if (active_count == 0u && len > 0u) {
+        uint8_t anchor = (drum_track_idx == 2u && len > 4u) ? 4u
+                       : ((drum_track_idx == 3u && len > 2u) ? 2u : 0u);
+        trk->steps[anchor].active = 1u;
+        trk->steps[anchor].accent = 1u;
+        trk->steps[anchor].probability = 100u;
+    }
+}
+
+void mna_pattern_vary(mna_pattern_t *pat, const mna_acidgen_cfg_t *cfg,
+                      uint8_t amount_pct, uint32_t seed)
+{
+    if (!pat || !cfg) return;
+    uint32_t rng = seed ? seed : 0x56415259u;
+    uint8_t amt = (amount_pct < 5u) ? 5u : (amount_pct > 100u ? 100u : amount_pct);
+    uint32_t total_mutated = 0u;
+
+    for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        mna_track_t *trk = &pat->tracks[t];
+        uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+
+        for (uint8_t s = 0u; s < len; ++s) {
+            if ((xorshift32(&rng) % 100u) >= amt) continue;
+            mna_step_t *st = &trk->steps[s];
+            total_mutated++;
+
+            if (t >= 4u) { /* ACID A / ACID B */
+                uint32_t op = xorshift32(&rng) % 100u;
+                if (op < 35u) {
+                    uint8_t prev_note = st->note;
+                    uint8_t n = pick_scale_note(cfg, &rng, (s & 3u) == 0u);
+                    if (n == prev_note) {
+                        n = pick_scale_note(cfg, &rng, false);
+                    }
+                    st->note = n;
+                } else if (op < 60u) {
+                    if (st->active) {
+                        st->accent ^= 1u;
+                    } else {
+                        st->active = 1u;
+                        st->note = pick_scale_note(cfg, &rng, (s & 3u) == 0u);
+                        st->probability = 100u;
+                    }
+                } else if (op < 80u) {
+                    if (st->active) {
+                        st->slide ^= 1u;
+                    } else {
+                        st->active = 1u;
+                        st->note = pick_scale_note(cfg, &rng, false);
+                        st->probability = 100u;
+                    }
+                } else {
+                    st->active ^= 1u;
+                    if (st->active) {
+                        st->note = pick_scale_note(cfg, &rng, (s & 3u) == 0u);
+                        st->probability = 100u;
+                    } else {
+                        st->accent = 0u;
+                        st->slide = 0u;
+                    }
+                }
+            } else { /* Drum tracks: Kick=0, Ride=1, Clap=2, Hats=3 */
+                bool anchor = (t == 0u && s == 0u) || (t == 2u && (s == 4u || s == 12u));
+                if (anchor && st->active) {
+                    st->accent ^= 1u;
+                } else if (t == 3u && st->active) {
+                    uint32_t op = xorshift32(&rng) % 4u;
+                    if (op < 2u) st->hat_open ^= 1u;
+                    else if (op == 2u) st->accent ^= 1u;
+                    else { st->active = 0u; st->hat_open = 0u; st->accent = 0u; }
+                } else if (st->active) {
+                    if (xorshift32(&rng) & 1u) {
+                        st->accent ^= 1u;
+                    } else {
+                        st->active = 0u;
+                        st->accent = 0u;
+                    }
+                } else {
+                    st->active = 1u;
+                    st->probability = 100u;
+                    st->accent = ((xorshift32(&rng) % 100u) < cfg->accent_pct) ? 1u : 0u;
+                    if (t == 3u) {
+                        st->hat_open = ((xorshift32(&rng) % 100u) < 25u) ? 1u : 0u;
+                    }
+                }
+            }
+        }
+    }
+
+    if (total_mutated == 0u) {
+        mna_track_t *trk = &pat->tracks[4];
+        uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+        uint8_t idx = (uint8_t)(xorshift32(&rng) % len);
+        trk->steps[idx].accent ^= 1u;
+        trk->steps[idx].note = pick_scale_note(cfg, &rng, false);
+    }
+}
+
 static float rand_f01(uint32_t *rng)
 {
     return (float)(xorshift32(rng) & 0xFFFFu) / 65535.0f;
