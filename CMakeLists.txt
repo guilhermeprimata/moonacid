@@ -61,6 +61,7 @@ if (MNA_BUILD_TESTS AND NOT MNA_BUILD_WEB)
     mna_add_unit_test(test_seq     tests/unit/test_seq.c)
     mna_add_unit_test(test_ui      tests/unit/test_ui.c)
     mna_add_unit_test(test_storage tests/unit/test_storage.c)
+    mna_add_unit_test(test_engineering_suite tests/unit/test_engineering_suite.c)
 endif()
 
 # Offline tools
@@ -86,6 +87,14 @@ if (MNA_BUILD_TOOLS AND NOT MNA_BUILD_WEB)
     )
     target_link_libraries(sysex_tool PRIVATE mna_core)
     set_target_properties(sysex_tool PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
+    )
+
+    add_executable(mna_verify
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify_suite/mna_verify.c"
+    )
+    target_link_libraries(mna_verify PRIVATE mna_core)
+    set_target_properties(mna_verify PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools"
     )
 endif()

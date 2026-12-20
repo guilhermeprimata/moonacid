@@ -85,16 +85,27 @@ void mna_master_process(mna_master_t *m, float *l, float *r)
     xl *= m->master_gain;
     xr *= m->master_gain;
 
-    /* 4. Always-active Protection Limiter (<= 0 dBFS / 1.0f) */
+    /* 4. Always-active Protection Limiter + soft-knee ceiling (<= -0.13 dBFS / 0.985f) */
     float pk = fmaxf(fabsf(xl), fabsf(xr));
-    float lim_coeff = (pk > m->limiter_env) ? 0.5f : 0.002f;
+    float lim_coeff = (pk > m->limiter_env) ? 0.65f : 0.002f;
     m->limiter_env = mna_flush_denormal(m->limiter_env + (pk - m->limiter_env) * lim_coeff);
-    if (m->limiter_env > 0.95f) {
-        float g = 0.95f / m->limiter_env;
+    if (m->limiter_env > 0.92f) {
+        float g = 0.92f / m->limiter_env;
         xl *= g;
         xr *= g;
     }
+    /* Smooth rational soft-clipper above 0.90f prevents harsh digital hard-clipping transients */
+    if (fabsf(xl) > 0.90f) {
+        float sgn = (xl >= 0.0f) ? 1.0f : -1.0f;
+        float d = fabsf(xl) - 0.90f;
+        xl = sgn * (0.90f + (0.085f * d) / (0.085f + d));
+    }
+    if (fabsf(xr) > 0.90f) {
+        float sgn = (xr >= 0.0f) ? 1.0f : -1.0f;
+        float d = fabsf(xr) - 0.90f;
+        xr = sgn * (0.90f + (0.085f * d) / (0.085f + d));
+    }
 
-    *l = mna_clampf(xl, -1.0f, 1.0f);
-    *r = mna_clampf(xr, -1.0f, 1.0f);
+    *l = mna_clampf(xl, -0.985f, 0.985f);
+    *r = mna_clampf(xr, -0.985f, 0.985f);
 }

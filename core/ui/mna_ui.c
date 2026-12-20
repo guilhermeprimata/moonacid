@@ -588,6 +588,20 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
             ui->rand_mix_pct[ui->rand_cursor] = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
         }
         ui->needs_full_redraw = true;
+    } else if (ui->page == MNA_PAGE_GLOBAL) {
+        if (enc_id == 0u) {
+            int nm = ((int)eng->project.midi_clock_mode + (delta > 0 ? 1 : -1)) & 3;
+            eng->project.midi_clock_mode = (uint8_t)nm;
+        } else if (enc_id == 1u) {
+            int sw = (int)eng->project.global_swing + delta * 3;
+            eng->project.global_swing = (uint8_t)(sw < 0 ? 0 : (sw > 75 ? 75 : sw));
+        } else if (enc_id == 2u) {
+            float bpm = eng->project.bpm + (float)(delta > 0 ? 1 : -1);
+            eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
+            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+            mna_engine_post_cmd(eng, &cmd);
+        }
+        ui->needs_full_redraw = true;
     }
 }
 
@@ -776,9 +790,9 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
             }
         }
         mna_gfx_draw_rect(g, 8u, 148u, 224u, 78u, C_CYAN);
-        mna_gfx_draw_text(g, 14u, 156u, "G:MUTATE  H:NEW  D:808/909", C_TXT, C_BG, 1u);
-        mna_gfx_draw_text(g, 14u, 176u, "Q/W:CUTOFF   A/S:DJ FILTER", C_CYAN, C_BG, 1u);
-        mna_gfx_draw_text(g, 14u, 198u, "20S IDLE -> REALTIME SCOPE", C_PURPLE, C_BG, 1u);
+        mna_gfx_draw_text(g, 14u, 156u, "EDIT:GEN  ARP:RAND  SEL:VOX", C_TXT, C_BG, 1u);
+        mna_gfx_draw_text(g, 14u, 176u, "K5:CUTOFF K6:DJFLT K7:PAGE", C_CYAN, C_BG, 1u);
+        mna_gfx_draw_text(g, 14u, 198u, "FX:LIVE  PLAY:RUN  REC:NOTE", C_PURPLE, C_BG, 1u);
     } else if (ui->page == MNA_PAGE_VOICE) {
         if (ui->selected_track >= 4u) {
             int ai = ui->selected_track - 4;
@@ -808,7 +822,7 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
                      (int)(eng->project.acid_params[ai].env_mod * 100.0f),
                      (int)(eng->project.acid_params[ai].overdrive * 100.0f));
             mna_gfx_draw_text(g, 14u, 146u, buf, C_MAGENTA, C_BG, 1u);
-            mna_gfx_draw_text(g, 14u, 174u, "J / ENC0: SWITCH SAW/SQR", C_ACID, C_BG, 1u);
+            mna_gfx_draw_text(g, 14u, 174u, "K1 / SEL: SWITCH SAW/SQR", C_ACID, C_BG, 1u);
             mna_gfx_draw_text(g, 14u, 194u, eng->project.acid_params[ai].filter_18db ? "FILTER: 18DB DIODE" : "FILTER: 24DB DIODE", C_MUTED, C_BG, 1u);
         } else {
             const char *st_str = "808-STYLE";
@@ -916,8 +930,18 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_fill_rect(g, 10u, 214u, 220u, 18u, C_MAGENTA);
         mna_gfx_draw_text(g, 42u, 219u, "KEY 9: APPLY RAND MIX", C_TXT, C_MAGENTA, 1u);
     } else if (ui->page == MNA_PAGE_GLOBAL) {
-        mna_gfx_draw_text(g, 12u, 44u, "GLOBAL & MIDI CLOCK", C_CYAN, C_BG, 1u);
-        mna_gfx_draw_text(g, 12u, 68u, "X0X-STYLE SEQUENCER", C_ACID, C_BG, 1u);
+        static const char *k_clk_modes[4] = {"INT", "OUT USB", "IN USB", "IN TRS"};
+        char gbuf[40];
+        mna_gfx_draw_text(g, 8u, 32u, "GLOBAL // MIDI & DIAG", C_CYAN, C_BG, 1u);
+        snprintf(gbuf, sizeof(gbuf), "K1 CLK:%s  K2 SWG:%u%%",
+                 k_clk_modes[eng->project.midi_clock_mode & 3u],
+                 (unsigned)eng->project.global_swing);
+        mna_gfx_draw_text(g, 8u, 52u, gbuf, C_ACID, C_BG, 1u);
+        snprintf(gbuf, sizeof(gbuf), "MIDI RX:%u TX:%u DRP:%u",
+                 (unsigned)eng->midi_rx.rx_msgs,
+                 (unsigned)eng->midi_tx_bytes,
+                 (unsigned)eng->midi_tx_drops);
+        mna_gfx_draw_text(g, 8u, 70u, gbuf, C_TXT, C_BG, 1u);
     } else if (ui->page == MNA_PAGE_PERF) {
         for (unsigned slot = 0; slot < 4u; ++slot) {
             uint16_t x = (uint16_t)(2u + slot * 60u);

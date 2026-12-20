@@ -10,7 +10,17 @@
 extern "C" {
 #endif
 
-#define MNA_SAVE_MAGIC 0x43414E4Du /* 'MNAC' */
+#define MNA_SAVE_MAGIC         0x43414E4Du /* 'MNAC' */
+#define MNA_FOREIGN_MAGIC_LOFI 0x49464C4Du /* 'MLFI' (MoonLoFi) */
+#define MNA_FOREIGN_MAGIC_DRUM 0x4D52444Du /* 'MDRM' (MoonDrum) */
+
+typedef enum {
+    MNA_STORE_OK = 0,
+    MNA_STORE_ERR_INVALID,
+    MNA_STORE_ERR_FOREIGN,
+    MNA_STORE_ERR_IO,
+    MNA_STORE_ERR_VERIFY
+} mna_storage_result_t;
 
 typedef struct {
     uint32_t magic;
@@ -29,7 +39,9 @@ typedef struct {
 } mna_storage_io_t;
 
 uint32_t mna_crc32(const void *data, size_t len);
+bool     mna_storage_is_foreign_magic(uint32_t magic);
 
+mna_storage_result_t mna_storage_save_ex(const mna_storage_io_t *io, const mna_project_t *proj);
 bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj);
 bool mna_storage_load(const mna_storage_io_t *io, mna_project_t *out_proj, uint32_t *out_active_slot);
 

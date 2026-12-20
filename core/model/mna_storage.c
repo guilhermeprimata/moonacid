@@ -51,9 +51,24 @@ bool mna_storage_load(const mna_storage_io_t *io, mna_project_t *out_proj, uint3
     return found;
 }
 
-bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj)
+bool mna_storage_is_foreign_magic(uint32_t magic)
 {
-    if (!io || !proj || !io->erase_slot || !io->write || io->slot_count < 2u) return false;
+    return magic == MNA_FOREIGN_MAGIC_LOFI || magic == MNA_FOREIGN_MAGIC_DRUM;
+}
+
+static bool slot_has_foreign_magic(const mna_storage_io_t *io, uint32_t slot)
+{
+    if (!io || !io->read || slot >= io->slot_count) return false;
+    uint32_t magic = 0u;
+    if (!io->read(slot, 0u, &magic, sizeof(magic))) return false;
+    return mna_storage_is_foreign_magic(magic);
+}
+
+mna_storage_result_t mna_storage_save_ex(const mna_storage_io_t *io, const mna_project_t *proj)
+{
+    if (!io || !proj || !io->erase_slot || !io->write || io->slot_count < 2u) {
+        return MNA_STORE_ERR_INVALID;
+    }
 
     uint32_t active_slot = 0u;
     uint32_t next_gen = 1u;
@@ -79,11 +94,16 @@ bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj)
         target_slot = 0u;
     }
 
-    if (!io->erase_slot(target_slot)) return false;
+    /* Foreign-project safety guard: never erase another instrument's partition/slot. */
+    if (slot_has_foreign_magic(io, target_slot)) {
+        return MNA_STORE_ERR_FOREIGN;
+    }
+
+    if (!io->erase_slot(target_slot)) return MNA_STORE_ERR_IO;
 
     /* Write payload first, then commit header last (atomic A/B commit) */
     if (!io->write(target_slot, (uint32_t)sizeof(mna_save_header_t), proj, sizeof(*proj))) {
-        return false;
+        return MNA_STORE_ERR_IO;
     }
 
     mna_save_header_t new_hdr;
@@ -95,8 +115,13 @@ bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj)
     new_hdr.crc32 = mna_crc32(proj, sizeof(*proj));
 
     if (!io->write(target_slot, 0u, &new_hdr, sizeof(new_hdr))) {
-        return false;
+        return MNA_STORE_ERR_IO;
     }
 
-    return validate_slot(io, target_slot, NULL, &s_storage_tmp);
+    return validate_slot(io, target_slot, NULL, &s_storage_tmp) ? MNA_STORE_OK : MNA_STORE_ERR_VERIFY;
+}
+
+bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj)
+{
+    return mna_storage_save_ex(io, proj) == MNA_STORE_OK;
 }

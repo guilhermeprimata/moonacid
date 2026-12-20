@@ -59,12 +59,192 @@ void mna_engine_init(mna_engine_t *eng, uint32_t sample_rate)
 
     mna_spsc_init(&eng->cmd_queue, eng->cmd_storage,
                   (uint32_t)sizeof(mna_cmd_t), MNA_CMD_QUEUE_CAP);
+    mna_spsc_init(&eng->midi_tx_queue, eng->midi_tx_storage,
+                  1u, MNA_MIDI_TX_QUEUE_CAP);
+    eng->midi_rx.active_note[0] = 0xFFu;
+    eng->midi_rx.active_note[1] = 0xFFu;
+}
+
+static void midi_tx_push_byte(mna_engine_t *eng, uint8_t b)
+{
+    if (!mna_spsc_push(&eng->midi_tx_queue, &b)) {
+        eng->midi_tx_drops++;
+    } else {
+        eng->midi_tx_bytes++;
+    }
 }
 
 bool mna_engine_post_cmd(mna_engine_t *eng, const mna_cmd_t *cmd)
 {
     if (!eng || !cmd) return false;
-    return mna_spsc_push(&eng->cmd_queue, cmd);
+    if (!mna_spsc_push(&eng->cmd_queue, cmd)) {
+        eng->cmd_drops++;
+        return false;
+    }
+    return true;
+}
+
+bool mna_engine_post_midi_byte(mna_engine_t *eng, uint8_t byte)
+{
+    mna_cmd_t cmd = { .type = MNA_CMD_MIDI_BYTE, .fval = 0.0f, .uval = (uint32_t)byte };
+    return mna_engine_post_cmd(eng, &cmd);
+}
+
+bool mna_engine_post_midi_panic(mna_engine_t *eng)
+{
+    mna_cmd_t cmd = { .type = MNA_CMD_MIDI_PANIC, .fval = 0.0f, .uval = 0u };
+    return mna_engine_post_cmd(eng, &cmd);
+}
+
+size_t mna_engine_pop_midi_tx(mna_engine_t *eng, uint8_t *dst, size_t max_len)
+{
+    if (!eng || !dst || max_len == 0u) return 0u;
+    size_t n = 0u;
+    while (n < max_len && mna_spsc_pop(&eng->midi_tx_queue, &dst[n])) {
+        n++;
+    }
+    return n;
+}
+
+void mna_engine_midi_panic(mna_engine_t *eng)
+{
+    if (!eng) return;
+    mna_acid_note_off(&eng->acid[0]);
+    mna_acid_note_off(&eng->acid[1]);
+    eng->midi_rx.active_note[0] = 0xFFu;
+    eng->midi_rx.active_note[1] = 0xFFu;
+}
+
+static void on_seq_step(int track_idx, const mna_step_t *st, bool gate_on, void *user);
+
+static void handle_midi_channel_msg(mna_engine_t *eng, uint8_t status, uint8_t d0, uint8_t d1)
+{
+    uint8_t type = (uint8_t)(status & 0xF0u);
+    uint8_t ch   = (uint8_t)(status & 0x0Fu);
+    eng->midi_rx.rx_msgs++;
+
+    if (type == 0x90u && d1 == 0u) {
+        type = 0x80u; /* MIDI Note On with velocity 0 == Note Off */
+    }
+
+    if (type == 0x90u) {
+        eng->test_tone_enabled = false;
+        bool accent = (d1 >= 100u);
+        if (ch == 0u || ch == 1u) {
+            bool slide = (eng->midi_rx.active_note[ch] != 0xFFu);
+            eng->midi_rx.active_note[ch] = d0;
+            mna_acid_note_on(&eng->acid[ch], d0, accent, slide);
+        } else if (ch == 9u) { /* GM drum channel 10 */
+            if (d0 == 35u || d0 == 36u) mna_kick_trigger(&eng->drums.kick, accent);
+            else if (d0 == 38u || d0 == 39u || d0 == 40u) mna_clap_trigger(&eng->drums.clap, accent);
+            else if (d0 == 42u || d0 == 44u) mna_hihats_trigger(&eng->drums.hihats, false, accent);
+            else if (d0 == 46u) mna_hihats_trigger(&eng->drums.hihats, true, accent);
+            else if (d0 == 51u || d0 == 53u || d0 == 49u) mna_ride_trigger(&eng->drums.ride, accent);
+        }
+    } else if (type == 0x80u) {
+        if (ch == 0u || ch == 1u) {
+            if (eng->midi_rx.active_note[ch] == d0 || eng->midi_rx.active_note[ch] == 0xFFu) {
+                eng->midi_rx.active_note[ch] = 0xFFu;
+                mna_acid_note_off(&eng->acid[ch]);
+            }
+        }
+    } else if (type == 0xB0u) {
+        if (d0 == 120u || d0 == 123u) {
+            /* CC 120 All Sound Off / CC 123 All Notes Off */
+            mna_engine_midi_panic(eng);
+        } else if ((ch == 0u || ch == 1u) && (d0 == 1u || d0 == 74u)) {
+            float norm = (float)d1 / 127.0f;
+            float hz = 40.0f * powf(300.0f, norm);
+            eng->project.acid_params[ch].cutoff_hz = hz;
+            mna_smooth_set_target(&eng->acid[ch].sm_cutoff, hz);
+        } else if ((ch == 0u || ch == 1u) && d0 == 71u) {
+            float norm = (float)d1 / 127.0f;
+            eng->project.acid_params[ch].resonance = norm;
+            mna_smooth_set_target(&eng->acid[ch].sm_reso, norm);
+        }
+    }
+}
+
+void mna_engine_handle_midi_byte(mna_engine_t *eng, uint8_t byte)
+{
+    if (!eng) return;
+    mna_midi_rx_t *rx = &eng->midi_rx;
+    rx->rx_bytes++;
+
+    /* System Realtime (0xF8..0xFF) can be interleaved anywhere without altering running status */
+    if (byte >= 0xF8u) {
+        if (byte == 0xFAu) { /* Start */
+            eng->test_tone_enabled = false;
+            mna_seq_start(&eng->seq, &eng->project);
+            eng->seq.ext_tick_counter = 0u;
+            eng->midi_clk_phase = 0u;
+            rx->rx_msgs++;
+        } else if (byte == 0xFBu) { /* Continue */
+            eng->test_tone_enabled = false;
+            eng->seq.playing = true;
+            rx->rx_msgs++;
+        } else if (byte == 0xFCu) { /* Stop */
+            mna_seq_stop(&eng->seq);
+            mna_engine_midi_panic(eng);
+            rx->rx_msgs++;
+        } else if (byte == 0xF8u) { /* Clock (24 PPQN = 6 ticks per 16th) */
+            eng->seq.ext_tick_counter++;
+            rx->rx_msgs++;
+            if (eng->project.midi_clock_mode >= 2u && eng->seq.playing) {
+                if ((eng->seq.ext_tick_counter % 6u) == 1u) {
+                    eng->seq.sample_in_step = eng->seq.samples_per_16th;
+                    mna_seq_advance(&eng->seq, &eng->project, 1u, on_seq_step, eng);
+                }
+            }
+        }
+        return;
+    }
+
+    if (byte == 0xF0u) {
+        if (rx->in_sysex) rx->sysex_aborts++;
+        rx->in_sysex = true;
+        rx->running_status = 0u;
+        rx->data_len = 0u;
+        rx->expected_len = 0u;
+        return;
+    }
+    if (byte == 0xF7u) {
+        rx->in_sysex = false;
+        rx->data_len = 0u;
+        return;
+    }
+
+    if (byte & 0x80u) {
+        /* Any non-realtime status byte aborts a truncated SysEx cleanly */
+        if (rx->in_sysex) {
+            rx->in_sysex = false;
+            rx->sysex_aborts++;
+        }
+        if (byte < 0xF0u) {
+            rx->running_status = byte;
+            uint8_t hi = (uint8_t)(byte & 0xF0u);
+            rx->expected_len = (hi == 0xC0u || hi == 0xD0u) ? 1u : 2u;
+            rx->data_len = 0u;
+        } else {
+            /* System common 0xF1..0xF6 clears running status */
+            rx->running_status = 0u;
+            rx->expected_len = (byte == 0xF2u) ? 2u : ((byte == 0xF1u || byte == 0xF3u) ? 1u : 0u);
+            rx->data_len = 0u;
+        }
+        return;
+    }
+
+    /* Data byte (0x00..0x7F) */
+    if (rx->in_sysex) return;
+    if (rx->running_status == 0u || rx->expected_len == 0u) return;
+
+    rx->data[rx->data_len++] = byte;
+    if (rx->data_len >= rx->expected_len) {
+        uint8_t d0 = rx->data[0];
+        uint8_t d1 = (rx->expected_len >= 2u) ? rx->data[1] : 0u;
+        rx->data_len = 0u;
+        handle_midi_channel_msg(eng, rx->running_status, d0, d1);
+    }
 }
 
 static void mna_engine_apply_cmd(mna_engine_t *eng, const mna_cmd_t *cmd)
@@ -81,14 +261,28 @@ static void mna_engine_apply_cmd(mna_engine_t *eng, const mna_cmd_t *cmd)
     case MNA_CMD_SEQ_START:
         eng->test_tone_enabled = false;
         mna_seq_start(&eng->seq, &eng->project);
+        eng->midi_clk_phase = 0u;
+        if (eng->project.midi_clock_mode == 1u) {
+            midi_tx_push_byte(eng, 0xFAu);
+            midi_tx_push_byte(eng, 0xF8u);
+            eng->seq.midi_ticks_sent = 1u;
+        }
         break;
     case MNA_CMD_SEQ_STOP:
         mna_seq_stop(&eng->seq);
-        mna_acid_note_off(&eng->acid[0]);
-        mna_acid_note_off(&eng->acid[1]);
+        mna_engine_midi_panic(eng);
+        if (eng->project.midi_clock_mode == 1u) {
+            midi_tx_push_byte(eng, 0xFCu);
+        }
         break;
     case MNA_CMD_SYNC_PROJECT:
         mna_engine_sync_params(eng);
+        break;
+    case MNA_CMD_MIDI_BYTE:
+        mna_engine_handle_midi_byte(eng, (uint8_t)(cmd->uval & 0xFFu));
+        break;
+    case MNA_CMD_MIDI_PANIC:
+        mna_engine_midi_panic(eng);
         break;
     default:
         break;
@@ -175,8 +369,25 @@ void mna_engine_process(mna_engine_t *eng, float *out_lr, uint32_t frames)
     }
 
     /* Sample-accurate sequencer + full 6-voice + 8-channel mixer render */
+    uint32_t bpm_q8 = (uint32_t)(eng->project.bpm * 256.0f + 0.5f);
+    if (bpm_q8 < 40u * 256u) bpm_q8 = 40u * 256u;
+    /* 24 PPQN: 24 ticks per beat = (bpm / 60) * 24 ticks/sec = (bpm * 2) / 5 ticks/sec.
+     * In fixed-point Q8: threshold = sample_rate * 5 * 256; increment per frame = bpm_q8 * 2. */
+    const uint32_t clk_thresh = eng->sample_rate * 1280u;
+    const uint32_t clk_inc    = bpm_q8 * 2u;
+
     for (uint32_t i = 0; i < frames; ++i) {
-        mna_seq_advance(&eng->seq, &eng->project, 1u, on_seq_step, eng);
+        if (eng->project.midi_clock_mode < 2u) {
+            mna_seq_advance(&eng->seq, &eng->project, 1u, on_seq_step, eng);
+        }
+        if (eng->seq.playing && eng->project.midi_clock_mode == 1u) {
+            eng->midi_clk_phase += clk_inc;
+            while (eng->midi_clk_phase >= clk_thresh) {
+                eng->midi_clk_phase -= clk_thresh;
+                midi_tx_push_byte(eng, 0xF8u);
+                eng->seq.midi_ticks_sent++;
+            }
+        }
 
         float k = mna_kick_tick(&eng->drums.kick);
         float r = mna_ride_tick(&eng->drums.ride);

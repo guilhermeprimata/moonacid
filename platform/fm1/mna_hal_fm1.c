@@ -24,6 +24,7 @@ static uint32_t          g_jedec_id = 0u;
 #include "fm1_lcd.h"
 #include "fm1_audio.h"
 #include "fm1_flash.h"
+#include "fm1_uart.h"
 #include "libc.c"
 #include "usb.c"
 #include "ota.c"
@@ -68,9 +69,19 @@ unsigned mna_fm1_master_raw(void){return g_master_raw;}
 unsigned mna_fm1_master_pct(void){return (unsigned)(g_master_target*100.0f+0.5f);}
 
 static uint32_t g_audio_late;
-static uint8_t g_cpu_peak;
+static uint32_t g_audio_blocks;
+static uint32_t g_tick_hist[64];
+static uint32_t g_prev_isr_t0;
+static uint32_t g_isr_gap_max;
+static uint8_t  g_cpu_peak;
+static uint8_t  g_dsp_peak;
+static uint8_t  g_conv_peak;
+static uint32_t g_midi_tx_drops;
+static uint32_t g_midi_rx_drops;
 static uint32_t g_prev_notes, g_key_up_pend;
 static uint16_t g_fb[MNA_DISP_W * MNA_DISP_H];
+static volatile uint8_t g_trs_ring[256] __attribute__((aligned(16)));
+static uint32_t g_trs_r = 0u, g_trs_w = 0u;
 
 static mna_audio_cb_t    g_audio_cb = NULL;
 static void             *g_audio_user = NULL;
@@ -81,6 +92,7 @@ static uint8_t           g_flash_ok = 0u;
 static uint8_t           g_boots_ok = 0u;
 static volatile uint8_t  g_audio_muted = 0u;
 static uint32_t          g_btn_pend = 0u;
+static uint32_t          g_btn_up_pend = 0u;
 static uint32_t          g_key_pend = 0u;
 
 /* Non-static volatile in .noinit (same contract as fm1_crash in fm1_irq.h):
@@ -222,7 +234,13 @@ void fm1_alnk0_irq(void)
         int32_t *dst = g_dma_buf + half * FM1_HALF_WORDS;
         if (g_audio_cb && !g_audio_muted) {
             uint32_t t0 = fm1_ticks();
+            if (g_prev_isr_t0 != 0u) {
+                uint32_t gap = t0 - g_prev_isr_t0;
+                if (gap > g_isr_gap_max) g_isr_gap_max = gap;
+            }
+            g_prev_isr_t0 = t0;
             g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES / 2u, g_audio_user);
+            uint32_t t_dsp = fm1_ticks();
             /* Apply the physical MASTER after all synths, FX and limiting.
              * One ramp per block prevents zipper noise and preserves -18 dBFS. */
             const float target=g_master_target;
@@ -243,11 +261,22 @@ void fm1_alnk0_irq(void)
             }
             g_master_current=target;
             fm1_audio_ack_half();
-            uint32_t dt = fm1_ticks() - t0;
-            /* Physical period of 128 frames @ 44117.647 Hz is 69,632 ticks of 24 MHz TIMER4 */
+            uint32_t t_end = fm1_ticks();
+            uint32_t dt = t_end - t0;
+            uint32_t dt_dsp = t_dsp - t0;
+            uint32_t dt_conv = t_end - t_dsp;
+            /* Physical period of 256 frames @ 44117.647 Hz is 139,264 ticks of 24 MHz TIMER4 */
             uint32_t pct = dt >= 3u*FM1_PERIOD_TICKS ? 255u : (dt * 100u) / FM1_PERIOD_TICKS;
+            uint32_t pct_dsp = dt_dsp >= 3u*FM1_PERIOD_TICKS ? 255u : (dt_dsp * 100u) / FM1_PERIOD_TICKS;
+            uint32_t pct_conv = dt_conv >= 3u*FM1_PERIOD_TICKS ? 255u : (dt_conv * 100u) / FM1_PERIOD_TICKS;
+            uint32_t bin = (dt * 32u) / FM1_PERIOD_TICKS;
+            if (bin > 63u) bin = 63u;
+            g_tick_hist[bin]++;
+            g_audio_blocks++;
             if (dt >= FM1_PERIOD_TICKS) ++g_audio_late;
             if (pct > g_cpu_peak) g_cpu_peak = (uint8_t)(pct > 255u ? 255u : pct);
+            if (pct_dsp > g_dsp_peak) g_dsp_peak = (uint8_t)(pct_dsp > 255u ? 255u : pct_dsp);
+            if (pct_conv > g_conv_peak) g_conv_peak = (uint8_t)(pct_conv > 255u ? 255u : pct_conv);
             g_cpu_load = (uint8_t)(pct > 255u ? 255u : pct);
             return;
         } else {
@@ -315,6 +344,7 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
 
     uint32_t released = 0u;
     g_btn_pend |= fm1_input_edges(&released);
+    g_btn_up_pend |= released;
     if (g_btn_pend) {
         for (uint16_t b = 0u; b < 14u; ++b) {
             if (g_btn_pend & (1u << b)) {
@@ -327,6 +357,19 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
             }
         }
         g_btn_pend = 0u;
+    }
+    if (g_btn_up_pend) {
+        for (uint16_t b = 0u; b < 14u; ++b) {
+            if (g_btn_up_pend & (1u << b)) {
+                g_btn_up_pend &= ~(1u << b);
+                out_evt->type = MNA_EVT_BTN_UP;
+                out_evt->code = k_fm1_btn_map[b];
+                out_evt->value = 0;
+                out_evt->time_us = mna_hal_time_us();
+                return true;
+            }
+        }
+        g_btn_up_pend = 0u;
     }
 
     uint32_t notes = fm1_in.notes;
@@ -389,7 +432,40 @@ void mna_hal_led_set(uint16_t id,uint8_t r,uint8_t g,uint8_t b)
     mna_fm1_led_level(id,(r||g||b)?3u:0u);
 }
 uint32_t mna_fm1_audio_late(void) { return g_audio_late; }
-uint8_t mna_fm1_cpu_peak(void) { return g_cpu_peak; }
+uint8_t  mna_fm1_cpu_peak(void) { return g_cpu_peak; }
+uint8_t  mna_fm1_dsp_peak(void) { return g_dsp_peak; }
+uint8_t  mna_fm1_conv_peak(void) { return g_conv_peak; }
+uint32_t mna_fm1_midi_tx_drops(void) { return g_midi_tx_drops; }
+uint32_t mna_fm1_midi_rx_drops(void) { return g_midi_rx_drops; }
+uint32_t mna_fm1_isr_gap_max_us(void) { return g_isr_gap_max / 24u; }
+uint8_t  mna_fm1_cpu_pctl(uint32_t num, uint32_t den)
+{
+    uint32_t total = g_audio_blocks;
+    if (total == 0u || den == 0u) return 0u;
+    uint32_t target = (total * num + den - 1u) / den;
+    if (target == 0u) target = 1u;
+    uint32_t acc = 0u;
+    for (uint32_t b = 0u; b < 64u; ++b) {
+        acc += g_tick_hist[b];
+        if (acc >= target) {
+            uint32_t pct = ((b + 1u) * 100u + 16u) / 32u;
+            return (uint8_t)(pct > 255u ? 255u : pct);
+        }
+    }
+    return g_cpu_peak;
+}
+bool mna_fm1_midi_consume_panic(void)
+{
+    bool panic = false;
+    if (midi_usb_lost) { midi_usb_lost = 0u; panic = true; }
+    if (midi_in_overflow) {
+        midi_in_overflow = 0u;
+        mi_r = mi_w;
+        g_midi_rx_drops++;
+        panic = true;
+    }
+    return panic;
+}
 
 /* --- HAL Display --- */
 uint16_t *mna_hal_display_framebuffer(void)
@@ -418,22 +494,127 @@ void mna_hal_display_flush_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
     }
 }
 
-/* --- HAL MIDI --- */
+/* --- HAL MIDI (USB-MIDI TX/RX via usb.c + TRS-MIDI IN via UART1 PH8) --- */
 bool mna_hal_midi_send(mna_midi_port_t port, const uint8_t *data, size_t len)
 {
-    (void)port; (void)data; (void)len;
+    if (!data || len == 0u) return false;
+    if (port == MNA_MIDI_TRS) {
+        /* FM-1 felucca-bsp wires UART1 PH8 as TRS MIDI IN only; no TRS TX hardware path */
+        return false;
+    }
+    if (!usb_midi_out_ready()) {
+        g_midi_tx_drops++;
+        return false;
+    }
+    /* Pack raw MIDI bytes into 32-bit USB-MIDI CIN event packets */
+    if (data[0] == 0xF0u) {
+        size_t i = 0u;
+        while (i < len) {
+            size_t rem = len - i;
+            uint32_t pkt = 0u;
+            if (rem > 3u) {
+                pkt = 4u | ((uint32_t)data[i] << 8) | ((uint32_t)data[i + 1u] << 16) | ((uint32_t)data[i + 2u] << 24);
+                i += 3u;
+            } else if (rem == 3u) {
+                pkt = 7u | ((uint32_t)data[i] << 8) | ((uint32_t)data[i + 1u] << 16) | ((uint32_t)data[i + 2u] << 24);
+                i += 3u;
+            } else if (rem == 2u) {
+                pkt = 6u | ((uint32_t)data[i] << 8) | ((uint32_t)data[i + 1u] << 16);
+                i += 2u;
+            } else {
+                pkt = 5u | ((uint32_t)data[i] << 8);
+                i += 1u;
+            }
+            if (!midi_out_try(pkt)) {
+                g_midi_tx_drops++;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    size_t i = 0u;
+    while (i < len) {
+        uint8_t st = data[i];
+        uint32_t pkt = 0u;
+        if (st >= 0xF8u) {
+            pkt = 0xFu | ((uint32_t)st << 8);
+            i += 1u;
+        } else if (st >= 0x80u && st < 0xF0u) {
+            uint8_t cin = (uint8_t)(st >> 4);
+            size_t msg_len = (cin == 0xCu || cin == 0xDu) ? 2u : 3u;
+            if (i + msg_len > len) return false;
+            pkt = (uint32_t)cin | ((uint32_t)st << 8) | ((uint32_t)data[i + 1u] << 16);
+            if (msg_len == 3u) pkt |= ((uint32_t)data[i + 2u] << 24);
+            i += msg_len;
+        } else {
+            return false;
+        }
+        if (!midi_out_try(pkt)) {
+            g_midi_tx_drops++;
+            return false;
+        }
+    }
     return true;
 }
 
 size_t mna_hal_midi_recv(mna_midi_port_t port, uint8_t *buf, size_t max_len)
 {
-    (void)port; (void)buf; (void)max_len;
+    if (!buf || max_len == 0u) return 0u;
+    size_t out = 0u;
+    if (port == MNA_MIDI_USB) {
+        while (mi_r != mi_w) {
+            uint32_t pkt = midi_in_q[mi_r % MQ];
+            uint32_t cin = pkt & 0x0Fu;
+            size_t need = 0u;
+            if (cin == 0xFu) need = 1u;
+            else if (cin == 0xCu || cin == 0xDu) need = 2u;
+            else if (cin >= 8u && cin <= 0xEu) need = 3u;
+            if (need == 0u) {
+                mi_r++;
+                continue;
+            }
+            if (out + need > max_len) break;
+            buf[out++] = (uint8_t)((pkt >> 8) & 0xFFu);
+            if (need >= 2u) buf[out++] = (uint8_t)((pkt >> 16) & 0xFFu);
+            if (need >= 3u) buf[out++] = (uint8_t)((pkt >> 24) & 0xFFu);
+            RING_PUBLISH();
+            mi_r++;
+        }
+        return out;
+    }
+    if (port == MNA_MIDI_TRS) {
+        uint32_t got = fm1_uart1_rx_take();
+        g_trs_w += got;
+        if (g_trs_w - g_trs_r > sizeof(g_trs_ring)) {
+            g_midi_rx_drops += (g_trs_w - g_trs_r) - (uint32_t)sizeof(g_trs_ring);
+            g_trs_r = g_trs_w - (uint32_t)sizeof(g_trs_ring);
+        }
+        while (g_trs_r != g_trs_w && out < max_len) {
+            buf[out++] = g_trs_ring[g_trs_r & (sizeof(g_trs_ring) - 1u)];
+            g_trs_r++;
+        }
+        return out;
+    }
     return 0u;
 }
 
-/* --- HAL Flash Storage (inside FL_DATA [0x97000, 0xE0000)) --- */
-#define FM1_SLOT_BASE 0x0A0000u
-#define FM1_SLOT_SIZE (64u * 1024u)
+/* --- HAL Flash Storage (isolated MoonAcid partition inside FL_DATA [0x97000, 0xE0000)) ---
+ * Non-overlapping family layout:
+ *   MoonAcid (FM-1_701, 'MNAC'): 0x097000..0x0B1000 (2 x 52 KiB = 104 KiB)
+ *   MoonLoFi (FM-1_702, 'MLOF'): 0x0B1000..0x0C3000 (2 x 36 KiB =  72 KiB)
+ *   MoonDrum (FM-1_703, 'MDRM'): 0x0C3000..0x0D7000 (2 x 40 KiB =  80 KiB)
+ *   Spare FL_DATA:               0x0D7000..0x0E0000 (36 KiB) */
+#define FM1_SLOT_BASE        0x097000u
+#define FM1_SLOT_SIZE        (52u * 1024u)
+#define FM1_LEGACY_SLOT_BASE 0x0A0000u
+#define FM1_LEGACY_SLOT_SIZE (64u * 1024u)
+
+bool mna_fm1_legacy_storage_read(uint32_t slot, uint32_t offset, void *dst, size_t len)
+{
+    if (slot >= 2u || !g_flash_ok || !dst || offset + len > FM1_LEGACY_SLOT_SIZE) return false;
+    return fl_read(FM1_LEGACY_SLOT_BASE + slot * FM1_LEGACY_SLOT_SIZE + offset, (uint8_t *)dst, (uint32_t)len) == 0;
+}
 
 size_t mna_hal_storage_sector_size(void) { return 4096u; }
 size_t mna_hal_storage_slot_count(void) { return 2u; }
@@ -497,6 +678,7 @@ void mna_fm1_bsp_boot_init(void)
     }
     (void)fm1_lcd_init();
     fm1_input_init();
+    fm1_uart1_midi_init(g_trs_ring, (uint32_t)sizeof(g_trs_ring)); /* MUST run before fm1_timer5_start() */
     fm1_adc_init();
     /* No analog key scanner on MOONACID: dedicated pot conversion. */
     fm1_an.con=0u;
