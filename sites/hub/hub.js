@@ -1148,6 +1148,54 @@
   }
 
   /* =========================================================================
+   * 3F. MOONDRUM 8-TRACK SYNTH DRUM MATRIX CANVAS
+   * ========================================================================= */
+  const drumC = document.getElementById('mini-drum-canvas');
+  if (drumC && drumC.getContext) {
+    const dctx = drumC.getContext('2d');
+    const cols = ['#ff4569', '#ffac33', '#ff2a85', '#2ef0e4', '#c2ff34', '#a263ff', '#58c4ff', '#ffe066'];
+    const pats = [
+      [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0],
+      [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+      [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,0],
+      [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+      [0,0,0,0, 0,0,0,1, 0,0,0,0, 0,1,0,0],
+      [0,0,0,0, 0,0,0,0, 0,0,0,1, 0,0,0,1],
+      [0,1,0,0, 0,0,1,0, 0,1,0,0, 0,0,1,0]
+    ];
+    let step = 0, lastTs = 0;
+    function tickDrum(ts) {
+      if (!prefersReduced && ts - lastTs > 120) {
+        step = (step + 1) % 16;
+        lastTs = ts;
+      }
+      dctx.fillStyle = '#0d0914';
+      dctx.fillRect(0, 0, drumC.width, drumC.height);
+      const pw = 24, ph = 13, ox = 20, oy = 10;
+      for (let r = 0; r < 8; r++) {
+        for (let s = 0; s < 16; s++) {
+          const x = ox + s * (pw + 2);
+          const y = oy + r * (ph + 3);
+          const on = pats[r][s];
+          const cur = (s === step);
+          dctx.fillStyle = on ? cols[r] : '#1c1528';
+          dctx.globalAlpha = cur ? 1.0 : (on ? 0.65 : 0.72);
+          dctx.fillRect(x, y, pw - 2, ph);
+          if (cur) {
+            dctx.strokeStyle = '#fff5e0';
+            dctx.lineWidth = 1.4;
+            dctx.strokeRect(x, y, pw - 2, ph);
+          }
+        }
+      }
+      dctx.globalAlpha = 1.0;
+      if (!prefersReduced) requestAnimationFrame(tickDrum);
+    }
+    requestAnimationFrame(tickDrum);
+  }
+
+  /* =========================================================================
    * 4. PHYSICAL 3D PERSPECTIVE TILT + DYNAMIC DIRECTIONAL LAMP & SHADOW SHIFT
    * ========================================================================= */
   if (!prefersReduced) {

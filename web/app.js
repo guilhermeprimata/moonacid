@@ -1,15 +1,16 @@
 (function () {
   const PAGE_ENC_LABELS = {
     1: ['NOTE', 'ACCENT', 'SLIDE', 'BPM'],       /* STEPS */
-    2: ['WAVE', 'RESO', 'ENV', 'DRIVE'],         /* VOICE */
-    3: ['CHAN', 'VOL', 'MUTE', 'S-CHAIN'],       /* MIXER */
+    2: ['CUT', 'RESO', 'ENV', 'DECAY'],          /* VOICE (LPF default) */
+    3: ['CHAN', 'VOL', 'MUTE', 'SOLO'],          /* MIXER */
     4: ['D.FB', 'D.MIX', 'R.DEC', 'R.MIX'],      /* FX */
     5: ['PAT', 'BANK', 'BPM', 'SWING'],          /* SONG */
     6: ['DENS', 'ACC%', 'SLD%', 'SCALE'],        /* GEN */
     7: ['CHAN', 'AMT%', '—', '—'],               /* RAND */
-    8: ['—', '—', '—', '—'],                     /* GLOBAL */
+    8: ['CLK', 'SWG', 'BPM', '—'],               /* GLOBAL */
     9: ['—', '—', '—', '—'],                     /* ABOUT */
-    10: ['VOL1', 'VOL2', 'VOL3', 'VOL4']          /* LIVE */
+    10: ['VOL1', 'VOL2', 'VOL3', 'VOL4'],        /* LIVE */
+    11: ['TRK', 'LEN', 'FINE', 'ALL']            /* LENGTH */
   };
 
   const TRACK_NAMES = ['2:KICK', '4:RIDE', '5:CLAP', '6:HATS', '7:ACID A', '8:ACID B'];

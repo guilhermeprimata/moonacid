@@ -20,6 +20,7 @@
       <a href="../">AudioTech Hub</a>
       <a class="active" href="./">MOONACID</a>
       <a href="../moonlofi/">MOONLOFI</a>
+      <a href="../moondrum/">MOONDRUM</a>
       <a href="../moonix/">MOONIX</a>
       <span class="eco-sep" aria-hidden="true"></span>
       <a class="eco-sister" href="https://games.projetoprimata.com" target="_blank" rel="noopener">pp.games ↗</a>
@@ -193,7 +194,7 @@
       </div>
     </div>
     <div class="cta-row">
-      <a class="btn-primary" href="../downloads/moonacid.fwsc" download="moonacid-v1.0.0-rc1-beta.fwsc">Baixar moonacid.fwsc (Beta)</a>
+      <a class="btn-primary" href="../downloads/moonacid.fwsc" download="moonacid-v1.0.0-beta.fwsc">Baixar moonacid.fwsc (Beta)</a>
       <a class="btn-secondary" href="../downloads/moonacid.fwsc.sha256" download="moonacid.fwsc.sha256">.sha256</a>
     </div>
   </section>
@@ -290,7 +291,7 @@
   <script>
     var Module = {
       canvas: document.getElementById('canvas'),
-      locateFile: function (path) { return '../wasm/' + path + '?v=6'; }
+      locateFile: function (path) { return '../wasm/' + path + '?v=10'; }
     };
     fetch('../downloads/moonacid.fwsc.sha256')
       .then(function (r) { return r.ok ? r.text() : ''; })
@@ -304,8 +305,8 @@
       })
       .catch(function () {});
   </script>
-  <script src="../app.js?v=8"></script>
+  <script src="../app.js?v=10"></script>
   <script src="../portal_fx.js?v=8"></script>
-  <script async src="../wasm/moonacid.js?v=7"></script>
+  <script async src="../wasm/moonacid.js?v=10"></script>
 </body>
 </html>

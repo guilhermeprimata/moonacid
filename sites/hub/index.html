@@ -99,7 +99,7 @@
       <div class="filter-bar">
         <div class="filter-heading">
           <h2>Na Bancada do Estúdio</h2>
-          <span class="filter-count" id="filter-count">6 projetos — pp.games &amp; pp.audiotech em equilíbrio 3×3</span>
+          <span class="filter-count" id="filter-count">7 projetos — pp.games &amp; pp.audiotech lado a lado na bancada</span>
         </div>
 
         <div class="segmented" role="tablist" aria-label="Filtrar setor">
@@ -170,9 +170,9 @@
             </div>
             <h3>MOONACID Groovebox</h3>
             <p>
-              Firmware acid open-source <strong>em fase Beta</strong> escrito do zero em C11 puro para o
-              <strong>M-VAVE FM-1</strong>, Desktop e WebAssembly. 2 vozes acid quentes, bateria 808/909
-              <strong>100% sintetizada</strong> (zero samples), mixer de 8 canais com sidechain, Acid Gen e Randomize Mix.
+              Firmware acid open-source <strong>em fase Beta (FM-1_701)</strong> escrito do zero em C11 puro para o
+              <strong>M-VAVE FM-1</strong>, Desktop e WebAssembly. Filtro <strong>diode-ladder 4 estágios acoplado</strong>,
+              atalho direto <code>EDIT → LPF</code> (Cutoff, Res, Env, Decay), bateria 808/909 100% sintetizada e mixer de 8 canais.
             </p>
             <div class="art-frame">
               <div class="glass-viewport">
@@ -324,14 +324,51 @@
             <a class="btn btn-c2" href="https://games.projetoprimata.com">Explorar Collection Two ↗</a>
           </div>
         </article>
+
+        <!-- FOURTH ROW: MOONDRUM (pp.audiotech) -->
+        <article class="art-card flag-audio weathered-surface cat-audiotech" data-cat="audiotech">
+          <div class="patina-layer" aria-hidden="true"></div>
+          <div class="light-sheen" aria-hidden="true"></div>
+          <span class="rivet tl" aria-hidden="true"></span>
+          <span class="rivet br" aria-hidden="true"></span>
+          <span class="blotch cyan">Novo · Beta!</span>
+          <div>
+            <div class="card-meta-row">
+              <div class="meta-pills">
+                <span class="pill audio mono">pp.audiotech · Firmware Beta</span>
+                <span class="beta-tag mono">★ FM-1_703</span>
+              </div>
+              <span class="mono" style="font-size:0.72rem;color:var(--cream-muted)">GPL-3.0 · 8 Pistas · 100% DSP</span>
+            </div>
+            <h3>MOONDRUM Synth</h3>
+            <p>
+              Drum machine bare-metal de <strong>8 pistas 100% sintetizadas (em fase Beta)</strong> para o
+              <strong>M-VAVE FM-1</strong> — zero samples, polirritmia independente (1–32 steps), mixer global
+              (<code>HOME</code>), gerador randômico/variação (<code>SEQ</code>/<code>ARP</code>) e MIDI bidirecional.
+            </p>
+            <div class="art-frame">
+              <div class="glass-viewport">
+                <canvas id="mini-drum-canvas" width="460" height="148" aria-label="Matriz animada de 8 pistas de bateria sintetizada do MOONDRUM"></canvas>
+              </div>
+              <div class="art-frame-cap mono">
+                <span>KICK · SNARE · CLAP · HATS · TOMS · RIM</span>
+                <span>FIRMWARE BETA · 57.5 KB FLASH</span>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-audio" href="https://audiotech.projetoprimata.com/moondrum/">Abrir MOONDRUM ↗</a>
+            <a class="btn btn-outline" href="https://audiotech.projetoprimata.com/downloads/moondrum.fwsc">Baixar .fwsc (Beta)</a>
+          </div>
+        </article>
       </div>
 
       <div class="beta-notice weathered-surface" id="firmware-beta-notice" role="note" aria-label="Aviso sobre firmwares em fase Beta">
         <span class="beta-notice-stamp mono">⚠ Todos os Firmwares são Beta</span>
         <p>
-          Todos os firmwares de hardware da <strong>pp.audiotech</strong> (incluindo <strong>MOONACID</strong>,
-          <strong>MOONLOFI</strong> e futuros lançamentos para <strong>M-VAVE FM-1</strong>) encontram-se em
-          <strong>fase Beta</strong>. Teste antes nos simuladores WebAssembly e mantenha sempre backup dos seus presets originais + <code>M-UPGRADE</code> antes de instalar em hardware real.
+          Todos os firmwares de hardware da <strong>pp.audiotech</strong> (<strong>MOONACID</strong>,
+          <strong>MOONLOFI</strong>, <strong>MOONDRUM</strong> e futuros lançamentos para <strong>M-VAVE FM-1</strong>) encontram-se em
+          <strong>fase Beta</strong>, cada um com sua partição de Flash isolada. Mantenha sempre backup dos seus presets originais + <code>M-UPGRADE</code> antes de instalar em hardware real.
         </p>
       </div>
     </section>
@@ -370,6 +407,6 @@
     </div>
   </dialog>
 
-  <script src="hub.js?v=5"></script>
+  <script src="hub.js?v=6"></script>
 </body>
 </html>

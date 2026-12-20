@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Projeto Primata AudioTech — pp.audiotech | MOONACID, MOONLOFI &amp; MOONIX</title>
-  <meta name="description" content="Projeto Primata AudioTech (pp.audiotech): firmwares open-source MOONACID e MOONLOFI para M-VAVE FM-1 com simuladores WASM ao vivo e a futura DAW MOONIX." />
+  <title>Projeto Primata AudioTech — pp.audiotech | MOONACID, MOONLOFI, MOONDRUM &amp; MOONIX</title>
+  <meta name="description" content="Projeto Primata AudioTech (pp.audiotech): firmwares open-source MOONACID, MOONLOFI e MOONDRUM para M-VAVE FM-1 com simuladores WASM ao vivo e a futura DAW MOONIX." />
   <link rel="stylesheet" href="style.css?v=8" />
   <link rel="stylesheet" href="portal.css?v=9" />
 </head>
@@ -21,6 +21,7 @@
       <a class="active" href="./">AudioTech Hub</a>
       <a href="moonacid/">MOONACID</a>
       <a href="moonlofi/">MOONLOFI</a>
+      <a href="moondrum/">MOONDRUM</a>
       <a href="moonix/">MOONIX</a>
       <span class="eco-sep" aria-hidden="true"></span>
       <a class="eco-sister" href="https://games.projetoprimata.com" target="_blank" rel="noopener">pp.games ↗</a>
@@ -43,9 +44,10 @@
             portátil (<strong>firmwares em fase Beta</strong>) ao navegador via WebAssembly.
           </p>
           <div class="hero-actions">
-            <a class="btn-primary" href="moonlofi/">Abrir MOONLOFI (Lo-Fi WASM)</a>
-            <a class="btn-secondary" href="moonacid/">Abrir MOONACID (Acid WASM)</a>
-            <a class="btn-ghost" href="moonix/">Conhecer MOONIX DAW</a>
+            <a class="btn-primary" href="moonacid/">Abrir MOONACID (Acid WASM)</a>
+            <a class="btn-secondary" href="moonlofi/">Abrir MOONLOFI (Lo-Fi WASM)</a>
+            <a class="btn-secondary" href="moondrum/">Baixar MOONDRUM (.fwsc)</a>
+            <a class="btn-ghost" href="moonix/">MOONIX DAW</a>
           </div>
         </div>
 
@@ -87,8 +89,8 @@
       <span class="beta-banner-stamp">⚠ Todos os Firmwares são Beta</span>
       <p>
         Todos os firmwares de hardware para <strong>M-VAVE FM-1</strong> publicados na <strong>pp.audiotech</strong>
-        (<strong>MOONACID</strong>, <strong>MOONLOFI</strong> e futuros lançamentos) estão em <strong>fase Beta</strong>.
-        Teste antes no simulador WebAssembly no navegador e faça sempre backup dos seus presets de fábrica mantendo o
+        (<strong>MOONACID</strong>, <strong>MOONLOFI</strong>, <strong>MOONDRUM</strong> e futuros lançamentos) estão em <strong>fase Beta</strong>.
+        Cada firmware usa sua própria partição isolada de Flash; ainda assim, faça sempre backup dos seus presets de fábrica mantendo o
         <code>M-UPGRADE</code> pronto antes de instalar no aparelho.
       </p>
     </div>
@@ -96,18 +98,18 @@
     <section class="product-grid reveal" aria-label="Softwares e Firmwares">
       <article class="product-card featured fx-card">
         <div>
-          <span class="status-pill live">● Web Preview · Firmware Beta · v1.0-rc1</span>
+          <span class="status-pill live">● Atualizado · Web Preview · Firmware Beta · FM-1_701</span>
           <h2>MOONACID</h2>
           <p>
             Groovebox acid open-source (<strong>Firmware Beta</strong>) criada do zero em <strong>C11 portável</strong>, com o
             <strong>M-VAVE FM-1</strong> como primeiro hardware-alvo. Motor <code>mna_core</code> isolado por
-            HAL para rodar no aparelho, no Desktop e no navegador.
+            HAL com filtro <strong>diode-ladder 4 estágios acoplado (18/24 dB)</strong> e acesso direto <strong>EDIT → LPF</strong>.
           </p>
           <ul class="spec-list">
-            <li>2 vozes Acid Bass quentes (SAW/SQR, diode-ladder 18/24 dB, accent cumulativo &amp; slide)</li>
-            <li>Bateria 808-style / 909-style 100% sintetizada (Kick, Ride, Clap, Hihats com choke)</li>
-            <li>Mixer fixo de 8 canais com Drums/Elsekick Groups, Sidechain, Delay, Reverb e Master Chain</li>
-            <li>Acid Generator, faders de Randomize Mix (0–100%), tela 240×240 Space-Cyberpunk e Scope 20s</li>
+            <li>2 vozes Acid Bass autênticas (diode-ladder acoplado + HPF feedback + accent wow bloom + slide)</li>
+            <li>Botão <code>EDIT</code> abre direto <code>LPF</code> (K1:CUT, K2:RES, K3:ENV, K4:DEC) + gráfico ao vivo</li>
+            <li>Bateria 808/909 100% sintetizada, mixer global (HOME), tela LENGTH (GLO) e MIDI bidirecional</li>
+            <li>Hold REC (limpa pista), OCT+&amp;− (limpa padrão), Hold SEQ (random), Hold ARP (variação)</li>
           </ul>
         </div>
         <div class="cta-row">
@@ -137,6 +139,28 @@
           <a class="btn-primary" style="background:linear-gradient(155deg,#ffd175,#f59f28);color:#161012;" href="moonlofi/">Testar Simulador MOONLOFI</a>
           <a class="btn-secondary" href="moonlofi/#download">Baixar .fwsc (Beta)</a>
           <a class="btn-ghost" href="https://moonlofi.projetoprimata.com" target="_blank" rel="noopener">Site Dedicado ↗</a>
+        </div>
+      </article>
+
+      <article class="product-card featured fx-card" style="box-shadow: inset 0 1.5px 0 rgba(255,246,224,0.24), inset 0 -4px 10px rgba(0,0,0,0.62), 8px 9px 0 var(--pp-cyan), 0 24px 44px rgba(0,0,0,0.68);">
+        <div>
+          <span class="status-pill live" style="color:var(--pp-cyan);">● Novo · Firmware Beta · FM-1_703</span>
+          <h2 style="color:var(--pp-cyan);">MOONDRUM</h2>
+          <p>
+            Drum machine bare-metal de <strong>8 pistas 100% sintetizadas (Firmware Beta)</strong> em C11 puro para o
+            <strong>M-VAVE FM-1</strong> — zero samples, polirritmia independente (1–32 steps), mixer global com
+            mute/solo, MIDI bidirecional e controles rápidos de palco.
+          </p>
+          <ul class="spec-list">
+            <li>8 vozes sintetizadas em tempo real: Kick, Snare, Clap, Closed/Open Hats (choke), Toms e Rim/Cymbal</li>
+            <li>Controles de palco: Hold REC (limpa pista), OCT+&amp;− (limpa padrão), HOME (Mixer), GLO (Length)</li>
+            <li>Hold SEQ (nova pista aleatória) &amp; Hold ARP (variação controlada de 20–30%)</li>
+            <li>Partição Flash isolada (<code>0x0C3000</code>), 57.5 KB XIP e 0 underruns em <code>FM1_STRICT</code></li>
+          </ul>
+        </div>
+        <div class="cta-row">
+          <a class="btn-primary" href="moondrum/">Abrir Página do MOONDRUM</a>
+          <a class="btn-secondary" href="downloads/moondrum.fwsc" download="moondrum-v1.0-beta.fwsc">Baixar moondrum.fwsc (Beta)</a>
         </div>
       </article>
 
