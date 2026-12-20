@@ -534,10 +534,34 @@ void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool dow
         mna_ui_page_t page = MNA_PAGE_STEPS;
         switch (btn_id) {
         case 22: page = (ui->page == MNA_PAGE_PERF) ? MNA_PAGE_FX : MNA_PAGE_PERF; break;
-        case 23: page = MNA_PAGE_VOICE; break;
+        case 23: /* SCL / VOICE: first option is LPF (CUT/RES/ENV/DEC), 2nd press toggles TONE */
+            if (ui->page == MNA_PAGE_VOICE && ui->selected_track >= 4u) {
+                ui->voice_subpage ^= 1u;
+                ui->needs_full_redraw = true;
+                return;
+            }
+            ui->voice_subpage = 0u;
+            page = MNA_PAGE_VOICE;
+            break;
         case 24: page = MNA_PAGE_MIXER; break;
         case 25: page = MNA_PAGE_FX; break;
-        case 26: page = MNA_PAGE_GEN; if (ui->page == page) { mna_ui_on_button(ui, eng, 4u, true); return; } break;
+        case 26: /* EDIT: on bass track (ACID A/B), 1st option is LPF (CUT/RES/ENV/DEC) -> TONE -> GEN */
+            if (ui->selected_track >= 4u) {
+                if (ui->page != MNA_PAGE_VOICE) {
+                    ui->voice_subpage = 0u;
+                    page = MNA_PAGE_VOICE;
+                } else if (ui->voice_subpage == 0u) {
+                    ui->voice_subpage = 1u;
+                    ui->needs_full_redraw = true;
+                    return;
+                } else {
+                    page = MNA_PAGE_GEN;
+                }
+            } else {
+                page = MNA_PAGE_GEN;
+                if (ui->page == page) { mna_ui_on_button(ui, eng, 4u, true); return; }
+            }
+            break;
         case 27: page = (ui->page == MNA_PAGE_LENGTH) ? MNA_PAGE_GLOBAL : MNA_PAGE_LENGTH; break;
         case 28: page = MNA_PAGE_MIXER; break; /* HOME -> always global MIXER */
         case 29: page = MNA_PAGE_SONG; break;
@@ -822,25 +846,49 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
         ui->needs_full_redraw = true;
     } else if (ui->page == MNA_PAGE_VOICE && ui->selected_track >= 4u) {
         int ai = ui->selected_track - 4;
-        if (enc_id == 0u) {
-            eng->project.acid_params[ai].waveform =
-                (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
-                ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
-        } else if (enc_id == 1u) {
-            float r = eng->project.acid_params[ai].resonance + (float)delta * 0.075f;
-            if (r < 0.0f) r = 0.0f;
-            if (r > 1.0f) r = 1.0f;
-            eng->project.acid_params[ai].resonance = r;
-        } else if (enc_id == 2u) {
-            float em = eng->project.acid_params[ai].env_mod + (float)delta * 0.075f;
-            if (em < 0.0f) em = 0.0f;
-            if (em > 1.0f) em = 1.0f;
-            eng->project.acid_params[ai].env_mod = em;
-        } else if (enc_id == 3u) {
-            float od = eng->project.acid_params[ai].overdrive + (float)delta * 0.08f;
-            if (od < 0.0f) od = 0.0f;
-            if (od > 1.0f) od = 1.0f;
-            eng->project.acid_params[ai].overdrive = od;
+        mna_acid_params_t *ap = &eng->project.acid_params[ai];
+        if (ui->voice_subpage == 0u) {
+            /* Sub-page 0: LPF (K1:CUTOFF, K2:RESONANCE, K3:ENV MOD, K4:DECAY) */
+            if (enc_id == 0u) {
+                float c = ap->cutoff_hz * powf(1.22f, (float)delta);
+                if (c < 40.0f) c = 40.0f;
+                if (c > 12000.0f) c = 12000.0f;
+                ap->cutoff_hz = c;
+            } else if (enc_id == 1u) {
+                float r = ap->resonance + (float)delta * 0.06f;
+                if (r < 0.0f) r = 0.0f;
+                if (r > 1.0f) r = 1.0f;
+                ap->resonance = r;
+            } else if (enc_id == 2u) {
+                float em = ap->env_mod + (float)delta * 0.06f;
+                if (em < 0.0f) em = 0.0f;
+                if (em > 1.0f) em = 1.0f;
+                ap->env_mod = em;
+            } else if (enc_id == 3u) {
+                float max_dec = ap->extended_mode ? 3000.0f : 1200.0f;
+                float d = ap->decay_ms * powf(1.16f, (float)delta);
+                if (d < 50.0f) d = 50.0f;
+                if (d > max_dec) d = max_dec;
+                ap->decay_ms = d;
+            }
+        } else {
+            /* Sub-page 1: TONE (K1:WAVE, K2:ACCENT, K3:OVERDRIVE, K4:18/24DB) */
+            if (enc_id == 0u) {
+                ap->waveform = (ap->waveform == MNA_ACID_WAVE_SAW)
+                    ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
+            } else if (enc_id == 1u) {
+                float ac = ap->accent_amt + (float)delta * 0.06f;
+                if (ac < 0.0f) ac = 0.0f;
+                if (ac > 1.0f) ac = 1.0f;
+                ap->accent_amt = ac;
+            } else if (enc_id == 2u) {
+                float od = ap->overdrive + (float)delta * 0.07f;
+                if (od < 0.0f) od = 0.0f;
+                if (od > 1.0f) od = 1.0f;
+                ap->overdrive = od;
+            } else if (enc_id == 3u) {
+                ap->filter_18db = !ap->filter_18db;
+            }
         }
         mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
         mna_engine_post_cmd(eng, &cmd);
@@ -1122,11 +1170,12 @@ static float voice_hz_to_norm(float hz)
     return 0.04f + 0.90f * n;
 }
 
-static uint8_t voice_pack_flags(const mna_engine_t *eng, int ai)
+static uint8_t voice_pack_flags(const mna_ui_t *ui, const mna_engine_t *eng, int ai)
 {
     uint8_t f = (uint8_t)(ai & 1);
     if (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE) f |= 2u;
     if (eng->project.acid_params[ai].filter_18db) f |= 4u;
+    if (ui->voice_subpage) f |= 8u;
     return f;
 }
 
@@ -1138,9 +1187,11 @@ static bool voice_params_changed(const mna_ui_t *ui, const mna_engine_t *eng)
     return (ap->cutoff_hz != ui->last_voice_cut_hz) ||
            (ap->resonance != ui->last_voice_res) ||
            (ap->env_mod != ui->last_voice_env) ||
+           (ap->decay_ms != ui->last_voice_decay_ms) ||
+           (ap->accent_amt != ui->last_voice_acc) ||
            (ap->overdrive != ui->last_voice_od) ||
            (eng->project.dj_filter != ui->last_voice_dj) ||
-           (voice_pack_flags(eng, ai) != ui->last_voice_flags);
+           (voice_pack_flags(ui, eng, ai) != ui->last_voice_flags);
 }
 
 void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
@@ -1273,7 +1324,7 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_draw_text(g, 12u, 145u, ibuf, C_TXT, C_PANEL, 1u);
         mna_gfx_draw_text(g, 12u, 163u, "HOLD: REC=CLR SEQ=RND ARP=VAR", C_ACID, C_PANEL, 1u);
         mna_gfx_draw_text(g, 12u, 181u, "OCT+&-:CLR PAT  HOME:MIX GLO:LN", C_CYAN, C_PANEL, 1u);
-        mna_gfx_draw_text(g, 12u, 199u, "FX:LIVE EDIT:GEN SEL:VOX", C_PURPLE, C_PANEL, 1u);
+        mna_gfx_draw_text(g, 12u, 199u, "FX:LIVE EDIT:LPF SCL:VOX", C_PURPLE, C_PANEL, 1u);
         draw_footer_hint(g, "K1:NOTE K2:ACC K3:SLD K4:BPM");
     } else if (ui->page == MNA_PAGE_VOICE) {
         if (ui->selected_track >= 4u) {
@@ -1283,18 +1334,29 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
             float cut_hz = ap->cutoff_hz;
             float res = ap->resonance;
             float env_mod = ap->env_mod;
+            float dec_ms = ap->decay_ms;
+            float acc_amt = ap->accent_amt;
             float od = ap->overdrive;
             float dj = eng->project.dj_filter;
             ui->last_voice_cut_hz = cut_hz;
             ui->last_voice_res = res;
             ui->last_voice_env = env_mod;
+            ui->last_voice_decay_ms = dec_ms;
+            ui->last_voice_acc = acc_amt;
             ui->last_voice_od = od;
             ui->last_voice_dj = dj;
-            ui->last_voice_flags = voice_pack_flags(eng, ai);
+            ui->last_voice_flags = voice_pack_flags(ui, eng, ai);
 
-            mna_gfx_draw_text(g, 10u, 32u, ai == 0 ? "VOICE // ACID A" : "VOICE // ACID B", C_CYAN, C_BG, 1u);
+            mna_gfx_draw_text(g, 10u, 30u, ai == 0 ? "ACID A" : "ACID B", C_CYAN, C_BG, 1u);
+            /* Sub-page tabs: [LPF] (1st option on EDIT) | [TONE] */
+            bool is_lpf = (ui->voice_subpage == 0u);
+            mna_gfx_fill_rect(g, 118u, 27u, 46u, 14u, is_lpf ? C_ACID : C_PANEL);
+            mna_gfx_draw_text(g, 126u, 30u, "LPF", is_lpf ? C_BG : C_MUTED, is_lpf ? C_ACID : C_PANEL, 1u);
+            mna_gfx_fill_rect(g, 168u, 27u, 60u, 14u, !is_lpf ? C_MAGENTA : C_PANEL);
+            mna_gfx_draw_text(g, 178u, 30u, "TONE", !is_lpf ? C_TXT : C_MUTED, !is_lpf ? C_MAGENTA : C_PANEL, 1u);
+
             mna_gfx_fill_rect(g, 12u, 46u, 216u, 72u, C_PANEL);
-            mna_gfx_draw_rect(g, 12u, 46u, 216u, 72u, C_CYAN);
+            mna_gfx_draw_rect(g, 12u, 46u, 216u, 72u, is_lpf ? C_CYAN : C_MAGENTA);
 
             /* Logarithmic frequency grid landmarks: 100 Hz, 1 kHz, 10 kHz */
             const uint16_t gx0 = 16u;
@@ -1387,28 +1449,47 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
                 }
             }
 
-            snprintf(buf, sizeof(buf), "CUT:%dHZ  WAVE:%s",
-                     (int)(cut_hz + 0.5f),
-                     ap->waveform == MNA_ACID_WAVE_SQUARE ? "SQR" : "SAW");
-            mna_gfx_draw_text(g, 14u, 126u, buf, C_CYAN, C_BG, 1u);
-            snprintf(buf, sizeof(buf), "RES:%d%%  ENV:%d%%  OD:%d%%",
-                     (int)(res * 100.0f + 0.5f),
-                     (int)(env_mod * 100.0f + 0.5f),
-                     (int)(od * 100.0f + 0.5f));
-            mna_gfx_draw_text(g, 14u, 146u, buf, C_MAGENTA, C_BG, 1u);
-            mna_gfx_draw_text(g, 14u, 170u, "ALG:CUTOFF PRE:DJ OCT:TRK", C_ACID, C_BG, 1u);
+            if (is_lpf) {
+                snprintf(buf, sizeof(buf), "CUT:%4dHZ  RES:%3d%%",
+                         (int)(cut_hz + 0.5f),
+                         (int)(res * 100.0f + 0.5f));
+                mna_gfx_draw_text(g, 14u, 125u, buf, C_ACID, C_BG, 1u);
+                snprintf(buf, sizeof(buf), "ENV:%3d%%    DEC:%4dMS",
+                         (int)(env_mod * 100.0f + 0.5f),
+                         (int)(dec_ms + 0.5f));
+                mna_gfx_draw_text(g, 14u, 143u, buf, C_MAGENTA, C_BG, 1u);
+                /* Visual decay bar */
+                float dnorm = (dec_ms - 50.0f) / 1150.0f;
+                if (dnorm < 0.0f) dnorm = 0.0f;
+                if (dnorm > 1.0f) dnorm = 1.0f;
+                mna_gfx_draw_rect(g, 14u, 159u, 212u, 7u, C_MUTED);
+                mna_gfx_fill_rect(g, 16u, 161u, (uint16_t)(dnorm * 208.0f + 0.5f), 3u, C_CYAN);
+                mna_gfx_draw_text(g, 14u, 173u, "EDIT:TONE  PRE:DJ  OCT:TRK", C_CYAN, C_BG, 1u);
+            } else {
+                snprintf(buf, sizeof(buf), "WAV:%s  ACC:%3d%%  OD:%3d%%",
+                         ap->waveform == MNA_ACID_WAVE_SQUARE ? "SQR" : "SAW",
+                         (int)(acc_amt * 100.0f + 0.5f),
+                         (int)(od * 100.0f + 0.5f));
+                mna_gfx_draw_text(g, 14u, 125u, buf, C_MAGENTA, C_BG, 1u);
+                snprintf(buf, sizeof(buf), "CUT:%4dHZ  RES:%3d%%  DEC:%d",
+                         (int)(cut_hz + 0.5f),
+                         (int)(res * 100.0f + 0.5f),
+                         (int)(dec_ms + 0.5f));
+                mna_gfx_draw_text(g, 14u, 145u, buf, C_CYAN, C_BG, 1u);
+                mna_gfx_draw_text(g, 14u, 173u, "EDIT:GEN  ALG:CUT  OCT:TRK", C_ACID, C_BG, 1u);
+            }
             if (dj_active) {
-                snprintf(buf, sizeof(buf), "%s  DJ:%s %dHZ",
+                snprintf(buf, sizeof(buf), "%s DIODE  DJ:%s %dHZ",
                          ap->filter_18db ? "18DB" : "24DB",
                          dj_hp ? "HP" : "LP",
                          (int)(dj_hz + 0.5f));
-                mna_gfx_draw_text(g, 14u, 192u, buf, C_AMBER, C_BG, 1u);
+                mna_gfx_draw_text(g, 14u, 193u, buf, C_AMBER, C_BG, 1u);
             } else {
-                mna_gfx_draw_text(g, 14u, 192u,
+                mna_gfx_draw_text(g, 14u, 193u,
                                   ap->filter_18db ? "FILTER: 18DB DIODE  DJ:OFF" : "FILTER: 24DB DIODE  DJ:OFF",
                                   C_MUTED, C_BG, 1u);
             }
-            draw_footer_hint(g, "K1:WAV K2:RES K3:ENV K4:OD");
+            draw_footer_hint(g, is_lpf ? "K1:CUT K2:RES K3:ENV K4:DEC" : "K1:WAV K2:ACC K3:OD K4:FLT");
         } else {
             const char *st_str = "808-STYLE";
             if (ui->selected_track == 0u && eng->project.kick_params.style == MNA_STYLE_909) st_str = "909-STYLE";

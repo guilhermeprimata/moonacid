@@ -34,14 +34,19 @@ void mna_acid_init(mna_acid_voice_t *v, float sample_rate)
     mna_env_init(&v->meg_env);
     mna_env_init(&v->vca_env);
     mna_os2x_init(&v->os2x);
+    mna_onepole_init(&v->pre_hp);
+    mna_onepole_set(&v->pre_hp, 42.0f, v->sample_rate);
     mna_onepole_init(&v->dc_block);
-    mna_onepole_set(&v->dc_block, 18.0f, v->sample_rate);
+    mna_onepole_set(&v->dc_block, 20.0f, v->sample_rate);
 
     v->curr_midi = 36.0f;
     v->target_midi = 36.0f;
     /* ~60 ms RC slide time constant */
     v->slide_coeff = 1.0f - expf(-1.0f / (0.060f * v->sample_rate));
     v->accent_sweep_decay = expf(-1.0f / (0.180f * v->sample_rate));
+    /* ~10 ms RC "wow" slew on accent sweep capacitor */
+    v->accent_wow = 0.0f;
+    v->accent_wow_coeff = 1.0f - expf(-1.0f / (0.010f * v->sample_rate));
 
     mna_smooth_init(&v->sm_cutoff, v->params.cutoff_hz, 4.0f, v->sample_rate);
     mna_smooth_init(&v->sm_reso, v->params.resonance, 4.0f, v->sample_rate);
@@ -87,21 +92,23 @@ void mna_acid_note_on(mna_acid_voice_t *v, uint8_t midi_note, bool accent, bool 
     v->gate_active = true;
 
     if (!was_sliding) {
-        /* Classic accent shortens effective MEG decay and charges the sweep capacitor */
+        /* Classic acid accent: snaps MEG decay short (~175 ms) and charges the sweep capacitor */
         float meg_decay = v->params.decay_ms;
         if (accent) {
-            meg_decay = (meg_decay < 200.0f) ? meg_decay : 200.0f;
+            meg_decay = (meg_decay < 175.0f) ? meg_decay : 175.0f;
             float add = 0.65f + 0.35f * v->params.accent_amt;
             /* Accumulate energy across consecutive accented steps */
             v->accent_sweep_cap = mna_clampf(v->accent_sweep_cap * 0.55f + add, 0.0f, 1.85f);
-            v->accent_vca_boost = 1.0f + 0.45f * v->params.accent_amt;
+            v->accent_vca_boost = 1.0f + 0.55f * v->params.accent_amt;
         } else {
             v->accent_vca_boost = 1.0f;
         }
 
         float atk = v->params.extended_mode ? v->params.soft_attack_ms : 1.5f;
-        mna_env_set_times(&v->meg_env, 1.5f, meg_decay, v->sample_rate);
-        mna_env_set_times(&v->vca_env, atk, meg_decay * 1.15f + 60.0f, v->sample_rate);
+        /* Rubbery staccato VCA decay on normal steps; full sustain hold on slide steps */
+        float vca_decay = slide ? 750.0f : mna_clampf(140.0f + 0.55f * meg_decay, 165.0f, 420.0f);
+        mna_env_set_times(&v->meg_env, 1.2f, meg_decay, v->sample_rate);
+        mna_env_set_times(&v->vca_env, atk, vca_decay, v->sample_rate);
         mna_env_trigger(&v->meg_env, 1.0f);
         mna_env_trigger(&v->vca_env, 1.0f);
     }
@@ -112,8 +119,8 @@ void mna_acid_note_off(mna_acid_voice_t *v)
     if (!v) return;
     v->gate_active = false;
     v->sliding = false;
-    /* Short release tail to prevent clicks */
-    mna_env_set_times(&v->vca_env, 1.5f, 35.0f, v->sample_rate);
+    /* Crisp release tail to prevent clicks while preserving punch */
+    mna_env_set_times(&v->vca_env, 1.2f, 24.0f, v->sample_rate);
     v->vca_env.stage = MNA_ENV_DECAY;
 }
 
@@ -126,7 +133,7 @@ float mna_acid_tick(mna_acid_voice_t *v)
         return 0.0f;
     }
     bool update=(v->control_div++ & 7u)==0u;
-    /* 1. RC Pitch Slide */
+    /* 1. RC Pitch Slide (~60 ms) */
     if (v->sliding) {
         v->curr_midi += (v->target_midi - v->curr_midi) * v->slide_coeff;
     } else {
@@ -138,21 +145,34 @@ float mna_acid_tick(mna_acid_voice_t *v)
         mna_osc_set_freq(&v->osc,freq,v->sample_rate);
     }
 
-    /* 2. Oscillator: warm 303-style saw or asymmetric comparator square derived from saw */
-    float raw_saw = mna_osc_tick(&v->osc, MNA_WAVE_SAW);
+    /* 2. Oscillator: bandlimited PolyBLEP saw or hollow woody asymmetric (~44% duty) acid square */
     float osc_out;
     if (v->params.waveform == MNA_ACID_WAVE_SQUARE) {
-        /* 303-style square: asymmetrical saturation of the saw core (~42% pulse width, warm even harmonics) */
-        osc_out = mna_fast_tanhf((raw_saw - 0.16f) * 4.2f) + 0.12f;
+        float p  = v->osc.phase;
+        float dt = v->osc.phase_inc;
+        const float duty = 0.44f;
+        float sq = (p < duty) ? 1.0f : -1.0f;
+        sq += mna_poly_blep(p, dt);
+        float p2 = p + (1.0f - duty);
+        if (p2 >= 1.0f) p2 -= 1.0f;
+        sq -= mna_poly_blep(p2, dt);
+        p += dt;
+        if (p >= 1.0f) p -= 1.0f;
+        v->osc.phase = p;
+        /* Pre-filter AC coupling gives the woody, hollow square tilt */
+        osc_out = mna_onepole_hp(&v->pre_hp, sq * 0.92f);
     } else {
-        /* Slight analog saw curvature */
-        osc_out = mna_fast_tanhf(raw_saw * 1.18f);
+        float raw_saw = mna_osc_tick(&v->osc, MNA_WAVE_SAW);
+        /* Pre-filter AC coupling gives crisp analog saw droop & punch */
+        osc_out = mna_onepole_hp(&v->pre_hp, raw_saw * 1.05f);
     }
 
-    /* 3. Envelopes + Accent Sweep Capacitor */
+    /* 3. Envelopes + Accent "Wow" Sweep Capacitor */
     float meg = mna_env_tick(&v->meg_env);
     float amp = mna_env_tick(&v->vca_env);
     v->accent_sweep_cap = mna_flush_denormal(v->accent_sweep_cap * v->accent_sweep_decay);
+    /* ~10 ms RC bloom creates the iconic liquid "wow" chirp on accented notes */
+    v->accent_wow = mna_flush_denormal(v->accent_wow + (v->accent_sweep_cap - v->accent_wow) * v->accent_wow_coeff);
 
     float base_cut = mna_smooth_tick(&v->sm_cutoff);
     float reso     = mna_smooth_tick(&v->sm_reso);
@@ -160,25 +180,31 @@ float mna_acid_tick(mna_acid_voice_t *v)
     float drive    = mna_smooth_tick(&v->sm_drive);
 
     if (update) {
-    if (v->params.extended_mode && v->params.filter_tracking > 0.0f) {
-        float track_ratio = mna_fast_exp2f(((v->curr_midi - 36.0f) * (1.0f / 12.0f)) * v->params.filter_tracking);
-        base_cut *= track_ratio;
+        if (v->params.extended_mode && v->params.filter_tracking > 0.0f) {
+            float track_ratio = mna_fast_exp2f(((v->curr_midi - 36.0f) * (1.0f / 12.0f)) * v->params.filter_tracking);
+            base_cut *= track_ratio;
+        }
+
+        /* Classic bipolar env-mod floor pull-down + exponential sweep + accent wow bloom */
+        float floor_oct = -0.70f * env_mod;
+        float mod_oct = floor_oct + (meg * env_mod * 5.0f) + (v->accent_wow * v->params.accent_amt * 2.6f);
+        float eff_cutoff = mna_clampf(base_cut * mna_fast_exp2f(mod_oct), 35.0f, v->sample_rate * 0.42f);
+
+        /* 4. Coupled 4-stage ZDF Diode Ladder Filter with feedback HPF */
+        v->filter.drive = 1.0f + reso * 0.25f;
+        mna_diode_set(&v->filter, eff_cutoff, reso, v->sample_rate);
     }
+    float filt_out = mna_diode_tick(&v->filter, osc_out * 0.88f);
 
-    float mod_oct = (meg * env_mod * 4.8f) + (v->accent_sweep_cap * v->params.accent_amt * 2.4f);
-    float eff_cutoff = mna_clampf(base_cut * mna_fast_exp2f(mod_oct), 30.0f, v->sample_rate * 0.42f);
-
-    /* 4. Diode Ladder Filter with resonance low-end body compensation & warm drive */
-    v->filter.drive = 1.25f + reso * 0.65f;
-    mna_diode_set(&v->filter, eff_cutoff, reso, v->sample_rate);
-    }
-    float filt_in = osc_out * (0.85f + reso * 0.35f);
-    float filt_out = mna_diode_tick(&v->filter, filt_in);
-
-    /* 5. VCA + Warm 2x Oversampled Analog Overdrive + DC Block */
+    /* 5. VCA + Clean-to-Screaming 2x Oversampled Overdrive + DC Block */
     float vca_out = filt_out * amp * v->accent_vca_boost;
-    float od_gain = 1.35f + drive * 7.5f;
-    float out = mna_os2x_process(&v->os2x, vca_out, acid_overdrive_nl, od_gain, NULL);
+    float out;
+    if (drive < 0.02f) {
+        out = vca_out * 1.15f;
+    } else {
+        float od_gain = 1.0f + drive * 6.5f;
+        out = mna_os2x_process(&v->os2x, vca_out, acid_overdrive_nl, od_gain, NULL) * 1.10f;
+    }
     out = mna_onepole_hp(&v->dc_block, out);
-    return mna_clampf(out * 0.78f, -1.5f, 1.5f);
+    return mna_clampf(out * 0.85f, -1.5f, 1.5f);
 }

@@ -81,10 +81,13 @@ typedef struct {
     bool              last_playing;
     uint8_t           last_meter_px[MNA_CH_COUNT];
 
-    /* VOICE page live sync cache (detects MIDI CC / external param updates) */
+    /* VOICE page sub-page (0 = LPF: CUT/RES/ENV/DEC, 1 = TONE: WAV/ACC/OD/FLT) & live sync cache */
+    uint8_t           voice_subpage;
     float             last_voice_cut_hz;
     float             last_voice_res;
     float             last_voice_env;
+    float             last_voice_decay_ms;
+    float             last_voice_acc;
     float             last_voice_od;
     float             last_voice_dj;
     uint8_t           last_voice_flags;

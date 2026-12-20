@@ -46,15 +46,15 @@ void mna_project_init_defaults(mna_project_t *proj)
     proj->song_len = 2u;
     proj->midi_clock_mode = 1u; /* internal + clock out */
 
-    /* Default ACID A & B */
+    /* Default ACID A & B — tuned right in the classic diode-ladder squelch sweet spot */
     for (int i = 0; i < 2; ++i) {
         proj->acid_params[i].waveform = (i == 0) ? MNA_ACID_WAVE_SAW : MNA_ACID_WAVE_SQUARE;
-        proj->acid_params[i].cutoff_hz = (i == 0) ? 520.0f : 760.0f;
-        proj->acid_params[i].resonance = 0.72f;
-        proj->acid_params[i].env_mod = 0.70f;
-        proj->acid_params[i].decay_ms = 300.0f;
-        proj->acid_params[i].accent_amt = 0.80f;
-        proj->acid_params[i].overdrive = 0.25f;
+        proj->acid_params[i].cutoff_hz = (i == 0) ? 290.0f : 360.0f;
+        proj->acid_params[i].resonance = (i == 0) ? 0.78f : 0.72f;
+        proj->acid_params[i].env_mod = (i == 0) ? 0.72f : 0.65f;
+        proj->acid_params[i].decay_ms = (i == 0) ? 230.0f : 210.0f;
+        proj->acid_params[i].accent_amt = (i == 0) ? 0.85f : 0.80f;
+        proj->acid_params[i].overdrive = (i == 0) ? 0.12f : 0.10f;
         proj->acid_params[i].filter_18db = true;
         proj->acid_params[i].accent_decay_ms = 180.0f;
         proj->acid_params[i].soft_attack_ms = 1.5f;

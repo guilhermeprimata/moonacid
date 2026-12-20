@@ -29,13 +29,20 @@ void  mna_onepole_set(mna_onepole_t *f, float cutoff_hz, float sample_rate);
 float mna_onepole_lp(mna_onepole_t *f, float in);
 float mna_onepole_hp(mna_onepole_t *f, float in);
 
-/* 4-pole ZDF Diode-Ladder Filter (18 dB / 24 dB selectable) */
+/* 4-pole coupled ZDF Diode-Ladder Filter (18 dB half-cap / 24 dB symmetric + feedback HPF) */
 typedef struct {
     float s[4];
+    float hp_s;
+    float g0;
     float g;
+    float G0, G1, G2, G3;
+    float inv_d0, inv_d1, inv_d2, inv_d3;
+    float G_tot;
+    float a_hp, inv_dhp, hp_gain;
     float k;
+    float in_gain;
     float drive;
-    int   mode_18db; /* 0 = 24 dB/oct, 1 = 18 dB/oct asymmetric */
+    int   mode_18db; /* 0 = 24 dB/oct, 1 = 18 dB/oct asymmetric (half-cap stage 1) */
 } mna_diode_ladder_t;
 
 void  mna_diode_init(mna_diode_ladder_t *f);

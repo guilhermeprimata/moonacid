@@ -46,6 +46,7 @@ typedef struct {
     mna_env_t          meg_env;      /* filter envelope */
     mna_env_t          vca_env;      /* amplitude envelope */
     mna_os2x_t         os2x;         /* 2x oversampled overdrive */
+    mna_onepole_t      pre_hp;       /* ~42 Hz pre-filter AC coupling tilt */
     mna_onepole_t      dc_block;     /* ~20 Hz HP DC blocker */
 
     /* Slide & note state */
@@ -58,6 +59,8 @@ typedef struct {
     /* Accent sweep capacitor circuit (accumulates across consecutive accents) */
     float              accent_sweep_cap;
     float              accent_sweep_decay;
+    float              accent_wow;        /* ~10 ms RC bloom follower ("wow" squelch) */
+    float              accent_wow_coeff;
     float              accent_vca_boost;
 
     /* Parameter smoothers */

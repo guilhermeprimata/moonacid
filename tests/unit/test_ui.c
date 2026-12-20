@@ -541,6 +541,64 @@ MNA_TEST(test_voice_filter_curve_cutoff_midi_cc_and_dj)
     MNA_ASSERT_TRUE(count_color_in_voice_box(fb, 0xFDE0u) > 20);
 }
 
+MNA_TEST(test_edit_button_bass_opens_lpf_cut_res_env_dec)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, mna_hal_display_framebuffer());
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+    ui.selected_track = 4u; /* ACID A */
+
+    /* 1st press of EDIT (btn 26) on bass track -> MNA_PAGE_VOICE in LPF mode (subpage 0) */
+    mna_ui_on_button(&ui, &eng, 26u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_VOICE);
+    MNA_ASSERT_EQ_INT(ui.voice_subpage, 0);
+
+    /* K1=CUTOFF, K2=RESONANCE, K3=ENV MOD, K4=DECAY */
+    float c0 = eng.project.acid_params[0].cutoff_hz;
+    float r0 = eng.project.acid_params[0].resonance;
+    float e0 = eng.project.acid_params[0].env_mod;
+    float d0 = eng.project.acid_params[0].decay_ms;
+
+    mna_ui_on_encoder(&ui, &eng, 0u, 3);
+    mna_ui_on_encoder(&ui, &eng, 1u, 2);
+    mna_ui_on_encoder(&ui, &eng, 2u, 2);
+    mna_ui_on_encoder(&ui, &eng, 3u, 3);
+
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].cutoff_hz > c0);
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].resonance > r0);
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].env_mod > e0);
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].decay_ms > d0);
+
+    /* 2nd press of EDIT -> TONE subpage (K1:WAV, K2:ACC, K3:OD, K4:18/24DB) */
+    mna_ui_on_button(&ui, &eng, 26u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_VOICE);
+    MNA_ASSERT_EQ_INT(ui.voice_subpage, 1);
+
+    mna_acid_wave_t w0 = eng.project.acid_params[0].waveform;
+    bool flt0 = eng.project.acid_params[0].filter_18db;
+    mna_ui_on_encoder(&ui, &eng, 0u, 1);
+    mna_ui_on_encoder(&ui, &eng, 3u, 1);
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].waveform != w0);
+    MNA_ASSERT_TRUE(eng.project.acid_params[0].filter_18db != flt0);
+
+    /* 3rd press of EDIT -> GEN page */
+    mna_ui_on_button(&ui, &eng, 26u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_GEN);
+
+    /* Pressing EDIT from GEN on bass track returns directly to LPF (subpage 0) */
+    mna_ui_on_button(&ui, &eng, 26u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_VOICE);
+    MNA_ASSERT_EQ_INT(ui.voice_subpage, 0);
+
+    /* On drum track (0..3), EDIT opens GEN directly */
+    mna_ui_set_page(&ui, MNA_PAGE_STEPS);
+    ui.selected_track = 0u; /* KICK */
+    mna_ui_on_button(&ui, &eng, 26u, true);
+    MNA_ASSERT_EQ_INT(ui.page, MNA_PAGE_GEN);
+}
+
 int main(void)
 {
     MNA_RUN_TEST(test_physical_master_curve);
@@ -552,5 +610,6 @@ int main(void)
     MNA_RUN_TEST(test_glo_cycles_length_and_global_safe_while_playing);
     MNA_RUN_TEST(test_seq_hold_random_and_arp_hold_variation);
     MNA_RUN_TEST(test_voice_filter_curve_cutoff_midi_cc_and_dj);
+    MNA_RUN_TEST(test_edit_button_bass_opens_lpf_cut_res_env_dec);
     MNA_TEST_SUMMARY();
 }
