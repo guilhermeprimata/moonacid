@@ -456,6 +456,91 @@ MNA_TEST(test_seq_hold_random_and_arp_hold_variation)
     mna_ui_on_button(&ui, &eng, 31u, false);
 }
 
+static int find_voice_peak_x(const uint16_t *fb)
+{
+    /* Locate the bright white peak highlight (0xF7BEu) inside the VOICE graph box (x=16..222, y=48..115) */
+    int sum_x = 0, cnt = 0;
+    for (int y = 48; y <= 115; ++y) {
+        for (int x = 16; x < 222; ++x) {
+            if (fb[y * MNA_UI_W + x] == 0xF7BEu) {
+                sum_x += x;
+                cnt++;
+            }
+        }
+    }
+    return cnt > 0 ? (sum_x / cnt) : -1;
+}
+
+static int count_color_in_voice_box(const uint16_t *fb, uint16_t col)
+{
+    int cnt = 0;
+    for (int y = 48; y <= 115; ++y) {
+        for (int x = 16; x < 222; ++x) {
+            if (fb[y * MNA_UI_W + x] == col) cnt++;
+        }
+    }
+    return cnt;
+}
+
+MNA_TEST(test_voice_filter_curve_cutoff_midi_cc_and_dj)
+{
+    static mna_engine_t eng;
+    static mna_ui_t ui;
+    uint16_t *fb = mna_hal_display_framebuffer();
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
+    mna_ui_init(&ui, fb);
+    mna_ui_set_page(&ui, MNA_PAGE_VOICE);
+    ui.selected_track = 4u; /* ACID A */
+
+    /* 1. Low vs mid vs high vs extreme-high cutoff must shift curve monotonically rightward */
+    eng.project.acid_params[0].cutoff_hz = 40.0f;
+    ui.needs_full_redraw = true;
+    mna_ui_render(&ui, &eng);
+    int x_40 = find_voice_peak_x(fb);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    eng.project.acid_params[0].cutoff_hz = 520.0f;
+    mna_ui_render(&ui, &eng); /* auto-detects cutoff change even without manual needs_full_redraw */
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    int x_520 = find_voice_peak_x(fb);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    eng.project.acid_params[0].cutoff_hz = 6000.0f;
+    mna_ui_render(&ui, &eng);
+    int x_6k = find_voice_peak_x(fb);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    eng.project.acid_params[0].cutoff_hz = 12000.0f;
+    mna_ui_render(&ui, &eng);
+    int x_12k = find_voice_peak_x(fb);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    MNA_ASSERT_TRUE(x_40 > 16 && x_40 < x_520);
+    MNA_ASSERT_TRUE(x_520 < x_6k);
+    MNA_ASSERT_TRUE(x_6k < x_12k); /* no premature upper dead-zone clamp at 5kHz */
+
+    /* 2. External MIDI CC 74 (cutoff) in audio thread must trigger VOICE redraw automatically */
+    mna_engine_handle_midi_byte(&eng, 0xB0u);
+    mna_engine_handle_midi_byte(&eng, 74u);
+    mna_engine_handle_midi_byte(&eng, 16u);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    int x_cc = find_voice_peak_x(fb);
+    MNA_ASSERT_TRUE(x_cc < x_520);
+    mna_gfx_clear_dirty(&ui.gfx);
+
+    /* Calling render again without changes must stay clean (no wasted SPI blits) */
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_FALSE(ui.gfx.dirty);
+
+    /* 3. PRESETS (enc_id 5 = Master DJ Filter) must draw amber overlay (0xFDE0) on VOICE graph */
+    MNA_ASSERT_EQ_INT(count_color_in_voice_box(fb, 0xFDE0u), 0);
+    mna_ui_on_encoder(&ui, &eng, 5u, -4);
+    mna_ui_render(&ui, &eng);
+    MNA_ASSERT_TRUE(ui.gfx.dirty);
+    MNA_ASSERT_TRUE(count_color_in_voice_box(fb, 0xFDE0u) > 20);
+}
+
 int main(void)
 {
     MNA_RUN_TEST(test_physical_master_curve);
@@ -466,5 +551,6 @@ int main(void)
     MNA_RUN_TEST(test_home_mixer_controls_and_meters);
     MNA_RUN_TEST(test_glo_cycles_length_and_global_safe_while_playing);
     MNA_RUN_TEST(test_seq_hold_random_and_arp_hold_variation);
+    MNA_RUN_TEST(test_voice_filter_curve_cutoff_midi_cc_and_dj);
     MNA_TEST_SUMMARY();
 }

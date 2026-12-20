@@ -1112,6 +1112,37 @@ static void draw_mixer_meter(mna_gfx_t *g, int ch, uint8_t mpx)
     }
 }
 
+static float voice_hz_to_norm(float hz)
+{
+    if (hz < 40.0f) hz = 40.0f;
+    if (hz > 12000.0f) hz = 12000.0f;
+    float n = logf(hz / 40.0f) / logf(300.0f);
+    if (n < 0.0f) n = 0.0f;
+    if (n > 1.0f) n = 1.0f;
+    return 0.04f + 0.90f * n;
+}
+
+static uint8_t voice_pack_flags(const mna_engine_t *eng, int ai)
+{
+    uint8_t f = (uint8_t)(ai & 1);
+    if (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE) f |= 2u;
+    if (eng->project.acid_params[ai].filter_18db) f |= 4u;
+    return f;
+}
+
+static bool voice_params_changed(const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    if (ui->selected_track < 4u) return false;
+    int ai = (int)ui->selected_track - 4;
+    const mna_acid_params_t *ap = &eng->project.acid_params[ai];
+    return (ap->cutoff_hz != ui->last_voice_cut_hz) ||
+           (ap->resonance != ui->last_voice_res) ||
+           (ap->env_mod != ui->last_voice_env) ||
+           (ap->overdrive != ui->last_voice_od) ||
+           (eng->project.dj_filter != ui->last_voice_dj) ||
+           (voice_pack_flags(eng, ai) != ui->last_voice_flags);
+}
+
 void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
 {
     if (!ui || !eng || !ui->gfx.fb) return;
@@ -1126,6 +1157,8 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
     /* Partial dirty-rect fast path when no full redraw is pending */
     if (!ui->needs_full_redraw) {
         if (ui->page != MNA_PAGE_SPLASH && eng->seq.playing != ui->last_playing) {
+            ui->needs_full_redraw = true;
+        } else if (ui->page == MNA_PAGE_VOICE && voice_params_changed(ui, eng)) {
             ui->needs_full_redraw = true;
         } else {
             if (ui->toast_ms == 0u) {
@@ -1245,34 +1278,136 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
     } else if (ui->page == MNA_PAGE_VOICE) {
         if (ui->selected_track >= 4u) {
             int ai = ui->selected_track - 4;
-            char buf[40];
+            const mna_acid_params_t *ap = &eng->project.acid_params[ai];
+            char buf[44];
+            float cut_hz = ap->cutoff_hz;
+            float res = ap->resonance;
+            float env_mod = ap->env_mod;
+            float od = ap->overdrive;
+            float dj = eng->project.dj_filter;
+            ui->last_voice_cut_hz = cut_hz;
+            ui->last_voice_res = res;
+            ui->last_voice_env = env_mod;
+            ui->last_voice_od = od;
+            ui->last_voice_dj = dj;
+            ui->last_voice_flags = voice_pack_flags(eng, ai);
+
             mna_gfx_draw_text(g, 10u, 32u, ai == 0 ? "VOICE // ACID A" : "VOICE // ACID B", C_CYAN, C_BG, 1u);
-            mna_gfx_fill_rect(g, 12u, 48u, 216u, 68u, C_PANEL);
-            mna_gfx_draw_rect(g, 12u, 48u, 216u, 68u, C_CYAN);
-            float cut_norm = (logf(eng->project.acid_params[ai].cutoff_hz / 40.0f)) / logf(300.0f);
-            if (cut_norm < 0.1f) cut_norm = 0.1f;
-            if (cut_norm > 0.85f) cut_norm = 0.85f;
-            float res = eng->project.acid_params[ai].resonance;
-            for (uint16_t x = 16u; x < 222u; ++x) {
-                float t = (float)(x - 16u) / 206.0f;
-                float pk = (res * 26.0f) * expf(-((t - cut_norm) * (t - cut_norm)) / 0.004f);
-                float roll = (t < cut_norm) ? 0.0f : (t - cut_norm) * 95.0f;
-                int fy = 82 - (int)pk + (int)roll;
-                if (fy < 52) fy = 52;
-                if (fy > 112) fy = 112;
-                mna_gfx_fill_rect(g, x, (uint16_t)fy, 2u, 2u, C_ACID);
+            mna_gfx_fill_rect(g, 12u, 46u, 216u, 72u, C_PANEL);
+            mna_gfx_draw_rect(g, 12u, 46u, 216u, 72u, C_CYAN);
+
+            /* Logarithmic frequency grid landmarks: 100 Hz, 1 kHz, 10 kHz */
+            const uint16_t gx0 = 16u;
+            const uint16_t gw  = 206u;
+            const uint16_t gy0 = 48u;
+            const uint16_t gy1 = 115u;
+            const float grid_hz[3] = { 100.0f, 1000.0f, 10000.0f };
+            for (int gi = 0; gi < 3; ++gi) {
+                uint16_t gx = (uint16_t)(gx0 + (uint16_t)(voice_hz_to_norm(grid_hz[gi]) * (float)gw + 0.5f));
+                mna_gfx_fill_rect(g, gx, gy0, 1u, (uint16_t)(gy1 - gy0), C_SCAN);
             }
+
+            float cut_norm = voice_hz_to_norm(cut_hz);
+            uint16_t cut_x = (uint16_t)(gx0 + (uint16_t)(cut_norm * (float)gw + 0.5f));
+
+            /* Envelope modulation sweep range (magenta band + ghost peak curve) */
+            float env_hz = cut_hz * powf(2.0f, env_mod * 4.0f);
+            float env_norm = voice_hz_to_norm(env_hz);
+            uint16_t env_x = (uint16_t)(gx0 + (uint16_t)(env_norm * (float)gw + 0.5f));
+            if (env_mod > 0.02f && env_x > cut_x + 2u) {
+                mna_gfx_fill_rect(g, cut_x, 51u, (uint16_t)(env_x - cut_x), 3u, C_MAGENTA);
+                for (uint16_t x = gx0; x < (uint16_t)(gx0 + gw); x += 3u) {
+                    float t = (float)(x - gx0) / (float)gw;
+                    float epk = (res * 22.0f) * expf(-((t - env_norm) * (t - env_norm)) / 0.0045f);
+                    float eroll = (t < env_norm) ? 0.0f : (t - env_norm) * (ap->filter_18db ? 105.0f : 140.0f);
+                    int efy = 84 - (int)epk + (int)eroll;
+                    if (efy < 54) efy = 54;
+                    if (efy > 113) efy = 113;
+                    mna_gfx_fill_rect(g, x, (uint16_t)efy, 2u, 1u, C_PURPLE);
+                }
+            }
+
+            /* Vertical cyan cutoff marker line */
+            for (uint16_t y = gy0; y < gy1; y += 3u) {
+                mna_gfx_fill_rect(g, cut_x, y, 1u, 2u, C_CYAN);
+            }
+
+            /* Main diode-ladder filter response curve (connected vertical spans) */
+            float slope = ap->filter_18db ? 105.0f : 145.0f;
+            int prev_fy = -1;
+            for (uint16_t x = gx0; x < (uint16_t)(gx0 + gw); ++x) {
+                float t = (float)(x - gx0) / (float)gw;
+                float pk = (res * 28.0f) * expf(-((t - cut_norm) * (t - cut_norm)) / 0.0042f);
+                float roll = (t < cut_norm) ? 0.0f : (t - cut_norm) * slope;
+                int fy = 84 - (int)pk + (int)roll;
+                if (fy < 52) fy = 52;
+                if (fy > 113) fy = 113;
+                int y_lo = (prev_fy < 0 || fy < prev_fy) ? fy : prev_fy;
+                int y_hi = (prev_fy < 0 || fy > prev_fy) ? fy : prev_fy;
+                int h = (y_hi - y_lo) + 2;
+                if (y_lo + h > 115) h = 115 - y_lo;
+                if (h < 1) h = 1;
+                mna_gfx_fill_rect(g, x, (uint16_t)y_lo, 2u, (uint16_t)h, C_ACID);
+                prev_fy = fy;
+            }
+            /* Bright white highlight dot at the cutoff resonance peak */
+            {
+                int pk_y = 84 - (int)(res * 28.0f);
+                if (pk_y < 52) pk_y = 52;
+                if (pk_y > 112) pk_y = 112;
+                mna_gfx_fill_rect(g, (uint16_t)(cut_x > 1u ? cut_x - 1u : cut_x), (uint16_t)(pk_y - 1), 3u, 3u, C_TXT);
+            }
+
+            /* Master DJ Filter overlay (amber) when PRESETS knob is off center */
+            bool dj_active = (fabsf(dj - 0.5f) > 0.02f);
+            bool dj_hp = (dj > 0.5f);
+            float dj_hz = 0.0f;
+            if (dj_active) {
+                if (!dj_hp) {
+                    float dt = dj / 0.48f;
+                    dj_hz = 80.0f * powf(200.0f, dt);
+                } else {
+                    float dt = (dj - 0.52f) / 0.48f;
+                    dj_hz = 40.0f * powf(220.0f, dt);
+                }
+                float dj_norm = voice_hz_to_norm(dj_hz);
+                uint16_t dj_x = (uint16_t)(gx0 + (uint16_t)(dj_norm * (float)gw + 0.5f));
+                for (uint16_t y = gy0; y < gy1; y += 4u) {
+                    mna_gfx_fill_rect(g, dj_x, y, 1u, 2u, C_AMBER);
+                }
+                for (uint16_t x = gx0; x < (uint16_t)(gx0 + gw); x += 2u) {
+                    float t = (float)(x - gx0) / (float)gw;
+                    float droll = dj_hp
+                        ? ((t > dj_norm) ? 0.0f : (dj_norm - t) * 115.0f)
+                        : ((t < dj_norm) ? 0.0f : (t - dj_norm) * 115.0f);
+                    int dfy = 76 + (int)droll;
+                    if (dfy < 52) dfy = 52;
+                    if (dfy > 113) dfy = 113;
+                    mna_gfx_fill_rect(g, x, (uint16_t)dfy, 1u, 2u, C_AMBER);
+                }
+            }
+
             snprintf(buf, sizeof(buf), "CUT:%dHZ  WAVE:%s",
-                     (int)eng->project.acid_params[ai].cutoff_hz,
-                     eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE ? "SQR" : "SAW");
+                     (int)(cut_hz + 0.5f),
+                     ap->waveform == MNA_ACID_WAVE_SQUARE ? "SQR" : "SAW");
             mna_gfx_draw_text(g, 14u, 126u, buf, C_CYAN, C_BG, 1u);
             snprintf(buf, sizeof(buf), "RES:%d%%  ENV:%d%%  OD:%d%%",
-                     (int)(res * 100.0f),
-                     (int)(eng->project.acid_params[ai].env_mod * 100.0f),
-                     (int)(eng->project.acid_params[ai].overdrive * 100.0f));
+                     (int)(res * 100.0f + 0.5f),
+                     (int)(env_mod * 100.0f + 0.5f),
+                     (int)(od * 100.0f + 0.5f));
             mna_gfx_draw_text(g, 14u, 146u, buf, C_MAGENTA, C_BG, 1u);
-            mna_gfx_draw_text(g, 14u, 174u, "K5:CUTOFF  OCT:TRACK", C_ACID, C_BG, 1u);
-            mna_gfx_draw_text(g, 14u, 194u, eng->project.acid_params[ai].filter_18db ? "FILTER: 18DB DIODE" : "FILTER: 24DB DIODE", C_MUTED, C_BG, 1u);
+            mna_gfx_draw_text(g, 14u, 170u, "ALG:CUTOFF PRE:DJ OCT:TRK", C_ACID, C_BG, 1u);
+            if (dj_active) {
+                snprintf(buf, sizeof(buf), "%s  DJ:%s %dHZ",
+                         ap->filter_18db ? "18DB" : "24DB",
+                         dj_hp ? "HP" : "LP",
+                         (int)(dj_hz + 0.5f));
+                mna_gfx_draw_text(g, 14u, 192u, buf, C_AMBER, C_BG, 1u);
+            } else {
+                mna_gfx_draw_text(g, 14u, 192u,
+                                  ap->filter_18db ? "FILTER: 18DB DIODE  DJ:OFF" : "FILTER: 24DB DIODE  DJ:OFF",
+                                  C_MUTED, C_BG, 1u);
+            }
             draw_footer_hint(g, "K1:WAV K2:RES K3:ENV K4:OD");
         } else {
             const char *st_str = "808-STYLE";
@@ -1507,7 +1642,7 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
             mna_gfx_fill_rect(g,x+2u,192u,54u,13u,mute?C_MAGENTA:C_BG);
             mna_gfx_draw_text(g,x+5u,195u,"MUTE",mute?C_BG:C_TXT,mute?C_MAGENTA:C_BG,1u);
         }
-        mna_gfx_draw_text(g,3u,210u,"K1-4 EDIT / K5/1-2 ROW / OCT CHN",C_TXT,C_BG,1u);
+        mna_gfx_draw_text(g,3u,210u,"K1-4 EDIT / ALG/1-2 ROW / OCT CHN",C_TXT,C_BG,1u);
         mna_gfx_draw_text(g,3u,219u,"9-16 ASSIGN  3-6 MUTE 18-21 SOLO",C_MUTED,C_BG,1u);
         mna_gfx_draw_text(g,3u,228u,"AUTO SAVE ASSIGN: STOP + 2S",C_MUTED,C_BG,1u);
     } else if (ui->page == MNA_PAGE_ABOUT) {

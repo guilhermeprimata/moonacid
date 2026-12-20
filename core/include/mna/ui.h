@@ -80,6 +80,14 @@ typedef struct {
     uint8_t           last_play_step;
     bool              last_playing;
     uint8_t           last_meter_px[MNA_CH_COUNT];
+
+    /* VOICE page live sync cache (detects MIDI CC / external param updates) */
+    float             last_voice_cut_hz;
+    float             last_voice_res;
+    float             last_voice_env;
+    float             last_voice_od;
+    float             last_voice_dj;
+    uint8_t           last_voice_flags;
 } mna_ui_t;
 
 /* GFX & Font */
