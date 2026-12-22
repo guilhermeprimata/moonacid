@@ -62,12 +62,8 @@ static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
         }
         return;
     }
-    for (unsigned k=16u;k<27u;++k) mna_hal_led_set((uint16_t)(14u+k),0u,0u,0u);
-    /* Keys 14..29 correspond to the first 16 note keys (steps 1..16) */
-    for (uint16_t i = 0u; i < 16u; ++i) {
-        uint8_t step_idx = (uint8_t)(ui->step_page * 16u + i);
-        bool on = (step_idx < len) && ((trk->steps[step_idx].active != 0u) || (step_idx == cur_step));
-        mna_hal_led_set((uint16_t)(14u + i), on ? 255u : 0u, 0u, 0u);
+    for (uint16_t k = 0u; k < 27u; ++k) {
+        mna_fm1_led_level((uint16_t)(14u + k), mna_ui_key_led(ui, eng, k));
     }
 }
 

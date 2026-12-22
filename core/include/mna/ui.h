@@ -70,6 +70,9 @@ typedef struct {
     bool              oct_plus_down;
     bool              oct_minus_down;
     bool              oct_combo_fired;
+    bool              page_mute_held;
+    bool              page_mute_combo_used;
+    bool              anim_dirty;
 
     /* Timed toast overlay banner */
     char              toast_msg[36];
@@ -116,6 +119,7 @@ void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down);
 void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool down);
 void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t delta);
 uint8_t mna_ui_live_led(const mna_ui_t *ui, unsigned raw_key);
+uint8_t mna_ui_key_led(const mna_ui_t *ui, const mna_engine_t *eng, uint16_t raw_key);
 void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng);
 
 #ifdef __cplusplus

@@ -32,10 +32,28 @@ MNA_TEST(test_ui_dirty_rects_and_navigation)
     MNA_ASSERT_TRUE(ui.gfx.dirty);
     mna_gfx_clear_dirty(&ui.gfx);
 
-    /* Toggle step 3 on ACID A */
+    /* Toggle step 3 on ACID A via white key 3 (raw chromatic key 6 = B3) */
     uint8_t prev = eng.project.banks[0][0].tracks[4].steps[3].active;
-    mna_ui_on_key(&ui, &eng, 3u, true);
+    mna_ui_on_key(&ui, &eng, 6u, true);
     MNA_ASSERT_EQ_INT(eng.project.banks[0][0].tracks[4].steps[3].active, prev ^ 1u);
+
+    /* Top black keys select tracks instantly (OP1=key 1 -> KICK, OP6=key 13 -> ACID B, OP5=key 10 -> ACID A) */
+    mna_ui_on_key(&ui, &eng, 1u, true);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 0);
+    mna_ui_on_key(&ui, &eng, 13u, true);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 5);
+    mna_ui_on_key(&ui, &eng, 10u, true);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 4);
+
+    /* Hold last black key (25) + OP1 (1) toggles KICK mute without switching track */
+    bool kmute0 = eng.project.mixer_strips[1].mute;
+    mna_ui_on_key(&ui, &eng, 25u, true);
+    mna_ui_on_key(&ui, &eng, 1u, true);
+    mna_ui_on_key(&ui, &eng, 1u, false);
+    mna_ui_on_key(&ui, &eng, 25u, false);
+    MNA_ASSERT_EQ_INT(eng.project.mixer_strips[1].mute, !kmute0);
+    MNA_ASSERT_EQ_INT(ui.selected_track, 4);
+    eng.project.mixer_strips[1].mute = kmute0;
 
     /* Test dedicated encoders 4 (Cutoff) and 5 (DJ Filter) */
     float cut_before = eng.project.acid_params[0].cutoff_hz;

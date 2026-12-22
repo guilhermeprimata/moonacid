@@ -34,6 +34,48 @@ static const char *k_trk_names[MNA_NUM_TRACKS] = {
     "1:KICK", "2:RIDE", "3:CLAP", "4:HATS", "5:ACID A", "6:ACID B"
 };
 
+static const char *k_trk_short[MNA_NUM_TRACKS] = {
+    "KK", "RD", "CP", "HH", "A1", "A2"
+};
+
+static const char *k_trk_title[MNA_NUM_TRACKS] = {
+    "KICK", "RIDE", "CLAP", "HATS", "ACID A", "ACID B"
+};
+
+/* Physical FM-1 27-key chromatic bed (F3=0..G5=26): 16 white step keys + 11 black shortcut keys */
+static const uint8_t k_white_keys[16] = {
+    0u, 2u, 4u, 6u, 7u, 9u, 11u, 12u, 14u, 16u, 18u, 19u, 21u, 23u, 24u, 26u
+};
+static const uint8_t k_black_keys[11] = {
+    1u, 3u, 5u, 8u, 10u, 13u, 15u, 17u, 20u, 22u, 25u
+};
+
+static int find_white_step(uint16_t raw_key)
+{
+    for (int i = 0; i < 16; ++i) {
+        if (k_white_keys[i] == raw_key) return i;
+    }
+    return -1;
+}
+
+static int find_black_key(uint16_t raw_key)
+{
+    for (int i = 0; i < 11; ++i) {
+        if (k_black_keys[i] == raw_key) return i;
+    }
+    return -1;
+}
+
+static void format_note_name(uint8_t midi, char out[5])
+{
+    static const char *k_pc[12] = {
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
+    };
+    int oct = (int)(midi / 12u) - 1;
+    const char *n = k_pc[midi % 12u];
+    snprintf(out, 5u, "%s%d", n, oct);
+}
+
 static const uint8_t k_len_presets[6] = { 4u, 8u, 12u, 16u, 24u, 32u };
 
 static const uint16_t k_stars[12][3] = {
@@ -214,6 +256,9 @@ void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms)
 {
     if (!ui) return;
     ui->anim_frame++;
+    if ((ui->anim_frame & 1u) == 0u) {
+        ui->anim_dirty = true;
+    }
     if (ui->toast_ms > 0u) {
         if (dt_ms >= ui->toast_ms) {
             ui->toast_ms = 0u;
@@ -227,14 +272,14 @@ void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms)
         ui->hold_ms += dt_ms;
         ui->hold_bar_dirty = true;
     }
-    if (ui->oct_plus_down || ui->oct_minus_down) {
+    if (ui->oct_plus_down || ui->oct_minus_down || ui->page_mute_held) {
         ui->idle_ms = 0u;
     }
     if (ui->page == MNA_PAGE_SPLASH || ui->page == MNA_PAGE_SCREENSAVER) {
         return;
     }
     if (ui->page == MNA_PAGE_PERF) return; /* live page must stay visible */
-    if (ui->hold_active || ui->oct_plus_down || ui->oct_minus_down) return;
+    if (ui->hold_active || ui->oct_plus_down || ui->oct_minus_down || ui->page_mute_held) return;
     ui->idle_ms += dt_ms;
     if (ui->idle_ms >= MNA_SCREENSAVER_TIMEOUT_MS) {
         ui->prev_page = ui->page;
@@ -340,6 +385,48 @@ static void live_gain(mna_ui_t *ui, mna_engine_t *eng, uint16_t slot, int16_t de
     ui->needs_full_redraw = true;
 }
 
+uint8_t mna_ui_key_led(const mna_ui_t *ui, const mna_engine_t *eng, uint16_t raw_key)
+{
+    if (!ui || !eng || raw_key >= 27u) return 0u;
+    if (ui->page == MNA_PAGE_PERF) return mna_ui_live_led(ui, raw_key);
+
+    if (ui->key_note_mode) {
+        int bk = find_black_key(raw_key);
+        return (bk >= 0) ? 1u : 2u;
+    }
+
+    int bk = find_black_key(raw_key);
+    if (bk >= 0) {
+        if (bk < (int)MNA_NUM_TRACKS) {
+            int ch = mna_track_to_channel(bk);
+            bool muted = (ch >= 0) && eng->project.mixer_strips[ch].mute;
+            if (ui->page_mute_held) return muted ? 0u : 2u;
+            if ((uint8_t)bk == (ui->selected_track % MNA_NUM_TRACKS)) return 3u;
+            return muted ? 0u : 1u;
+        }
+        if (bk == 6) return ui->key_note_mode ? 3u : 1u; /* PIT: live keys */
+        if (bk == 7) return 1u;                          /* GLO: wave/style */
+        if (bk == 8 || bk == 9) return 1u;               /* MONO/POLY: len */
+        if (bk == 10) return (ui->page_mute_held || ui->step_page > 0u) ? 3u : 1u;
+        return 0u;
+    }
+
+    int w = find_white_step(raw_key);
+    if (w >= 0) {
+        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+        uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
+        const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
+        uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+        uint8_t step_idx = (uint8_t)(ui->step_page * 16u + (uint8_t)w);
+        if (step_idx >= len) return 0u;
+        uint8_t cur_step = eng->seq.playing ? (uint8_t)((eng->seq.step_idx[trk_idx] + len - 1u) % len) : 255u;
+        if (step_idx == cur_step) return 3u;
+        if (trk->steps[step_idx].active) return trk->steps[step_idx].accent ? 2u : 1u;
+    }
+    return 0u;
+}
+
 void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down)
 {
     if (!ui || !eng) return;
@@ -376,7 +463,25 @@ void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down)
         }
         return;
     }
+
+    int bk = find_black_key(key_id);
     if (!down) {
+        if (bk == 10 && ui->page_mute_held) {
+            bool used = ui->page_mute_combo_used;
+            ui->page_mute_held = false;
+            ui->page_mute_combo_used = false;
+            if (!used) {
+                uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+                uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+                const mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
+                if (trk->length > 16u) {
+                    ui->step_page ^= 1u;
+                    mna_ui_toast(ui, ui->step_page ? "STEPS 17-32" : "STEPS 1-16");
+                }
+            }
+            ui->needs_full_redraw = true;
+            return;
+        }
         if (ui->key_note_mode && key_id < 27u) {
             int ai = (ui->selected_track == 5u) ? 1 : 0;
             mna_acid_note_off(&eng->acid[ai]);
@@ -394,20 +499,108 @@ void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down)
         int ai = (ui->selected_track == 5u) ? 1 : 0;
         eng->test_tone_enabled = false;
         mna_acid_note_on(&eng->acid[ai], (uint8_t)(29u + key_id), false, false);
-        if(eng->seq.motion_rec && eng->seq.playing) {
-            unsigned t=(unsigned)ai+4u;
-            mna_track_t *trk=&eng->project.banks[eng->project.active_bank%MNA_MAX_BANKS][eng->project.active_pattern%MNA_PATTERNS_PER_BANK].tracks[t];
-            unsigned len=trk->length?trk->length:16u; if(len>MNA_MAX_STEPS)len=MNA_MAX_STEPS;
-            unsigned idx=(eng->seq.step_idx[t]+len-1u)%len;
-            trk->steps[idx].active=1u; trk->steps[idx].note=(uint8_t)(29u+key_id);
-            trk->steps[idx].probability=100u; ui->needs_full_redraw=true;
+        if (eng->seq.motion_rec && eng->seq.playing) {
+            unsigned t = (unsigned)ai + 4u;
+            mna_track_t *trk = &eng->project.banks[eng->project.active_bank % MNA_MAX_BANKS]
+                                                   [eng->project.active_pattern % MNA_PATTERNS_PER_BANK].tracks[t];
+            unsigned len = trk->length ? trk->length : 16u;
+            if (len > MNA_MAX_STEPS) len = MNA_MAX_STEPS;
+            unsigned idx = (eng->seq.step_idx[t] + len - 1u) % len;
+            trk->steps[idx].active = 1u;
+            trk->steps[idx].note = (uint8_t)(29u + key_id);
+            trk->steps[idx].probability = 100u;
+            ui->needs_full_redraw = true;
         }
         return;
     }
-    if (key_id < 16u) {
+
+    /* Top 11 black keys: instant track selector, quick wave/style, loop /2 x2, and Page/Mute shift! */
+    if (bk >= 0) {
         uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
         uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        uint8_t s = (uint8_t)(ui->step_page * 16u + key_id);
+        if (bk == 10) {
+            ui->page_mute_held = true;
+            ui->page_mute_combo_used = false;
+            ui->needs_full_redraw = true;
+            return;
+        }
+        if (bk < (int)MNA_NUM_TRACKS) {
+            if (ui->page_mute_held) {
+                ui->page_mute_combo_used = true;
+                int ch = mna_track_to_channel(bk);
+                if (ch >= 0) {
+                    eng->project.mixer_strips[ch].mute = !eng->project.mixer_strips[ch].mute;
+                    mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
+                    mna_engine_post_cmd(eng, &cmd);
+                    char msg[28];
+                    snprintf(msg, sizeof(msg), "%s: %s",
+                             eng->project.mixer_strips[ch].mute ? "MUTE" : "UNMUTE",
+                             k_trk_title[bk]);
+                    mna_ui_toast(ui, msg);
+                }
+            } else {
+                ui->selected_track = (uint8_t)bk;
+                ui->last_play_step = 255u;
+                ui->needs_full_redraw = true;
+            }
+            return;
+        }
+        if (bk == 6) { /* PIT: toggle live acid keyboard */
+            ui->key_note_mode = !ui->key_note_mode;
+            if (ui->key_note_mode && ui->selected_track < 4u) ui->selected_track = 4u;
+            mna_ui_toast(ui, ui->key_note_mode ? "LIVE ACID KEYS ON" : "X0X STEP GRID ON");
+            return;
+        }
+        if (bk == 7) { /* GLO: quick SAW/SQR (acid) or 808/909 (drums) */
+            mna_ui_on_button(ui, eng, 11u, true);
+            if (ui->selected_track >= 4u) {
+                int ai = (int)ui->selected_track - 4;
+                mna_ui_toast(ui, eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE
+                             ? "WAVE: SQUARE" : "WAVE: SAWTOOTH");
+            } else {
+                bool is909 = (ui->selected_track == 0u && eng->project.kick_params.style == MNA_STYLE_909)
+                          || (ui->selected_track == 1u && eng->project.ride_params.style == MNA_STYLE_909)
+                          || (ui->selected_track == 2u && eng->project.clap_params.style == MNA_STYLE_909)
+                          || (ui->selected_track == 3u && eng->project.hihats_params.style == MNA_STYLE_909);
+                mna_ui_toast(ui, is909 ? "DRUM: 909-STYLE" : "DRUM: 808-STYLE");
+            }
+            return;
+        }
+        if (bk == 8 || bk == 9) { /* MONO: len / 2 (min 4) | POLY: len * 2 (max 32) */
+            uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
+            mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
+            uint8_t cur = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+            uint8_t nlen = (bk == 8) ? (uint8_t)(cur > 4u ? (cur / 2u) : 4u)
+                                     : (uint8_t)(cur < 32u ? (cur * 2u) : 32u);
+            if (nlen < 4u) nlen = 4u;
+            if (nlen > 32u) nlen = 32u;
+            if (bk == 9 && nlen > cur) {
+                /* Mirror first half into newly extended second half if empty */
+                bool empty = true;
+                for (uint8_t s = cur; s < nlen; ++s) {
+                    if (trk->steps[s].active) { empty = false; break; }
+                }
+                if (empty) {
+                    for (uint8_t s = cur; s < nlen; ++s) {
+                        trk->steps[s] = trk->steps[s - cur];
+                    }
+                }
+            }
+            set_track_length_safe(eng, trk, trk_idx, nlen);
+            if (nlen <= 16u) ui->step_page = 0u;
+            char msg[24];
+            snprintf(msg, sizeof(msg), "%s LEN: %u", k_trk_short[trk_idx], (unsigned)nlen);
+            mna_ui_toast(ui, msg);
+            return;
+        }
+    }
+
+    /* Bottom 16 white keys: direct 16-step X0X toggles */
+    int w = find_white_step(key_id);
+    if (w >= 0) {
+        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+        uint8_t s = (uint8_t)(ui->step_page * 16u + (uint8_t)w);
         mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
         trk->steps[s].active ^= 1u;
         ui->selected_step = s;
@@ -937,6 +1130,177 @@ void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t
     }
 }
 
+static uint8_t current_play_step(const mna_engine_t *eng, uint8_t trk_idx);
+
+/* ---- Cute Quirky Acid Blob Mascot (zero heavy math, ultra-fast dirty-rect friendly) ---- */
+static void draw_acid_blob_sprite(mna_gfx_t *g, uint16_t cx, uint16_t cy,
+                                  uint32_t frame, float kick_pk, float acid_pk,
+                                  float cut_hz, float res, bool accented, bool slided, bool playing)
+{
+    /* Squash & stretch on Kick hit + playful idle breathing */
+    int bounce = 0;
+    int squash = 0;
+    if (kick_pk > 0.25f) {
+        squash = 2;
+        bounce = -2;
+    } else if (playing) {
+        bounce = ((frame >> 2) & 1u) ? -1 : 0;
+    } else {
+        bounce = ((frame >> 4) & 1u) ? -1 : 0;
+    }
+    int lean = slided ? 2 : 0;
+
+    int bx = (int)cx - 14 - squash;
+    int by = (int)cy - 10 + bounce + (squash > 0 ? 1 : 0);
+    int bw = 28 + squash * 2;
+    int bh = 22 - squash;
+
+    /* Cute glowing antenna on top */
+    static const int8_t ant_sway[4] = { -2, 0, 2, 0 };
+    int ax = (int)cx + lean + ant_sway[(frame >> 2) & 3u];
+    int ay = by - 8;
+    uint16_t tip_col = (accented || res > 0.65f || acid_pk > 0.40f) ? C_MAGENTA : C_CYAN;
+    mna_gfx_fill_rect(g, (uint16_t)((int)cx + lean), (uint16_t)(by - 5), 2u, 6u, C_CYAN);
+    mna_gfx_fill_rect(g, (uint16_t)(ax - 2), (uint16_t)ay, 5u, 5u, tip_col);
+    mna_gfx_fill_rect(g, (uint16_t)(ax - 1), (uint16_t)(ay + 1), 2u, 2u, C_TXT);
+
+    /* Rounded blob silhouette (head + chubby body + little slime feet) */
+    uint16_t body_col = (accented && playing) ? 0x5FF4u : C_ACID;
+    uint16_t shade_col = 0x1B88u;
+    /* Shadow underneath */
+    mna_gfx_fill_rect(g, (uint16_t)((int)cx - 11), (uint16_t)((int)cy + 14), 22u, 3u, C_SCAN);
+    /* Slime body layers */
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 4 + lean), (uint16_t)by, (uint16_t)(bw - 8), 4u, body_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 2 + lean), (uint16_t)(by + 3), (uint16_t)(bw - 4), (uint16_t)(bh - 6), body_col);
+    mna_gfx_fill_rect(g, (uint16_t)bx, (uint16_t)(by + 8), (uint16_t)bw, (uint16_t)(bh - 10), body_col);
+    /* Soft bottom shade + cute stubby feet */
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 2), (uint16_t)(by + bh - 4), (uint16_t)(bw - 4), 3u, shade_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 4), (uint16_t)(by + bh - 1), 6u, 3u, body_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + bw - 10), (uint16_t)(by + bh - 1), 6u, 3u, body_col);
+    /* Specular glossy highlight on top-left forehead */
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 5 + lean), (uint16_t)(by + 3), 5u, 2u, C_TXT);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 4 + lean), (uint16_t)(by + 5), 2u, 2u, C_TXT);
+
+    /* Expressive eyes: blink periodically & widen as Cutoff opens! */
+    bool blink = ((frame & 63u) == 0u || (frame & 63u) == 1u);
+    int ex1 = (int)cx - 7 + lean;
+    int ex2 = (int)cx + 3 + lean;
+    int ey = by + 7;
+    if (blink) {
+        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)(ey + 2), 5u, 2u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)(ey + 2), 5u, 2u, C_BG);
+    } else if (cut_hz < 380.0f) {
+        /* Chill half-lidded eyes at low cutoff */
+        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)(ey + 1), 5u, 3u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)(ey + 1), 5u, 3u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)(ex1 + 1), (uint16_t)(ey + 2), 2u, 1u, C_CYAN);
+        mna_gfx_fill_rect(g, (uint16_t)(ex2 + 1), (uint16_t)(ey + 2), 2u, 1u, C_CYAN);
+    } else {
+        /* Bright wide eyes; electric sparkle at high cutoff */
+        uint16_t eh = (cut_hz > 2200.0f) ? 6u : 5u;
+        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)ey, 5u, eh, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)ey, 5u, eh, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)(ex1 + 1), (uint16_t)(ey + 1), 2u, 2u, C_TXT);
+        mna_gfx_fill_rect(g, (uint16_t)(ex2 + 1), (uint16_t)(ey + 1), 2u, 2u, C_TXT);
+        if (cut_hz > 2200.0f) {
+            mna_gfx_fill_rect(g, (uint16_t)(ex1 + 3), (uint16_t)(ey + 4), 1u, 1u, C_MAGENTA);
+            mna_gfx_fill_rect(g, (uint16_t)(ex2 + 3), (uint16_t)(ey + 4), 1u, 1u, C_MAGENTA);
+        }
+    }
+
+    /* Rosy cyberpunk cheeks */
+    mna_gfx_fill_rect(g, (uint16_t)(ex1 - 3), (uint16_t)(ey + 6), 3u, 2u, C_MAGENTA);
+    mna_gfx_fill_rect(g, (uint16_t)(ex2 + 5), (uint16_t)(ey + 6), 3u, 2u, C_MAGENTA);
+
+    /* Reactive mouth: squelch "O" on high reso/accent/audio peak, happy grin when grooving */
+    int my = by + 14;
+    if (accented || res > 0.68f || acid_pk > 0.35f) {
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)my, 6u, 5u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 2 + lean), (uint16_t)(my + 2), 4u, 2u, C_MAGENTA);
+    } else if (playing) {
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 4 + lean), (uint16_t)my, 8u, 2u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)(my + 2), 6u, 1u, C_BG);
+    } else {
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)(my + 1), 6u, 2u, C_BG);
+    }
+
+    /* Floating acid bubbles / squelch sparks */
+    if (playing || res > 0.55f) {
+        int b1y = (int)cy - 14 - (int)((frame * 2u) % 14u);
+        int b2y = (int)cy - 10 - (int)(((frame * 2u) + 7u) % 14u);
+        if (b1y > (int)cy - 28) {
+            mna_gfx_fill_rect(g, (uint16_t)((int)cx - 24), (uint16_t)b1y, 3u, 3u, C_CYAN);
+        }
+        if (b2y > (int)cy - 28) {
+            mna_gfx_fill_rect(g, (uint16_t)((int)cx + 21), (uint16_t)b2y, 3u, 3u,
+                              (res > 0.60f || accented) ? C_MAGENTA : C_ACID);
+        }
+    }
+}
+
+static void draw_steps_live_widgets(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
+    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
+    uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
+    const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
+    uint8_t cur_play = current_play_step(eng, trk_idx);
+    const mna_step_t *live_st = (cur_play < MNA_MAX_STEPS) ? &trk->steps[cur_play]
+                                                           : &trk->steps[ui->selected_step % MNA_MAX_STEPS];
+
+    int ai = (trk_idx == 5u) ? 1 : 0;
+    const mna_acid_params_t *ap = &eng->project.acid_params[ai];
+    float kick_pk = eng->mixer.peak[1];
+    float acid_pk = eng->mixer.peak[6 + ai];
+
+    /* Left Creature Pod (x=8..90, y=142..214) */
+    mna_gfx_fill_rect(g, 8u, 142u, 82u, 72u, C_PANEL);
+    mna_gfx_draw_rect(g, 8u, 142u, 82u, 72u, (acid_pk > 0.40f || live_st->accent) ? C_MAGENTA : C_CYAN);
+    /* Twinkling mini stars inside pod */
+    uint16_t stc = (ui->anim_frame & 4u) ? C_TXT : C_PURPLE;
+    mna_gfx_fill_rect(g, 14u, 148u, 2u, 2u, stc);
+    mna_gfx_fill_rect(g, 80u, 150u, 2u, 2u, (ui->anim_frame & 4u) ? C_CYAN : C_SCAN);
+    mna_gfx_fill_rect(g, 16u, 192u, 1u, 1u, C_AMBER);
+    mna_gfx_fill_rect(g, 82u, 188u, 1u, 1u, C_ACID);
+
+    draw_acid_blob_sprite(g, 49u, 178u, ui->anim_frame, kick_pk, acid_pk,
+                          ap->cutoff_hz, ap->resonance,
+                          (live_st->active && live_st->accent),
+                          (live_st->active && live_st->slide),
+                          eng->seq.playing);
+
+    const char *mood = "ACID LAB";
+    uint16_t mcol = C_CYAN;
+    if (ui->key_note_mode) { mood = "LIVE KEY"; mcol = C_AMBER; }
+    else if (live_st->active && live_st->slide) { mood = "SLIDE~~"; mcol = C_CYAN; }
+    else if (live_st->active && live_st->accent) { mood = "SQUELCH!"; mcol = C_MAGENTA; }
+    else if (eng->seq.playing) { mood = "GROOVIN"; mcol = C_ACID; }
+    mna_gfx_draw_text(g, 24u, 203u, mood, mcol, C_PANEL, 1u);
+
+    /* Right Mini Live Oscilloscope (x=98..228, y=164..195) */
+    const uint16_t sx = 98u, sy = 164u, sw = 130u, sh = 30u;
+    mna_gfx_fill_rect(g, sx, sy, sw, sh, C_BG);
+    mna_gfx_draw_rect(g, sx, sy, sw, sh, C_SCAN);
+    mna_gfx_fill_rect(g, (uint16_t)(sx + 1u), (uint16_t)(sy + sh / 2u), (uint16_t)(sw - 2u), 1u, C_HDR);
+    uint32_t start = eng->scope_pos;
+    uint16_t prev_y = (uint16_t)(sy + sh / 2u);
+    for (uint16_t x = 0u; x < sw - 4u; x += 2u) {
+        uint32_t idx = (start + ((uint32_t)x * MNA_SCOPE_LEN) / (sw - 4u)) & (MNA_SCOPE_LEN - 1u);
+        float s = eng->scope_buf[idx];
+        if (s > 1.0f) s = 1.0f;
+        if (s < -1.0f) s = -1.0f;
+        int iy = (int)(sy + sh / 2u) - (int)(s * 12.0f);
+        if (iy < (int)sy + 2) iy = (int)sy + 2;
+        if (iy > (int)(sy + sh) - 3) iy = (int)(sy + sh) - 3;
+        uint16_t py = (uint16_t)iy;
+        uint16_t y0 = (py < prev_y) ? py : prev_y;
+        uint16_t y1 = (py > prev_y) ? py : prev_y;
+        uint16_t col = (fabsf(s) > 0.65f) ? C_MAGENTA : C_ACID;
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 2u + x), y0, 2u, (uint16_t)(y1 - y0 + 1u), col);
+        prev_y = py;
+    }
+}
+
 static void render_screensaver(mna_ui_t *ui, const mna_engine_t *eng)
 {
     mna_gfx_t *g = &ui->gfx;
@@ -956,6 +1320,13 @@ static void render_screensaver(mna_ui_t *ui, const mna_engine_t *eng)
     mna_gfx_draw_rect(g, vx, vy, vw, vh, C_CYAN);
     mna_gfx_fill_rect(g, vx + 1u, vy + vh / 2u, vw - 2u, 1u, C_SCAN);
 
+    /* Parallax drifting pixel stars inside viewport */
+    for (int st = 0; st < 8; ++st) {
+        uint16_t sx = (uint16_t)(vx + 4u + (((uint32_t)st * 37u + ui->anim_frame * (uint32_t)(1 + (st & 1))) % (vw - 8u)));
+        uint16_t sy = (uint16_t)(vy + 6u + ((uint32_t)st * 15u) % (vh - 12u));
+        mna_gfx_fill_rect(g, sx, sy, 2u, 2u, (st & 1) ? C_PURPLE : C_CYAN);
+    }
+
     uint32_t start = eng->scope_pos;
     uint16_t prev_y = vy + vh / 2u;
     for (uint16_t x = 0u; x < vw - 4u; ++x) {
@@ -966,7 +1337,6 @@ static void render_screensaver(mna_ui_t *ui, const mna_engine_t *eng)
         int iy = (int)(vy + vh / 2u) - (int)(s * (float)(vh / 2u - 6u));
         uint16_t py = (uint16_t)iy;
 
-        /* Cyan echo trace + Acid Green main trace (Magenta on hot peaks) */
         uint16_t col = (fabsf(s) > 0.70f) ? C_MAGENTA : C_ACID;
         if (py + 2u < vy + vh - 2u) {
             mna_gfx_fill_rect(g, (uint16_t)(vx + 2u + x), (uint16_t)(py + 2u), 1u, 1u, C_CYAN);
@@ -978,6 +1348,11 @@ static void render_screensaver(mna_ui_t *ui, const mna_engine_t *eng)
         mna_gfx_fill_rect(g, (uint16_t)(vx + 2u + x), y0, 1u, seg_h, col);
         prev_y = py;
     }
+
+    /* Dancing Acid Blob mascot riding the wave! */
+    draw_acid_blob_sprite(g, 194u, 62u, ui->anim_frame, eng->mixer.peak[1], eng->mixer.peak[6],
+                          eng->project.acid_params[0].cutoff_hz, eng->project.acid_params[0].resonance,
+                          eng->mixer.peak[6] > 0.45f, false, eng->seq.playing);
 
     /* 8-channel VFD level bars below scope */
     const uint16_t by = 162u;
@@ -1109,7 +1484,7 @@ static void draw_step_cell(mna_gfx_t *g, const mna_track_t *trk, uint8_t step_pa
                            uint16_t cell_i, uint8_t selected_step, uint8_t play_step)
 {
     uint16_t gx = (uint16_t)(10u + (cell_i % 8u) * 28u);
-    uint16_t gy = (uint16_t)(56u + (cell_i / 8u) * 38u);
+    uint16_t gy = (uint16_t)(60u + (cell_i / 8u) * 39u);
     uint8_t step_idx = (uint8_t)(step_page * 16u + cell_i);
     uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
     bool in_len = (step_idx < len);
@@ -1117,26 +1492,28 @@ static void draw_step_cell(mna_gfx_t *g, const mna_track_t *trk, uint8_t step_pa
     const mna_step_t *st = &trk->steps[step_idx];
 
     /* Clear outer selection ring area */
-    mna_gfx_fill_rect(g, (uint16_t)(gx - 1u), (uint16_t)(gy - 1u), 26u, 32u, C_BG);
+    mna_gfx_fill_rect(g, (uint16_t)(gx - 1u), (uint16_t)(gy - 1u), 26u, 35u, C_BG);
 
     uint16_t fill = !in_len ? C_BG : (is_play ? 0x2948u : C_PANEL);
     uint16_t border = !in_len ? C_SCAN
                     : (is_play ? C_AMBER
                     : (st->active ? (st->accent ? C_MAGENTA : C_ACID) : C_MUTED));
-    mna_gfx_fill_rect(g, gx, gy, 24u, 30u, fill);
-    mna_gfx_draw_rect(g, gx, gy, 24u, 30u, border);
+    mna_gfx_fill_rect(g, gx, gy, 24u, 33u, fill);
+    mna_gfx_draw_rect(g, gx, gy, 24u, 33u, border);
     if (st->active && in_len) {
         uint16_t acol = st->accent ? C_MAGENTA : C_ACID;
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 3u), 18u, 8u, acol);
+        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 4u), 18u, 10u, acol);
+    } else if (in_len && (cell_i & 3u) == 0u) {
+        mna_gfx_fill_rect(g, (uint16_t)(gx + 8u), (uint16_t)(gy + 15u), 8u, 2u, C_SCAN);
     }
     if (is_play) {
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 13u), 18u, 6u, C_AMBER);
+        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 16u), 18u, 5u, C_AMBER);
     }
     if (st->slide && in_len) {
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 22u), 18u, 4u, C_CYAN);
+        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 25u), 18u, 4u, C_CYAN);
     }
     if (selected_step == step_idx) {
-        mna_gfx_draw_rect(g, (uint16_t)(gx - 1u), (uint16_t)(gy - 1u), 26u, 32u, C_TXT);
+        mna_gfx_draw_rect(g, (uint16_t)(gx - 1u), (uint16_t)(gy - 1u), 26u, 35u, C_TXT);
     }
 }
 
@@ -1212,8 +1589,23 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         } else if (ui->page == MNA_PAGE_VOICE && voice_params_changed(ui, eng)) {
             ui->needs_full_redraw = true;
         } else {
+            if (ui->hold_bar_dirty) {
+                draw_hold_bar(g, ui);
+                ui->hold_bar_dirty = false;
+                ui->anim_dirty = false;
+                return;
+            }
             if (ui->toast_ms == 0u) {
-                if (ui->page == MNA_PAGE_STEPS) {
+                if (ui->page == MNA_PAGE_SPLASH && ui->anim_dirty) {
+                    /* Cute animated Acid Blob floating & blinking on the splash! */
+                    mna_gfx_fill_rect(g, 88u, 22u, 64u, 46u, C_BG);
+                    draw_acid_blob_sprite(g, 120u, 48u, ui->anim_frame, 0.0f, 0.0f,
+                                          1200.0f, 0.45f, ((ui->anim_frame >> 4) & 3u) == 0u, false, true);
+                    uint16_t pbg = ((ui->anim_frame >> 3) & 1u) ? C_MAGENTA : C_PURPLE;
+                    mna_gfx_fill_rect(g, 36u, 158u, 168u, 18u, pbg);
+                    mna_gfx_draw_text(g, 44u, 164u, "PRESS ANY KEY TO START", C_TXT, pbg, 1u);
+                    ui->anim_dirty = false;
+                } else if (ui->page == MNA_PAGE_STEPS) {
                     uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
                     uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
                     uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
@@ -1230,6 +1622,10 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
                         }
                         ui->last_play_step = cur_play;
                     }
+                    if (ui->anim_dirty) {
+                        draw_steps_live_widgets(g, ui, eng);
+                        ui->anim_dirty = false;
+                    }
                 } else if (ui->page == MNA_PAGE_MIXER) {
                     for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
                         uint8_t mpx = mixer_peak_to_px(eng->mixer.peak[ch]);
@@ -1238,11 +1634,10 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
                             ui->last_meter_px[ch] = mpx;
                         }
                     }
+                    ui->anim_dirty = false;
+                } else {
+                    ui->anim_dirty = false;
                 }
-            }
-            if (ui->hold_bar_dirty) {
-                draw_hold_bar(g, ui);
-                ui->hold_bar_dirty = false;
             }
             return;
         }
@@ -1251,15 +1646,18 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
     if (ui->page == MNA_PAGE_SPLASH) {
         draw_orbital_moon_bg(g);
         draw_brackets(g, 6u, 6u, MNA_UI_W - 12u, MNA_UI_H - 12u, 16u, C_CYAN);
+        /* Floating cute Acid Blob mascot above the title! */
+        draw_acid_blob_sprite(g, 120u, 48u, ui->anim_frame, 0.0f, 0.0f, 1200.0f, 0.50f, false, false, true);
         /* Crisp dark title ribbon over the moon */
-        mna_gfx_fill_rect(g, 24u, 76u, 192u, 42u, C_BG);
-        mna_gfx_draw_rect(g, 24u, 76u, 192u, 42u, C_MAGENTA);
-        mna_gfx_draw_text(g, 48u, 83u, "MOONACID", C_ACID, C_BG, 3u);
-        mna_gfx_draw_text(g, 46u, 126u, "ORBITAL ACID OS V1.0", C_CYAN, C_BG, 1u);
-        mna_gfx_fill_rect(g, 36u, 154u, 168u, 18u, C_MAGENTA);
-        mna_gfx_draw_text(g, 44u, 160u, "PRESS ANY KEY TO START", C_TXT, C_MAGENTA, 1u);
+        mna_gfx_fill_rect(g, 24u, 80u, 192u, 42u, C_BG);
+        mna_gfx_draw_rect(g, 24u, 80u, 192u, 42u, C_MAGENTA);
+        mna_gfx_draw_text(g, 48u, 87u, "MOONACID", C_ACID, C_BG, 3u);
+        mna_gfx_draw_text(g, 46u, 130u, "ORBITAL ACID OS V1.0", C_CYAN, C_BG, 1u);
+        mna_gfx_fill_rect(g, 36u, 158u, 168u, 18u, C_MAGENTA);
+        mna_gfx_draw_text(g, 44u, 164u, "PRESS ANY KEY TO START", C_TXT, C_MAGENTA, 1u);
         mna_gfx_draw_text(g, 45u, 214u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
         ui->needs_full_redraw = false;
+        ui->anim_dirty = false;
         ui->last_playing = eng->seq.playing;
         return;
     }
@@ -1297,12 +1695,50 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
         const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
         uint8_t trk_len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-        int ch = mna_track_to_channel((int)trk_idx);
-        mna_gfx_draw_text(g, 10u, 30u, ch >= 0 ? k_ch_names[ch] : "TRACK", C_ACID, C_BG, 2u);
+
+        /* 6-Track Quick Strip (OP1..OP6 -> KK RD CP HH A1 A2) */
+        for (uint8_t ti = 0u; ti < MNA_NUM_TRACKS; ++ti) {
+            uint16_t tx = (uint16_t)(8u + (uint16_t)ti * 38u);
+            bool sel = (ti == trk_idx);
+            int ch = mna_track_to_channel((int)ti);
+            bool muted = (ch >= 0) && eng->project.mixer_strips[ch].mute;
+            uint16_t accent_c = (ti >= 4u) ? (ti == 4u ? C_ACID : C_MAGENTA) : C_CYAN;
+            uint16_t bg = muted ? C_DARKPAD : (sel ? accent_c : C_PANEL);
+            uint16_t brd = ui->page_mute_held ? C_MAGENTA : (muted ? C_MAGENTA : (sel ? C_TXT : C_MUTED));
+            uint16_t fg = muted ? C_MAGENTA : (sel ? C_BG : C_TXT);
+            mna_gfx_fill_rect(g, tx, 27u, 34u, 16u, bg);
+            mna_gfx_draw_rect(g, tx, 27u, 34u, 16u, brd);
+            mna_gfx_draw_text(g, (uint16_t)(tx + 11u), 31u, k_trk_short[ti], fg, bg, 1u);
+            if (muted) {
+                mna_gfx_fill_rect(g, (uint16_t)(tx + 28u), 29u, 4u, 4u, C_MAGENTA);
+            }
+        }
+
+        /* Compact Track + Wave/Style + Loop Length Banner */
+        if (ui->page_mute_held) {
+            mna_gfx_draw_text(g, 8u, 47u, "MUTE SHIFT: PRESS OP1..OP6", C_MAGENTA, C_BG, 1u);
+        } else {
+            char tbuf[28];
+            const char *tag = "808";
+            if (trk_idx >= 4u) {
+                int ai = (int)trk_idx - 4;
+                tag = (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE) ? "SQR" : "SAW";
+            } else {
+                bool is909 = (trk_idx == 0u && eng->project.kick_params.style == MNA_STYLE_909)
+                          || (trk_idx == 1u && eng->project.ride_params.style == MNA_STYLE_909)
+                          || (trk_idx == 2u && eng->project.clap_params.style == MNA_STYLE_909)
+                          || (trk_idx == 3u && eng->project.hihats_params.style == MNA_STYLE_909);
+                tag = is909 ? "909" : "808";
+            }
+            snprintf(tbuf, sizeof(tbuf), "%s [%s] %s",
+                     k_trk_title[trk_idx], tag, ui->key_note_mode ? "LIVE" : "X0X");
+            mna_gfx_draw_text(g, 10u, 47u, tbuf, (trk_idx >= 4u) ? C_ACID : C_CYAN, C_BG, 1u);
+        }
         {
-            char lbuf[20];
-            snprintf(lbuf, sizeof(lbuf), "LEN:%2u P%u", (unsigned)trk_len, (unsigned)(ui->step_page + 1u));
-            mna_gfx_draw_text(g, 174u, 34u, lbuf, C_CYAN, C_BG, 1u);
+            char lbuf[16];
+            if (trk_len > 16u) snprintf(lbuf, sizeof(lbuf), "L:%2u P%u", (unsigned)trk_len, (unsigned)(ui->step_page + 1u));
+            else               snprintf(lbuf, sizeof(lbuf), "LEN:%2u", (unsigned)trk_len);
+            mna_gfx_draw_text(g, 188u, 47u, lbuf, C_AMBER, C_BG, 1u);
         }
 
         uint8_t cur_play = current_play_step(eng, trk_idx);
@@ -1311,20 +1747,42 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         }
         ui->last_play_step = cur_play;
 
+        /* Right Step Card Frame (x=94..232, y=142..214) */
         const mna_step_t *sel_st = &trk->steps[ui->selected_step % MNA_MAX_STEPS];
-        char ibuf[40];
-        mna_gfx_fill_rect(g, 8u, 138u, 224u, 76u, C_PANEL);
-        mna_gfx_draw_rect(g, 8u, 138u, 224u, 76u, C_CYAN);
-        snprintf(ibuf, sizeof(ibuf), "ST:%2u NOTE:%2u ACC:%u SLD:%u %s",
-                 (unsigned)(ui->selected_step + 1u),
-                 (unsigned)sel_st->note,
-                 (unsigned)sel_st->accent,
-                 (unsigned)sel_st->slide,
-                 ui->key_note_mode ? "KEY" : "X0X");
-        mna_gfx_draw_text(g, 12u, 145u, ibuf, C_TXT, C_PANEL, 1u);
-        mna_gfx_draw_text(g, 12u, 163u, "HOLD: REC=CLR SEQ=RND ARP=VAR", C_ACID, C_PANEL, 1u);
-        mna_gfx_draw_text(g, 12u, 181u, "OCT+&-:CLR PAT  HOME:MIX GLO:LN", C_CYAN, C_PANEL, 1u);
-        mna_gfx_draw_text(g, 12u, 199u, "FX:LIVE EDIT:LPF SCL:VOX", C_PURPLE, C_PANEL, 1u);
+        mna_gfx_fill_rect(g, 94u, 142u, 138u, 72u, C_PANEL);
+        mna_gfx_draw_rect(g, 94u, 142u, 138u, 72u, C_CYAN);
+        {
+            char nstr[5];
+            format_note_name(sel_st->note, nstr);
+            char sbuf[18];
+            snprintf(sbuf, sizeof(sbuf), "S%02u %s", (unsigned)(ui->selected_step + 1u), nstr);
+            mna_gfx_draw_text(g, 99u, 149u, sbuf, C_TXT, C_PANEL, 1u);
+            mna_gfx_fill_rect(g, 166u, 147u, 28u, 12u, sel_st->accent ? C_MAGENTA : C_DARKPAD);
+            mna_gfx_draw_text(g, 171u, 149u, "ACC", sel_st->accent ? C_TXT : C_MUTED,
+                              sel_st->accent ? C_MAGENTA : C_DARKPAD, 1u);
+            mna_gfx_fill_rect(g, 198u, 147u, 28u, 12u, sel_st->slide ? C_CYAN : C_DARKPAD);
+            mna_gfx_draw_text(g, 203u, 149u, "SLD", sel_st->slide ? C_BG : C_MUTED,
+                              sel_st->slide ? C_CYAN : C_DARKPAD, 1u);
+        }
+        /* Compact live Cutoff bar below mini oscilloscope */
+        {
+            int ai = (trk_idx == 5u) ? 1 : 0;
+            float cut_hz = eng->project.acid_params[ai].cutoff_hz;
+            float cnorm = voice_hz_to_norm(cut_hz);
+            char cbuf[16];
+            snprintf(cbuf, sizeof(cbuf), "CUT %4d", (int)(cut_hz + 0.5f));
+            mna_gfx_draw_text(g, 99u, 201u, cbuf, C_CYAN, C_PANEL, 1u);
+            mna_gfx_draw_rect(g, 154u, 200u, 72u, 9u, C_MUTED);
+            mna_gfx_fill_rect(g, 156u, 202u, 68u, 5u, C_DARKPAD);
+            uint16_t cw = (uint16_t)(cnorm * 68.0f + 0.5f);
+            if (cw > 68u) cw = 68u;
+            if (cw > 0u) mna_gfx_fill_rect(g, 156u, 202u, cw, 5u, C_ACID);
+        }
+
+        /* Draw Cute Acid Blob Creature Pod + Live Mini Scope */
+        draw_steps_live_widgets(g, ui, eng);
+        ui->anim_dirty = false;
+
         draw_footer_hint(g, "K1:NOTE K2:ACC K3:SLD K4:BPM");
     } else if (ui->page == MNA_PAGE_VOICE) {
         if (ui->selected_track >= 4u) {
