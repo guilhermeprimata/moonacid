@@ -32,13 +32,6 @@ static void fm1_audio_cb(float *out_lr, uint32_t frames, void *user)
 
 static void update_step_leds(const mna_ui_t *ui, const mna_engine_t *eng)
 {
-    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-    uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-    const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-    uint8_t cur_step = eng->seq.playing ? (uint8_t)((eng->seq.step_idx[trk_idx] + len - 1u) % len) : 255u;
-
     for (unsigned k=0;k<14u;++k) mna_fm1_led_level(k,1u);
     unsigned active = 8u;
     switch(ui->page) {
