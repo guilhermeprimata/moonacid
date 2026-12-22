@@ -20,6 +20,7 @@ extern void mna_fm1_bsp_boot_init(void);
 extern void mna_fm1_start_irqs(void);
 extern void mna_fm1_show_audio_err(void);
 extern void mna_fm1_housekeeping(void);
+extern void mna_fm1_wait_tick(void);
 
 static mna_engine_t g_engine;
 static mna_ui_t     g_ui;
@@ -193,7 +194,10 @@ int main(void)
         }
         uint32_t draw_period=g_ui.page==MNA_PAGE_SCREENSAVER?125000u:50000u;
         if (mna_hal_cpu_load_pct()>80u) draw_period=125000u;
-        if (now_us-last_draw_us<draw_period) continue;
+        if (now_us-last_draw_us<draw_period) {
+            mna_fm1_wait_tick();
+            continue;
+        }
         last_draw_us=now_us;
         mna_ui_render(&g_ui, &g_engine);
         if (g_ui.gfx.dirty && g_ui.page==MNA_PAGE_GLOBAL) {
@@ -222,6 +226,7 @@ int main(void)
                                        (uint16_t)(g_ui.gfx.dy1 - g_ui.gfx.dy0));
             mna_gfx_clear_dirty(&g_ui.gfx);
         }
+        mna_fm1_wait_tick();
     }
     return 0;
 }

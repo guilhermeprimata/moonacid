@@ -243,23 +243,47 @@ void fm1_alnk0_irq(void)
             uint32_t t_dsp = fm1_ticks();
             /* Apply the physical MASTER after all synths, FX and limiting.
              * One ramp per block prevents zipper noise and preserves -18 dBFS. */
-            const float target=g_master_target;
-            float level=g_master_current;
-            const float increment=(target-level)*(2.0f/(float)FM1_BLOCK_FRAMES);
+            const float target = g_master_target;
+            float level = g_master_current;
+            const float diff = target - level;
             /* 22.059 kHz engine -> 44.118 kHz I2S, linear interpolator.
              * Keep the signed 24-bit PCM ceiling from the last build. */
-            for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES/2u; ++i) {
-                level+=increment;
-                for (unsigned ch = 0; ch < 2u; ++ch) {
-                    float sample = g_flt_buf[2u*i+ch];
-                    if (!(sample >= -1.0f && sample <= 1.0f)) sample = 0.0f;
-                    int32_t pcm=(int32_t)(sample*(1048575.0f*level));
-                    dst[4u*i+ch] = (g_prev_pcm[ch] + pcm) / 2;
-                    dst[4u*i+2u+ch] = pcm;
-                    g_prev_pcm[ch] = pcm;
+            if (diff > -1e-4f && diff < 1e-4f) {
+                const float scale = 1048575.0f * target;
+                for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES / 2u; ++i) {
+                    float sl = g_flt_buf[2u * i];
+                    float sr = g_flt_buf[2u * i + 1u];
+                    if (!(sl >= -1.0f && sl <= 1.0f)) sl = 0.0f;
+                    if (!(sr >= -1.0f && sr <= 1.0f)) sr = 0.0f;
+                    int32_t pl = (int32_t)(sl * scale);
+                    int32_t pr = (int32_t)(sr * scale);
+                    dst[4u * i]      = (g_prev_pcm[0] + pl) >> 1;
+                    dst[4u * i + 1u] = (g_prev_pcm[1] + pr) >> 1;
+                    dst[4u * i + 2u] = pl;
+                    dst[4u * i + 3u] = pr;
+                    g_prev_pcm[0] = pl;
+                    g_prev_pcm[1] = pr;
+                }
+            } else {
+                const float increment = diff * (2.0f / (float)FM1_BLOCK_FRAMES);
+                for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES / 2u; ++i) {
+                    level += increment;
+                    const float scale = 1048575.0f * level;
+                    float sl = g_flt_buf[2u * i];
+                    float sr = g_flt_buf[2u * i + 1u];
+                    if (!(sl >= -1.0f && sl <= 1.0f)) sl = 0.0f;
+                    if (!(sr >= -1.0f && sr <= 1.0f)) sr = 0.0f;
+                    int32_t pl = (int32_t)(sl * scale);
+                    int32_t pr = (int32_t)(sr * scale);
+                    dst[4u * i]      = (g_prev_pcm[0] + pl) >> 1;
+                    dst[4u * i + 1u] = (g_prev_pcm[1] + pr) >> 1;
+                    dst[4u * i + 2u] = pl;
+                    dst[4u * i + 3u] = pr;
+                    g_prev_pcm[0] = pl;
+                    g_prev_pcm[1] = pr;
                 }
             }
-            g_master_current=target;
+            g_master_current = target;
             fm1_audio_ack_half();
             uint32_t t_end = fm1_ticks();
             uint32_t dt = t_end - t0;
@@ -479,8 +503,8 @@ void mna_hal_display_flush_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
     if ((uint32_t)x + w > MNA_DISP_W) w = (uint16_t)(MNA_DISP_W - x);
     if ((uint32_t)y + h > MNA_DISP_H) h = (uint16_t)(MNA_DISP_H - y);
     int rc = 0;
-    if (x == 0u && w == MNA_DISP_W) {
-        rc = fm1_lcd_blit(0u, y, w, h, &g_fb[(uint32_t)y * MNA_DISP_W], (uint32_t)w * (uint32_t)h);
+    if ((x == 0u && w == MNA_DISP_W) || (h > 1u && w >= 128u)) {
+        rc = fm1_lcd_blit(0u, y, MNA_DISP_W, h, &g_fb[(uint32_t)y * MNA_DISP_W], (uint32_t)MNA_DISP_W * (uint32_t)h);
     } else {
         for (uint16_t r = 0u; r < h; ++r) {
             rc = fm1_lcd_blit(x, (uint16_t)(y + r), w, 1u,
@@ -748,9 +772,14 @@ static void master_poll(uint32_t now)
 
 void mna_fm1_housekeeping(void)
 {
+    static uint32_t last_wdt_ms = 0u;
     uint32_t now = g_ms;
     master_poll(now);
-    fm1_wdt_feed();
+    /* Watchdog timeout is ~8 s (0x0D): feed every 100 ms to avoid hammering blocking P33 serial I/O */
+    if (now - last_wdt_ms >= 100u) {
+        last_wdt_ms = now;
+        fm1_wdt_feed();
+    }
     usb_retry(now);
     if (usb.uboot_req) {
         mna_boot_guard.pending = 0u;
@@ -773,6 +802,16 @@ void mna_fm1_housekeeping(void)
         g_boots_ok = 1u;
         mna_boot_guard.pending = 0u;
         mna_boot_guard.failed = 0u;
+    }
+}
+
+/* Yield cleanly until the next 1 ms tick (pure RAM poll: zero bus traffic on HW,
+ * and allows fm1-live loop-skip to fast-forward idle cycles). */
+void mna_fm1_wait_tick(void)
+{
+    uint32_t t = g_ms;
+    while (g_ms == t) {
+        __asm__ volatile("" ::: "memory");
     }
 }
 
