@@ -15,14 +15,16 @@ typedef enum {
 } mna_wave_t;
 
 typedef struct {
-    float phase;       /* 0.0 .. 1.0 */
-    float phase_inc;   /* freq / sample_rate */
-    float tri_state;   /* leaky integrator for PolyBLEP triangle */
+    float phase;         /* 0.0 .. 1.0 */
+    float phase_inc;     /* freq / sample_rate */
+    float inv_phase_inc; /* precomputed 1 / phase_inc (zero per-sample divisions!) */
+    float tri_state;     /* leaky integrator for PolyBLEP triangle */
 } mna_osc_t;
 
 void  mna_osc_init(mna_osc_t *o);
 void  mna_osc_set_freq(mna_osc_t *o, float freq_hz, float sample_rate);
 float mna_poly_blep(float t, float dt);
+float mna_poly_blep_fast(float t, float dt, float inv_dt);
 float mna_osc_tick(mna_osc_t *o, mna_wave_t wave);
 float mna_osc_tick_naive_saw(mna_osc_t *o);
 

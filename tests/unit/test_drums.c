@@ -1,92 +1,100 @@
 #include "mna_test.h"
-#include "mna/drums.h"
+#include "mna/voices.h"
 #include <math.h>
+#include <string.h>
 
-static double render_energy(float (*tick_fn)(void *), void *ctx, int frames)
+static double buf_energy(const float *l, const float *r, uint32_t n)
 {
     double e = 0.0;
-    for (int i = 0; i < frames; ++i) {
-        float s = tick_fn(ctx);
-        if (!isfinite(s) || fabsf(s) > 2.0f) return -1.0;
-        e += (double)s * (double)s;
+    for (uint32_t i = 0u; i < n; ++i) {
+        if (!isfinite(l[i]) || !isfinite(r[i])) return -1.0;
+        e += (double)l[i] * l[i] + (double)r[i] * r[i];
     }
     return e;
 }
 
-static float kick_tick_wrap(void *ctx)   { return mna_kick_tick((mna_kick_t *)ctx); }
-static float clap_tick_wrap(void *ctx)   { return mna_clap_tick((mna_clap_t *)ctx); }
-static float hihats_tick_wrap(void *ctx) { return mna_hihats_tick((mna_hihats_t *)ctx); }
-static float ride_tick_wrap(void *ctx)   { return mna_ride_tick((mna_ride_t *)ctx); }
-
-MNA_TEST(test_drums_808_vs_909_and_stability)
+MNA_TEST(test_all_6_drum_kits_and_hat_choke)
 {
     const float sr = 44118.0f;
-    mna_drums_kit_t kit;
-    mna_drums_init(&kit, sr);
+    static float l[1024], r[1024];
+    mna_drums_t d;
+    mna_track_cfg_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
 
-    /* Kick 808 vs 909 */
-    kit.kick.params.style = MNA_STYLE_808;
-    mna_kick_trigger(&kit.kick, true);
-    double e808 = render_energy(kick_tick_wrap, &kit.kick, 22059);
-    MNA_ASSERT_TRUE(e808 > 10.0);
+    /* All 6 Acid Techno/House 808/909 kits produce finite punchy energy */
+    for (uint8_t k = 0u; k < MNA_NUM_PRESETS; ++k) {
+        mna_drums_init(&d, sr);
+        cfg.preset = k;
+        mna_preset_defaults(MNA_TRK_DRUMS, k, cfg.p);
+        mna_drums_trigger(&d, MNA_DRUM_BIT_KICK | MNA_DRUM_BIT_SNARE | MNA_DRUM_BIT_CLAP | MNA_DRUM_BIT_OH | MNA_DRUM_BIT_RIDE, 115u, MNA_DRUM_BIT_KICK, &cfg);
+        mna_drums_process(&d, &cfg, l, r, 1024u);
+        MNA_ASSERT_TRUE(buf_energy(l, r, 1024u) > 5.0);
+        MNA_ASSERT_TRUE(d.kick_env_out > 0.0f);
+    }
 
-    kit.kick.params.style = MNA_STYLE_909;
-    mna_kick_trigger(&kit.kick, true);
-    double e909 = render_energy(kick_tick_wrap, &kit.kick, 22059);
-    MNA_ASSERT_TRUE(e909 > 10.0);
-    MNA_ASSERT_TRUE(fabs(e808 - e909) > 1.0);
+    /* Open hat choked smoothly by closed hat */
+    mna_drums_init(&d, sr);
+    cfg.preset = MNA_KIT_909_TECHNO;
+    mna_preset_defaults(MNA_TRK_DRUMS, cfg.preset, cfg.p);
+    mna_drums_trigger(&d, MNA_DRUM_BIT_OH, 110u, 0u, &cfg);
+    mna_drums_process(&d, &cfg, l, r, 256u);
+    MNA_ASSERT_EQ_INT(d.oh_active, 1);
 
-    /* Clap 808 vs 909 */
-    kit.clap.params.style = MNA_STYLE_808;
-    mna_clap_trigger(&kit.clap, true);
-    MNA_ASSERT_TRUE(render_energy(clap_tick_wrap, &kit.clap, 15000) > 0.5);
-    kit.clap.params.style = MNA_STYLE_909;
-    mna_clap_trigger(&kit.clap, true);
-    MNA_ASSERT_TRUE(render_energy(clap_tick_wrap, &kit.clap, 15000) > 0.5);
-
-    /* Ride 909 vs 808 */
-    kit.ride.params.style = MNA_STYLE_909;
-    mna_ride_trigger(&kit.ride, true);
-    MNA_ASSERT_TRUE(render_energy(ride_tick_wrap, &kit.ride, 22059) > 0.5);
-    kit.ride.params.style = MNA_STYLE_808;
-    mna_ride_trigger(&kit.ride, true);
-    MNA_ASSERT_TRUE(render_energy(ride_tick_wrap, &kit.ride, 22059) > 0.5);
-
-    /* Hihats 808 vs 909 */
-    kit.hihats.params.style = MNA_STYLE_808;
-    mna_hihats_trigger(&kit.hihats, true, true);
-    MNA_ASSERT_TRUE(render_energy(hihats_tick_wrap, &kit.hihats, 15000) > 0.2);
-    kit.hihats.params.style = MNA_STYLE_909;
-    mna_hihats_trigger(&kit.hihats, true, true);
-    MNA_ASSERT_TRUE(render_energy(hihats_tick_wrap, &kit.hihats, 15000) > 0.2);
+    mna_drums_trigger(&d, MNA_DRUM_BIT_CH, 110u, 0u, &cfg);
+    MNA_ASSERT_TRUE(d.oh_choke_mul < 1.0f);
+    for (int i = 0; i < 4; ++i) {
+        mna_drums_process(&d, &cfg, l, r, 256u);
+    }
+    MNA_ASSERT_EQ_INT(d.oh_active, 0);
 }
 
-MNA_TEST(test_hihats_open_closed_choke)
+MNA_TEST(test_all_24_presets_acid_b_stereo_and_rave_hi)
 {
     const float sr = 44118.0f;
-    mna_hihats_t hats;
-    mna_hihats_init(&hats, sr);
+    static float l[1024], r[1024];
 
-    mna_hihats_trigger(&hats, true, false); /* open hat */
-    for (int i = 0; i < 400; ++i) {
-        (void)mna_hihats_tick(&hats);
-    }
-    MNA_ASSERT_TRUE(hats.open_env.stage != MNA_ENV_IDLE);
+    /* ACID A (6 presets, strict mono) & ACID B (6 presets, stereo Haas + HPF) */
+    for (uint8_t p = 0u; p < MNA_NUM_PRESETS; ++p) {
+        mna_acid_track_t a, b;
+        mna_acid_track_init(&a, sr, false);
+        mna_acid_track_init(&b, sr, true);
 
-    /* Trigger closed hat -> must choke open hat within ~4 ms */
-    mna_hihats_trigger(&hats, false, false);
-    MNA_ASSERT_TRUE(hats.choking);
-    for (int i = 0; i < 300; ++i) {
-        float s = mna_hihats_tick(&hats);
-        MNA_ASSERT_TRUE(isfinite(s));
+        mna_track_cfg_t ca = { .preset = p };
+        mna_track_cfg_t cb = { .preset = p };
+        mna_preset_defaults(MNA_TRK_ACID_A, p, ca.p);
+        mna_preset_defaults(MNA_TRK_ACID_B, p, cb.p);
+
+        mna_acid_track_note_on(&a, 36u, true, false, &ca);
+        mna_acid_track_process(&a, &ca, l, r, 1024u);
+        MNA_ASSERT_TRUE(buf_energy(l, r, 1024u) > 0.5);
+        for (int i = 0; i < 1024; ++i) {
+            MNA_ASSERT_NEAR(l[i], r[i], 1e-6f); /* ACID A strict mono */
+        }
+
+        mna_acid_track_note_on(&b, 55u, true, false, &cb);
+        mna_acid_track_process(&b, &cb, l, r, 1024u);
+        MNA_ASSERT_TRUE(buf_energy(l, r, 1024u) > 0.2);
+        double stereo_diff = 0.0;
+        for (int i = 0; i < 1024; ++i) stereo_diff += fabs((double)l[i] - (double)r[i]);
+        MNA_ASSERT_TRUE(stereo_diff > 0.1); /* ACID B stereo spread active */
     }
-    MNA_ASSERT_FALSE(hats.choking);
-    MNA_ASSERT_EQ_INT(hats.open_env.stage, MNA_ENV_IDLE);
+
+    /* RAVE HI (6 presets, 2-voice polyphony) */
+    for (uint8_t p = 0u; p < MNA_NUM_PRESETS; ++p) {
+        mna_rave_hi_t rh;
+        mna_rave_hi_init(&rh, sr);
+        mna_track_cfg_t cr = { .preset = p };
+        mna_preset_defaults(MNA_TRK_RAVE_HI, p, cr.p);
+        mna_rave_hi_note_on(&rh, 64u, 110u, false, &cr);
+        mna_rave_hi_note_on(&rh, 71u, 100u, false, &cr);
+        mna_rave_hi_process(&rh, &cr, l, r, 1024u);
+        MNA_ASSERT_TRUE(buf_energy(l, r, 1024u) > 0.05);
+    }
 }
 
 int main(void)
 {
-    MNA_RUN_TEST(test_drums_808_vs_909_and_stability);
-    MNA_RUN_TEST(test_hihats_open_closed_choke);
+    MNA_RUN_TEST(test_all_6_drum_kits_and_hat_choke);
+    MNA_RUN_TEST(test_all_24_presets_acid_b_stereo_and_rave_hi);
     MNA_TEST_SUMMARY();
 }

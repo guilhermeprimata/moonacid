@@ -1,7 +1,7 @@
 #ifndef MNA_STORAGE_H
 #define MNA_STORAGE_H
 
-#include "mna/model.h"
+#include "mna/types.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -9,10 +9,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#define MNA_SAVE_MAGIC         0x43414E4Du /* 'MNAC' */
-#define MNA_FOREIGN_MAGIC_LOFI 0x49464C4Du /* 'MLFI' (MoonLoFi) */
-#define MNA_FOREIGN_MAGIC_DRUM 0x4D52444Du /* 'MDRM' (MoonDrum) */
 
 typedef enum {
     MNA_STORE_OK = 0,
@@ -45,8 +41,8 @@ mna_storage_result_t mna_storage_save_ex(const mna_storage_io_t *io, const mna_p
 bool mna_storage_save(const mna_storage_io_t *io, const mna_project_t *proj);
 bool mna_storage_load(const mna_storage_io_t *io, mna_project_t *out_proj, uint32_t *out_active_slot);
 
-/* MIDI SysEx (0xF0 0x7D 'M' 'N' 'A' <type> <7-bit packed payload+crc32> 0xF7) */
-#define MNA_SYSEX_MAX_BYTES (((sizeof(mna_project_t) + 4u) * 8u + 6u) / 7u + 8u)
+/* 7-bit MIDI SysEx backup/restore: F0 7D 'M' 'N' 'A' <ver> <7-bit packed payload+crc32> F7 */
+#define MNA_SYSEX_MAX_BYTES (((sizeof(mna_project_t) + 4u) * 8u + 6u) / 7u + 16u)
 
 size_t mna_sysex_encode_project(const mna_project_t *proj, uint8_t *out_syx, size_t max_len);
 bool   mna_sysex_decode_project(const uint8_t *syx, size_t len, mna_project_t *out_proj);

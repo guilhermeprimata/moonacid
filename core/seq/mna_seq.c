@@ -1,162 +1,204 @@
+/* MOONACID v2.0 — Sample-Accurate 64-Step Polymetric Acid Sequencer + Swing + 24-PPQN MIDI Clock */
 #include "mna/seq.h"
 #include "mna_dsp_math.h"
 #include <string.h>
 
-static uint32_t seq_rand(mna_seq_t *seq)
+static void midi_tx_push(mna_seq_t *seq, uint8_t b)
 {
-    uint32_t x = seq->rng_state ? seq->rng_state : 0xACE1337u;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    seq->rng_state = x;
-    return x;
+    uint8_t next = (uint8_t)((seq->midi_tx_w + 1u) & 63u);
+    if (next != seq->midi_tx_r) {
+        seq->midi_tx_buf[seq->midi_tx_w] = b;
+        seq->midi_tx_w = next;
+        seq->midi_tx_bytes++;
+    } else {
+        seq->midi_tx_drops++;
+    }
 }
 
-void mna_seq_init(mna_seq_t *seq, float sample_rate, float bpm)
+void mna_seq_init(mna_seq_t *seq, float sr)
 {
     if (!seq) return;
     memset(seq, 0, sizeof(*seq));
-    seq->sample_rate = (sample_rate > 0.0f) ? sample_rate : 44118.0f;
-    seq->rng_state = 0x5EED1234u;
-    mna_seq_set_bpm(seq, bpm);
+    seq->sr = (sr > 8000.0f) ? sr : 44118.0f;
+    mna_automix_init(&seq->automix);
 }
 
-void mna_seq_set_bpm(mna_seq_t *seq, float bpm)
-{
-    if (!seq) return;
-    float b = mna_clampf(bpm, 40.0f, 240.0f);
-    /* 16th note duration in samples = sample_rate * 15 / bpm */
-    float exact = (seq->sample_rate * 15.0f) / b;
-    seq->samples_per_16th = (uint32_t)exact;
-    if (seq->samples_per_16th < 64u) seq->samples_per_16th = 64u;
-    seq->sub_den = 1000u;
-    seq->sub_rem = (uint32_t)((exact - (float)seq->samples_per_16th) * 1000.0f);
-}
-
-void mna_seq_start(mna_seq_t *seq, mna_project_t *proj)
+void mna_seq_sync_tempo(mna_seq_t *seq, const mna_project_t *proj)
 {
     if (!seq || !proj) return;
-    seq->playing = true;
-    seq->sample_in_step = seq->samples_per_16th; /* fire step 0 immediately on first advance */
-    seq->global_step = 0u;
-    for (uint32_t t = 0; t < MNA_NUM_TRACKS; ++t) {
+    float bpm = mna_clampf((float)proj->bpm, 60.0f, 180.0f);
+    float pair_samples = (seq->sr * 30.0f) / bpm;
+    float sw = mna_clampf((float)proj->swing, 50.0f, 75.0f) * 0.01f;
+    uint32_t s_even = (uint32_t)(pair_samples * sw + 0.5f);
+    uint32_t s_odd  = (uint32_t)(pair_samples * (1.0f - sw) + 0.5f);
+    if (s_even < 64u) s_even = 64u;
+    if (s_odd  < 64u) s_odd  = 64u;
+    seq->step_samples_even = s_even;
+    seq->step_samples_odd  = s_odd;
+    if (seq->cur_step_len_samples == 0u) seq->cur_step_len_samples = s_even;
+
+    /* 24 PPQN MIDI clock period = (60 / bpm) / 24 * sr = 2.5 * sr / bpm */
+    uint32_t clk_p = (uint32_t)((seq->sr * 2.5f) / bpm + 0.5f);
+    if (clk_p < 32u) clk_p = 32u;
+    seq->midi_clk_period = clk_p;
+}
+
+void mna_seq_start(mna_seq_t *seq, const mna_project_t *proj)
+{
+    if (!seq || !proj) return;
+    mna_seq_sync_tempo(seq, proj);
+    seq->playing        = true;
+    seq->sample_in_step = 0u;
+    seq->total_steps    = 0u;
+    seq->midi_clk_phase = 0u;
+    seq->last_acid_accent = false;
+    seq->last_acid_slide  = false;
+    for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
         seq->step_idx[t] = 0u;
-        seq->loop_count[t] = 0u;
-        seq->prev_fired[t] = false;
+        seq->gate_rem[t] = 0u;
     }
-    if (proj->song_mode && proj->song_len > 0u) {
-        seq->song_pos = 0u;
-        proj->active_bank = proj->song[0].bank % MNA_MAX_BANKS;
-        proj->active_pattern = proj->song[0].pattern % MNA_PATTERNS_PER_BANK;
-        seq->song_rep_left = proj->song[0].repeats ? proj->song[0].repeats : 1u;
+    seq->cur_step_len_samples = seq->step_samples_even;
+    if (proj->midi_clk_mode == 1u) {
+        midi_tx_push(seq, 0xFAu); /* MIDI Start */
     }
 }
 
-void mna_seq_stop(mna_seq_t *seq)
+void mna_seq_stop(mna_seq_t *seq, mna_acid_track_t *acid_a, mna_acid_track_t *acid_b, mna_rave_hi_t *rave_hi)
 {
     if (!seq) return;
+    bool was_playing = seq->playing;
     seq->playing = false;
-}
-
-static bool eval_condition(const mna_seq_t *seq, int t, const mna_step_t *st)
-{
-    uint32_t lc = seq->loop_count[t];
-    switch ((mna_step_cond_t)st->condition) {
-    case MNA_COND_ALWAYS:  return true;
-    case MNA_COND_1_2:     return (lc % 2u) == 0u;
-    case MNA_COND_2_2:     return (lc % 2u) == 1u;
-    case MNA_COND_1_3:     return (lc % 3u) == 0u;
-    case MNA_COND_2_3:     return (lc % 3u) == 1u;
-    case MNA_COND_3_3:     return (lc % 3u) == 2u;
-    case MNA_COND_1_4:     return (lc % 4u) == 0u;
-    case MNA_COND_2_4:     return (lc % 4u) == 1u;
-    case MNA_COND_3_4:     return (lc % 4u) == 2u;
-    case MNA_COND_4_4:     return (lc % 4u) == 3u;
-    case MNA_COND_FILL:    return seq->fill_active;
-    case MNA_COND_PRE:     return seq->prev_fired[t];
-    case MNA_COND_NOT_PRE: return !seq->prev_fired[t];
-    case MNA_COND_FIRST:   return lc == 0u;
-    default:               return true;
+    seq->last_acid_accent = false;
+    seq->last_acid_slide  = false;
+    mna_acid_track_note_off(acid_a);
+    mna_acid_track_note_off(acid_b);
+    mna_rave_hi_all_notes_off(rave_hi);
+    if (was_playing) {
+        midi_tx_push(seq, 0xFCu); /* MIDI Stop */
     }
 }
 
-static void fire_current_steps(mna_seq_t *seq, mna_project_t *proj,
-                               mna_seq_trigger_cb_t cb, void *user)
+static uint8_t sanitize_len(uint8_t l)
 {
-    uint8_t b = proj->active_bank % MNA_MAX_BANKS;
-    uint8_t p = proj->active_pattern % MNA_PATTERNS_PER_BANK;
-    mna_pattern_t *pat = &proj->banks[b][p];
+    if (l < 4u) return 4u;
+    if (l > MNA_MAX_STEPS) return MNA_MAX_STEPS;
+    return l;
+}
 
-    for (int t = 0; t < (int)MNA_NUM_TRACKS; ++t) {
-        mna_track_t *trk = &pat->tracks[t];
-        uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-        uint8_t s = seq->step_idx[t] % len;
-        const mna_step_t *st = &trk->steps[s];
+static void fire_step(mna_seq_t *seq,
+                      mna_project_t *proj,
+                      mna_drums_t *drums,
+                      mna_acid_track_t *acid_a,
+                      mna_acid_track_t *acid_b,
+                      mna_rave_hi_t *rave_hi,
+                      uint32_t *rng)
+{
+    const mna_scene_t *sc = &proj->scenes[proj->active_scene % MNA_NUM_SCENES];
 
-        bool fire = (st->active != 0u);
-        if (fire && st->probability < 100u) {
-            uint32_t r = seq_rand(seq) % 100u;
-            if (r >= st->probability) fire = false;
+    /* Track 1: DRUMS */
+    {
+        uint8_t len = sanitize_len(proj->tracks[MNA_TRK_DRUMS].length);
+        uint8_t s = seq->step_idx[MNA_TRK_DRUMS] % len;
+        const mna_drum_step_t *ds = &sc->drums[s];
+        if (ds->mask != 0u) {
+            mna_drums_trigger(drums, ds->mask, ds->vel, ds->accent_mask, &proj->tracks[MNA_TRK_DRUMS]);
         }
-        if (fire) {
-            fire = eval_condition(seq, t, st);
-        }
-
-        seq->prev_fired[t] = fire;
-        if (cb) {
-            cb(t, st, fire, user);
-        }
-
-        uint8_t next_s = (uint8_t)(s + 1u);
-        if (next_s >= len) {
-            next_s = 0u;
-            seq->loop_count[t]++;
-        }
-        seq->step_idx[t] = next_s;
+        seq->step_idx[MNA_TRK_DRUMS] = (uint8_t)((s + 1u) % len);
     }
 
-    seq->global_step++;
-    if (proj->song_mode && proj->song_len > 0u && (seq->global_step % 16u) == 0u) {
-        if (seq->song_rep_left > 1u) {
-            seq->song_rep_left--;
+    /* Track 2: ACID A */
+    {
+        uint8_t len = sanitize_len(proj->tracks[MNA_TRK_ACID_A].length);
+        uint8_t s = seq->step_idx[MNA_TRK_ACID_A] % len;
+        const mna_mel_step_t *as = &sc->acid_a[s];
+        if ((as->flags & MNA_STEP_GATE) && as->note > 0u) {
+            bool acc = (as->flags & MNA_STEP_ACCENT) != 0u;
+            bool sld = (as->flags & MNA_STEP_SLIDE) != 0u;
+            mna_acid_track_note_on(acid_a, as->note, acc, sld, &proj->tracks[MNA_TRK_ACID_A]);
+            seq->gate_rem[MNA_TRK_ACID_A] = sld ? 2u : ((as->gate_len > 0u) ? as->gate_len : 1u);
+            seq->last_acid_accent = acc;
+            seq->last_acid_slide  = sld;
         } else {
-            seq->song_pos = (uint8_t)((seq->song_pos + 1u) % proj->song_len);
-            proj->active_bank = proj->song[seq->song_pos].bank % MNA_MAX_BANKS;
-            proj->active_pattern = proj->song[seq->song_pos].pattern % MNA_PATTERNS_PER_BANK;
-            seq->song_rep_left = proj->song[seq->song_pos].repeats ? proj->song[seq->song_pos].repeats : 1u;
+            seq->last_acid_accent = false;
+            seq->last_acid_slide  = false;
+            if (seq->gate_rem[MNA_TRK_ACID_A] > 0u) {
+                if (--seq->gate_rem[MNA_TRK_ACID_A] == 0u) {
+                    mna_acid_track_note_off(acid_a);
+                }
+            }
         }
+        seq->step_idx[MNA_TRK_ACID_A] = (uint8_t)((s + 1u) % len);
     }
+
+    /* Track 3: ACID B */
+    {
+        uint8_t len = sanitize_len(proj->tracks[MNA_TRK_ACID_B].length);
+        uint8_t s = seq->step_idx[MNA_TRK_ACID_B] % len;
+        const mna_mel_step_t *bs = &sc->acid_b[s];
+        if ((bs->flags & MNA_STEP_GATE) && bs->note > 0u) {
+            bool acc = (bs->flags & MNA_STEP_ACCENT) != 0u;
+            bool sld = (bs->flags & MNA_STEP_SLIDE) != 0u;
+            mna_acid_track_note_on(acid_b, bs->note, acc, sld, &proj->tracks[MNA_TRK_ACID_B]);
+            seq->gate_rem[MNA_TRK_ACID_B] = sld ? 2u : ((bs->gate_len > 0u) ? bs->gate_len : 1u);
+        } else if (seq->gate_rem[MNA_TRK_ACID_B] > 0u) {
+            if (--seq->gate_rem[MNA_TRK_ACID_B] == 0u) {
+                mna_acid_track_note_off(acid_b);
+            }
+        }
+        seq->step_idx[MNA_TRK_ACID_B] = (uint8_t)((s + 1u) % len);
+    }
+
+    /* Track 4: RAVE HI */
+    {
+        uint8_t len = sanitize_len(proj->tracks[MNA_TRK_RAVE_HI].length);
+        uint8_t s = seq->step_idx[MNA_TRK_RAVE_HI] % len;
+        const mna_mel_step_t *rs = &sc->rave_hi[s];
+        if ((rs->flags & MNA_STEP_GATE) && rs->note > 0u) {
+            bool sld = (rs->flags & MNA_STEP_SLIDE) != 0u;
+            mna_rave_hi_note_on(rave_hi, rs->note, rs->vel, sld, &proj->tracks[MNA_TRK_RAVE_HI]);
+            seq->gate_rem[MNA_TRK_RAVE_HI] = (rs->gate_len > 0u) ? rs->gate_len : 3u;
+        } else if (seq->gate_rem[MNA_TRK_RAVE_HI] > 0u) {
+            if (--seq->gate_rem[MNA_TRK_RAVE_HI] == 0u) {
+                mna_rave_hi_all_notes_off(rave_hi);
+            }
+        }
+        seq->step_idx[MNA_TRK_RAVE_HI] = (uint8_t)((s + 1u) % len);
+    }
+
+    /* Bar boundary -> Acid DJ Auto-Mix! */
+    if (seq->total_steps > 0u && (seq->total_steps & 15u) == 0u && proj->auto_mode) {
+        mna_automix_on_bar(&seq->automix, proj, rng);
+    }
+
+    seq->total_steps++;
+    seq->cur_step_len_samples = (seq->total_steps & 1u) ? seq->step_samples_odd : seq->step_samples_even;
 }
 
-void mna_seq_advance(mna_seq_t *seq, mna_project_t *proj, uint32_t frames,
-                     mna_seq_trigger_cb_t cb, void *user)
+void mna_seq_tick_sample(mna_seq_t *seq,
+                         mna_project_t *proj,
+                         mna_drums_t *drums,
+                         mna_acid_track_t *acid_a,
+                         mna_acid_track_t *acid_b,
+                         mna_rave_hi_t *rave_hi,
+                         uint32_t *rng)
 {
-    if (!seq || !proj || !seq->playing || frames == 0u) return;
+    if (!seq || !seq->playing) return;
 
-    uint32_t remaining = frames;
-    while (remaining > 0u) {
-        uint32_t step_len = seq->samples_per_16th;
-        /* Long/short pair: swing redistributes time, never slows the BPM. */
-        if (proj->global_swing > 0u) {
-            uint32_t sw = proj->global_swing > 75u ? 75u : proj->global_swing;
-            uint32_t swing_add = (step_len * sw) / 200u;
-            if (seq->global_step & 1u) step_len += swing_add;
-            else step_len -= swing_add;
+    if (seq->sample_in_step == 0u) {
+        fire_step(seq, proj, drums, acid_a, acid_b, rave_hi, rng);
+    }
+
+    if (proj->midi_clk_mode == 1u && seq->midi_clk_period > 0u) {
+        if (seq->midi_clk_phase == 0u) {
+            midi_tx_push(seq, 0xF8u);
         }
-
-        if (seq->sample_in_step >= step_len) {
-            seq->sample_in_step = 0u;
-            fire_current_steps(seq, proj, cb, user);
+        if (++seq->midi_clk_phase >= seq->midi_clk_period) {
+            seq->midi_clk_phase = 0u;
         }
+    }
 
-        uint32_t until_next = step_len - seq->sample_in_step;
-        uint32_t chunk = (remaining < until_next) ? remaining : until_next;
-        seq->sample_in_step += chunk;
-        remaining -= chunk;
-
-        if (seq->sample_in_step >= step_len) {
-            seq->sample_in_step = 0u;
-            fire_current_steps(seq, proj, cb, user);
-        }
+    seq->sample_in_step++;
+    if (seq->sample_in_step >= seq->cur_step_len_samples) {
+        seq->sample_in_step = 0u;
     }
 }

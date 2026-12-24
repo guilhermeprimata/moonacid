@@ -1,3 +1,4 @@
+/* MOONACID v2.0 — Desktop Host Simulator (SDL2 / Native Win32) */
 #include "mna_hal.h"
 #include "mna/engine.h"
 #include "mna/ui.h"
@@ -34,54 +35,36 @@ static void host_ui_step_render(uint16_t *fb)
 #if defined(MNA_USE_SDL2)
 static void handle_sdl_key(SDL_Keycode sym, bool down)
 {
-    if (sym == SDLK_TAB)         { mna_ui_on_button(&g_ui, &g_engine, 3u, down); return; }
-    if (sym == SDLK_BACKSPACE)   { mna_ui_on_button(&g_ui, &g_engine, 9u, down); return; }
-    if (sym == SDLK_HOME)        { mna_ui_on_button(&g_ui, &g_engine, 28u, down); return; }
-    if (sym == SDLK_F1)          { mna_ui_on_button(&g_ui, &g_engine, 27u, down); return; }
-    if (sym == SDLK_F2)          { mna_ui_on_button(&g_ui, &g_engine, 31u, down); return; }
-    if (sym == SDLK_F3)          { mna_ui_on_button(&g_ui, &g_engine, 30u, down); return; }
-    if (sym == SDLK_F4)          { mna_ui_on_button(&g_ui, &g_engine, 33u, down); return; }
+    if (sym == SDLK_SPACE)     { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_OCT_PLUS, down); return; }
+    if (sym == SDLK_BACKSPACE) { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_OCT_MINUS, down); return; }
+    if (sym == SDLK_HOME)      { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_HOME, down); return; }
+    if (sym == SDLK_F1)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_FX, down); return; }
+    if (sym == SDLK_F2)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_SEL, down); return; }
+    if (sym == SDLK_F3)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_ENV, down); return; }
+    if (sym == SDLK_F4)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_LFO, down); return; }
+    if (sym == SDLK_F5)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_EDIT, down); return; }
+    if (sym == SDLK_g)         { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_GLO, down); return; }
+    if (sym == SDLK_r)         { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_REC, down); return; }
+    if (sym == SDLK_F6)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_SAVE, down); return; }
+    if (sym == SDLK_F7)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_ARP, down); return; }
+    if (sym == SDLK_F8)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_SEQ, down); return; }
+    if (sym == SDLK_F9)        { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_PLAY, down); return; }
+    if (sym >= SDLK_1 && sym <= SDLK_8) { mna_ui_on_key(&g_ui, &g_engine, (uint16_t)(sym - SDLK_1), down); return; }
     if (!down) return;
-
-    if (sym == SDLK_SPACE) mna_ui_on_button(&g_ui, &g_engine, 0u, true);
-    else if (sym == SDLK_RIGHT) mna_ui_on_button(&g_ui, &g_engine, 1u, true);
-    else if (sym == SDLK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
-    else if (sym == SDLK_g)     mna_ui_on_button(&g_ui, &g_engine, 4u, true);
-    else if (sym == SDLK_h)     mna_ui_on_button(&g_ui, &g_engine, 6u, true);
-    else if (sym == SDLK_j)     mna_ui_on_button(&g_ui, &g_engine, 7u, true);
-    else if (sym == SDLK_k)     mna_ui_on_button(&g_ui, &g_engine, 8u, true);
-    else if (sym == SDLK_d)     mna_ui_on_button(&g_ui, &g_engine, 5u, true);
-    else if (sym == SDLK_UP)    mna_ui_on_encoder(&g_ui, &g_engine, 0u, -1);
-    else if (sym == SDLK_DOWN)  mna_ui_on_encoder(&g_ui, &g_engine, 0u, 1);
-    else if (sym == SDLK_MINUS) mna_ui_on_encoder(&g_ui, &g_engine, 1u, -1);
-    else if (sym == SDLK_EQUALS) mna_ui_on_encoder(&g_ui, &g_engine, 1u, 1);
-    else if (sym == SDLK_e) { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct > 15 ? g_ui.acidgen_cfg.density_pct - 5 : 10); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_r) { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct < 95 ? g_ui.acidgen_cfg.density_pct + 5 : 100); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_t) { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct >= 5 ? g_ui.acidgen_cfg.accent_pct - 5 : 0); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_y) { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct <= 95 ? g_ui.acidgen_cfg.accent_pct + 5 : 100); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_u) { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct >= 5 ? g_ui.acidgen_cfg.slide_pct - 5 : 0); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_i) { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct <= 95 ? g_ui.acidgen_cfg.slide_pct + 5 : 100); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_o) { g_ui.acidgen_cfg.scale = (mna_scale_t)((g_ui.acidgen_cfg.scale + 1) % MNA_SCALE_COUNT); g_ui.needs_full_redraw = true; }
-    else if (sym == SDLK_q)     mna_ui_on_encoder(&g_ui, &g_engine, 4u, -2);
-    else if (sym == SDLK_w)     mna_ui_on_encoder(&g_ui, &g_engine, 4u, 2);
-    else if (sym == SDLK_a)     mna_ui_on_encoder(&g_ui, &g_engine, 5u, -2);
-    else if (sym == SDLK_s)     mna_ui_on_encoder(&g_ui, &g_engine, 5u, 2);
-    else if (sym >= SDLK_1 && sym <= SDLK_8) mna_ui_on_key(&g_ui, &g_engine, (uint16_t)(sym - SDLK_1), true);
-    else if (sym == SDLK_z)     mna_ui_on_key(&g_ui, &g_engine, 8u, true);
-    else if (sym == SDLK_x)     mna_ui_on_key(&g_ui, &g_engine, 9u, true);
-    else if (sym == SDLK_c)     mna_ui_on_key(&g_ui, &g_engine, 10u, true);
-    else if (sym == SDLK_v)     mna_ui_on_key(&g_ui, &g_engine, 11u, true);
-    else if (sym == SDLK_b)     mna_ui_on_key(&g_ui, &g_engine, 12u, true);
-    else if (sym == SDLK_n)     mna_ui_on_key(&g_ui, &g_engine, 13u, true);
-    else if (sym == SDLK_m)     mna_ui_on_key(&g_ui, &g_engine, 14u, true);
-    else if (sym == SDLK_COMMA) mna_ui_on_key(&g_ui, &g_engine, 15u, true);
+    if (sym == SDLK_RIGHT)      mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_SELECT, 1);
+    else if (sym == SDLK_LEFT)  mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_SELECT, -1);
+    else if (sym == SDLK_UP)    mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_K1, 1);
+    else if (sym == SDLK_DOWN)  mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_K1, -1);
+    else if (sym == SDLK_q)     mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_ALGORITHM, -1);
+    else if (sym == SDLK_w)     mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_ALGORITHM, 1);
+    else if (sym == SDLK_a)     mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_PRESETS, -1);
+    else if (sym == SDLK_s)     mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_PRESETS, 1);
 }
 
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
-    g_engine.test_tone_enabled = false;
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -89,7 +72,7 @@ int main(int argc, char **argv)
     }
 
     SDL_Window *win = SDL_CreateWindow(
-        "MOONACID Host Simulator (240x240)",
+        "MOONACID v2.0 Host Simulator (240x240)",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         480, 480, SDL_WINDOW_SHOWN);
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
@@ -100,20 +83,15 @@ int main(int argc, char **argv)
     uint16_t *fb = mna_hal_display_framebuffer();
     mna_ui_init(&g_ui, fb);
     host_ui_step_render(fb);
-
     mna_hal_audio_start(host_audio_cb, MNA_DEFAULT_SAMPLE_RATE, 256u, &g_engine);
 
     bool running = true;
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_QUIT) {
-                running = false;
-            } else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
-                handle_sdl_key(e.key.keysym.sym, true);
-            } else if (e.type == SDL_KEYUP) {
-                handle_sdl_key(e.key.keysym.sym, false);
-            }
+            if (e.type == SDL_QUIT) running = false;
+            else if (e.type == SDL_KEYDOWN && !e.key.repeat) handle_sdl_key(e.key.keysym.sym, true);
+            else if (e.type == SDL_KEYUP) handle_sdl_key(e.key.keysym.sym, false);
         }
         mna_ui_service(&g_ui, &g_engine, 16u);
         host_ui_step_render(fb);
@@ -142,66 +120,29 @@ static volatile bool g_running = true;
 
 static void handle_win_key(WPARAM wp, bool down)
 {
-    if (wp == VK_TAB)       { mna_ui_on_button(&g_ui, &g_engine, 3u, down); return; }
-    if (wp == VK_BACK)      { mna_ui_on_button(&g_ui, &g_engine, 9u, down); return; }
-    if (wp == VK_HOME)      { mna_ui_on_button(&g_ui, &g_engine, 28u, down); return; }
-    if (wp == VK_F1)        { mna_ui_on_button(&g_ui, &g_engine, 27u, down); return; }
-    if (wp == VK_F2)        { mna_ui_on_button(&g_ui, &g_engine, 31u, down); return; }
-    if (wp == VK_F3)        { mna_ui_on_button(&g_ui, &g_engine, 30u, down); return; }
-    if (wp == VK_F4)        { mna_ui_on_button(&g_ui, &g_engine, 33u, down); return; }
+    if (wp == VK_SPACE) { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_OCT_PLUS, down); return; }
+    if (wp == VK_BACK)  { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_OCT_MINUS, down); return; }
+    if (wp == VK_HOME)  { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_HOME, down); return; }
+    if (wp == VK_F1)    { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_FX, down); return; }
+    if (wp == VK_F2)    { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_SEL, down); return; }
+    if (wp == VK_F3)    { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_ENV, down); return; }
+    if (wp == VK_F4)    { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_LFO, down); return; }
+    if (wp == VK_F5)    { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_EDIT, down); return; }
+    if (wp == 'G')      { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_GLO, down); return; }
+    if (wp == 'R')      { mna_ui_on_button(&g_ui, &g_engine, MNA_BTN_REC, down); return; }
+    if (wp >= '1' && wp <= '8') { mna_ui_on_key(&g_ui, &g_engine, (uint16_t)(wp - '1'), down); return; }
     if (!down) return;
-
-    if (wp == VK_SPACE) mna_ui_on_button(&g_ui, &g_engine, 0u, true);
-    else if (wp == VK_RIGHT) mna_ui_on_button(&g_ui, &g_engine, 1u, true);
-    else if (wp == VK_LEFT)  mna_ui_on_button(&g_ui, &g_engine, 2u, true);
-    else if (wp == 'G')      mna_ui_on_button(&g_ui, &g_engine, 4u, true);
-    else if (wp == 'H')      mna_ui_on_button(&g_ui, &g_engine, 6u, true);
-    else if (wp == 'J')      mna_ui_on_button(&g_ui, &g_engine, 7u, true);
-    else if (wp == 'K')      mna_ui_on_button(&g_ui, &g_engine, 8u, true);
-    else if (wp == 'D')      mna_ui_on_button(&g_ui, &g_engine, 5u, true);
-    else if (wp == VK_UP)    mna_ui_on_encoder(&g_ui, &g_engine, 0u, -1);
-    else if (wp == VK_DOWN)  mna_ui_on_encoder(&g_ui, &g_engine, 0u, 1);
-    else if (wp == VK_OEM_MINUS) mna_ui_on_encoder(&g_ui, &g_engine, 1u, -1);
-    else if (wp == VK_OEM_PLUS)  mna_ui_on_encoder(&g_ui, &g_engine, 1u, 1);
-    else if (wp == 'E') { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct > 15 ? g_ui.acidgen_cfg.density_pct - 5 : 10); g_ui.needs_full_redraw = true; }
-    else if (wp == 'R') { g_ui.acidgen_cfg.density_pct = (uint8_t)(g_ui.acidgen_cfg.density_pct < 95 ? g_ui.acidgen_cfg.density_pct + 5 : 100); g_ui.needs_full_redraw = true; }
-    else if (wp == 'T') { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct >= 5 ? g_ui.acidgen_cfg.accent_pct - 5 : 0); g_ui.needs_full_redraw = true; }
-    else if (wp == 'Y') { g_ui.acidgen_cfg.accent_pct = (uint8_t)(g_ui.acidgen_cfg.accent_pct <= 95 ? g_ui.acidgen_cfg.accent_pct + 5 : 100); g_ui.needs_full_redraw = true; }
-    else if (wp == 'U') { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct >= 5 ? g_ui.acidgen_cfg.slide_pct - 5 : 0); g_ui.needs_full_redraw = true; }
-    else if (wp == 'I') { g_ui.acidgen_cfg.slide_pct = (uint8_t)(g_ui.acidgen_cfg.slide_pct <= 95 ? g_ui.acidgen_cfg.slide_pct + 5 : 100); g_ui.needs_full_redraw = true; }
-    else if (wp == 'O') { g_ui.acidgen_cfg.scale = (mna_scale_t)((g_ui.acidgen_cfg.scale + 1) % MNA_SCALE_COUNT); g_ui.needs_full_redraw = true; }
-    else if (wp == 'Q')      mna_ui_on_encoder(&g_ui, &g_engine, 4u, -2);
-    else if (wp == 'W')      mna_ui_on_encoder(&g_ui, &g_engine, 4u, 2);
-    else if (wp == 'A')      mna_ui_on_encoder(&g_ui, &g_engine, 5u, -2);
-    else if (wp == 'S')      mna_ui_on_encoder(&g_ui, &g_engine, 5u, 2);
-    else if (wp >= '1' && wp <= '8') mna_ui_on_key(&g_ui, &g_engine, (uint16_t)(wp - '1'), true);
-    else if (wp == 'Z')      mna_ui_on_key(&g_ui, &g_engine, 8u, true);
-    else if (wp == 'X')      mna_ui_on_key(&g_ui, &g_engine, 9u, true);
-    else if (wp == 'C')      mna_ui_on_key(&g_ui, &g_engine, 10u, true);
-    else if (wp == 'V')      mna_ui_on_key(&g_ui, &g_engine, 11u, true);
-    else if (wp == 'B')      mna_ui_on_key(&g_ui, &g_engine, 12u, true);
-    else if (wp == 'N')      mna_ui_on_key(&g_ui, &g_engine, 13u, true);
-    else if (wp == 'M')      mna_ui_on_key(&g_ui, &g_engine, 14u, true);
-    else if (wp == VK_OEM_COMMA) mna_ui_on_key(&g_ui, &g_engine, 15u, true);
+    if (wp == VK_RIGHT) mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_SELECT, 1);
+    else if (wp == VK_LEFT) mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_SELECT, -1);
+    else if (wp == VK_UP)   mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_K1, 1);
+    else if (wp == VK_DOWN) mna_ui_on_encoder(&g_ui, &g_engine, MNA_ENC_K1, -1);
 }
 
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (msg == WM_DESTROY || msg == WM_CLOSE) {
-        g_running = false;
-        PostQuitMessage(0);
-        return 0;
-    }
-    if (msg == WM_KEYDOWN) {
-        if ((lp & (1L << 30)) == 0) {
-            handle_win_key(wp, true);
-        }
-        return 0;
-    }
-    if (msg == WM_KEYUP) {
-        handle_win_key(wp, false);
-        return 0;
-    }
+    if (msg == WM_DESTROY || msg == WM_CLOSE) { g_running = false; PostQuitMessage(0); return 0; }
+    if (msg == WM_KEYDOWN) { if ((lp & (1L << 30)) == 0) handle_win_key(wp, true); return 0; }
+    if (msg == WM_KEYUP)   { handle_win_key(wp, false); return 0; }
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
@@ -209,7 +150,6 @@ int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
-    g_engine.test_tone_enabled = false;
 
     WNDCLASSA wc = {0};
     wc.lpfnWndProc = wnd_proc;
@@ -219,7 +159,7 @@ int main(int argc, char **argv)
 
     RECT rc = {0, 0, 480, 480};
     AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
-    HWND hwnd = CreateWindowA("MoonacidHost", "MOONACID Host Simulator (240x240)",
+    HWND hwnd = CreateWindowA("MoonacidHost", "MOONACID v2.0 Host Simulator (240x240)",
                               WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                               CW_USEDEFAULT, CW_USEDEFAULT,
                               rc.right - rc.left, rc.bottom - rc.top,
@@ -265,7 +205,7 @@ int main(void)
     mna_engine_init(&g_engine, MNA_DEFAULT_SAMPLE_RATE);
     mna_ui_init(&g_ui, mna_hal_display_framebuffer());
     host_ui_step_render(mna_hal_display_framebuffer());
-    printf("MOONACID headless host initialized (no video backend).\n");
+    printf("MOONACID v2.0 headless host initialized.\n");
     return 0;
 }
 #endif

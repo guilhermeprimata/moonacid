@@ -1,6 +1,7 @@
 #include "mna_env.h"
 #include "mna_dsp_math.h"
 #include <math.h>
+#include <string.h>
 
 void mna_env_init(mna_env_t *e)
 {
@@ -60,4 +61,68 @@ float mna_env_tick(mna_env_t *e)
         }
     }
     return e->value;
+}
+
+void mna_adsr_init(mna_adsr_t *e)
+{
+    if (!e) return;
+    memset(e, 0, sizeof(*e));
+    e->atk_inc = 0.01f;
+    e->dec_mul = 0.999f;
+    e->sus_lvl = 0.7f;
+    e->rel_mul = 0.999f;
+}
+
+void mna_adsr_set(mna_adsr_t *e, float atk_s, float dec_s, float sus, float rel_s, float sr)
+{
+    if (!e || sr <= 0.0f) return;
+    float a = mna_clampf(atk_s, 0.0005f, 4.0f);
+    float d = mna_clampf(dec_s, 0.005f, 6.0f);
+    float r = mna_clampf(rel_s, 0.005f, 6.0f);
+    e->atk_inc = 1.0f / (a * sr);
+    e->dec_mul = expf(-4.6f / (d * sr));
+    e->sus_lvl = mna_clampf(sus, 0.0f, 1.0f);
+    e->rel_mul = expf(-4.6f / (r * sr));
+}
+
+void mna_adsr_gate(mna_adsr_t *e, bool on)
+{
+    if (!e) return;
+    if (on) {
+        e->stage = 1u;
+    } else if (e->stage != 0u) {
+        e->stage = 4u;
+    }
+}
+
+float mna_adsr_tick(mna_adsr_t *e)
+{
+    if (!e) return 0.0f;
+    switch (e->stage) {
+    case 0u:
+        return 0.0f;
+    case 1u:
+        e->val += e->atk_inc;
+        if (e->val >= 1.0f) {
+            e->val = 1.0f;
+            e->stage = 2u;
+        }
+        return e->val;
+    case 2u:
+        e->val = e->sus_lvl + (e->val - e->sus_lvl) * e->dec_mul;
+        if (e->val <= e->sus_lvl + 0.0005f) {
+            e->val = e->sus_lvl;
+            e->stage = (e->sus_lvl > 0.0005f) ? 3u : 0u;
+        }
+        return e->val;
+    case 3u:
+        return e->sus_lvl;
+    default:
+        e->val = mna_flush_denormal(e->val * e->rel_mul);
+        if (e->val < 0.0003f) {
+            e->val = 0.0f;
+            e->stage = 0u;
+        }
+        return e->val;
+    }
 }

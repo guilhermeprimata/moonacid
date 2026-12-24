@@ -35,16 +35,14 @@ extern int main(void);
 extern void isr_alnk0(void);
 extern void isr_timer5(void);
 
-/* 128 frames @ 44,117.647 Hz = 2.90 ms per half-buffer (69,632 TIMER4 ticks @ 24 MHz).
- * Low latency (< 3 ms) while comfortably absorbing 10 kHz TIMER5 and sequencer peaks. */
+/* 256 frames @ 44,117.647 Hz = 5.8027 ms per half-buffer (139,264 TIMER4 ticks @ 24 MHz).
+ * Native 44.118 kHz DSP engine matching MoonHop architecture (~17% ISR CPU, zero interpolation). */
 #define FM1_BLOCK_FRAMES 256u
-#define FM1_DSP_RATE 22059u
 #define FM1_PERIOD_TICKS 139264u
 #define FM1_HALF_WORDS   (FM1_BLOCK_FRAMES * FM1_AUDIO_CHANNELS)
 
 static int32_t  g_dma_buf[2u * FM1_HALF_WORDS] __attribute__((aligned(4)));
-static float    g_flt_buf[FM1_BLOCK_FRAMES]; /* stereo at half the physical rate */
-static int32_t g_prev_pcm[2];
+static float    g_flt_buf[FM1_HALF_WORDS];
 /* Main-loop ADC owns the output level, audio ISR reads one aligned word
  * per block. Start muted until a real pot reading is obtained. */
 static volatile float g_master_target;
@@ -132,8 +130,7 @@ static void mna_fm1_show_banner(const char *title, const char *sub, uint16_t bg)
 static void mna_audio_silence_dma(void)
 {
     g_audio_muted = 1u;
-    g_prev_pcm[0]=g_prev_pcm[1]=0;
-    g_master_current=0.0f;
+    g_master_current = 0.0f;
     for (uint32_t i = 0u; i < 2u * FM1_HALF_WORDS; ++i) {
         g_dma_buf[i] = 0;
     }
@@ -239,48 +236,26 @@ void fm1_alnk0_irq(void)
                 if (gap > g_isr_gap_max) g_isr_gap_max = gap;
             }
             g_prev_isr_t0 = t0;
-            g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES / 2u, g_audio_user);
+            g_audio_cb(g_flt_buf, FM1_BLOCK_FRAMES, g_audio_user);
             uint32_t t_dsp = fm1_ticks();
             /* Apply the physical MASTER after all synths, FX and limiting.
-             * One ramp per block prevents zipper noise and preserves -18 dBFS. */
+             * Native 44.118 kHz stereo PCM conversion (zero interpolation overhead). */
             const float target = g_master_target;
             float level = g_master_current;
             const float diff = target - level;
-            /* 22.059 kHz engine -> 44.118 kHz I2S, linear interpolator.
-             * Keep the signed 24-bit PCM ceiling from the last build. */
             if (diff > -1e-4f && diff < 1e-4f) {
                 const float scale = 1048575.0f * target;
-                for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES / 2u; ++i) {
-                    float sl = g_flt_buf[2u * i];
-                    float sr = g_flt_buf[2u * i + 1u];
-                    if (!(sl >= -1.0f && sl <= 1.0f)) sl = 0.0f;
-                    if (!(sr >= -1.0f && sr <= 1.0f)) sr = 0.0f;
-                    int32_t pl = (int32_t)(sl * scale);
-                    int32_t pr = (int32_t)(sr * scale);
-                    dst[4u * i]      = (g_prev_pcm[0] + pl) >> 1;
-                    dst[4u * i + 1u] = (g_prev_pcm[1] + pr) >> 1;
-                    dst[4u * i + 2u] = pl;
-                    dst[4u * i + 3u] = pr;
-                    g_prev_pcm[0] = pl;
-                    g_prev_pcm[1] = pr;
+                for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES; ++i) {
+                    dst[2u * i]      = (int32_t)(g_flt_buf[2u * i] * scale);
+                    dst[2u * i + 1u] = (int32_t)(g_flt_buf[2u * i + 1u] * scale);
                 }
             } else {
-                const float increment = diff * (2.0f / (float)FM1_BLOCK_FRAMES);
-                for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES / 2u; ++i) {
+                const float increment = diff * (1.0f / (float)FM1_BLOCK_FRAMES);
+                for (uint32_t i = 0u; i < FM1_BLOCK_FRAMES; ++i) {
                     level += increment;
                     const float scale = 1048575.0f * level;
-                    float sl = g_flt_buf[2u * i];
-                    float sr = g_flt_buf[2u * i + 1u];
-                    if (!(sl >= -1.0f && sl <= 1.0f)) sl = 0.0f;
-                    if (!(sr >= -1.0f && sr <= 1.0f)) sr = 0.0f;
-                    int32_t pl = (int32_t)(sl * scale);
-                    int32_t pr = (int32_t)(sr * scale);
-                    dst[4u * i]      = (g_prev_pcm[0] + pl) >> 1;
-                    dst[4u * i + 1u] = (g_prev_pcm[1] + pr) >> 1;
-                    dst[4u * i + 2u] = pl;
-                    dst[4u * i + 3u] = pr;
-                    g_prev_pcm[0] = pl;
-                    g_prev_pcm[1] = pr;
+                    dst[2u * i]      = (int32_t)(g_flt_buf[2u * i] * scale);
+                    dst[2u * i + 1u] = (int32_t)(g_flt_buf[2u * i + 1u] * scale);
                 }
             }
             g_master_current = target;
@@ -349,16 +324,13 @@ void mna_hal_audio_stop(void)
 
 uint32_t mna_hal_audio_sample_rate(void)
 {
-    return FM1_DSP_RATE;
+    return FM1_AUDIO_RATE;
 }
 
 /* --- HAL Input --- */
-/* Map physical FM-1 buttons (0..13) to MOONACID logical button IDs:
- * 0:OCT- -> Prev Track (9), 1:OCT+ -> Next Track (3),
- * remaining 12 panel buttons -> Play/Stop, Page, Mutate, Wave/Style, Gen, RandMix, NoteMode */
-/* Matrix labels: OCT-, OCT+, FX, SEL, ENV, LFO, EDIT, GLO,
- * HOME, SAVE, ARP, SEQ, PLAY, REC. */
-static const uint16_t k_fm1_btn_map[14] = {9,3,22,23,24,25,26,27,28,29,30,31,0,33};
+/* Canonical physical FM-1 button IDs 0..13:
+ * 0:OCT-, 1:OCT+, 2:FX, 3:SEL, 4:ENV, 5:LFO, 6:EDIT, 7:GLO,
+ * 8:HOME, 9:SAVE, 10:ARP, 11:SEQ, 12:PLAY, 13:REC. */
 /* Raw encoder IDs: SELECT=0, ALGORITHM=1, PRESETS=6, K1..4=2..5. */
 static const uint8_t k_enc_map[7] = {6,4,0,1,2,3,5};
 
@@ -374,7 +346,7 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
             if (g_btn_pend & (1u << b)) {
                 g_btn_pend &= ~(1u << b);
                 out_evt->type = MNA_EVT_BTN_DOWN;
-                out_evt->code = k_fm1_btn_map[b];
+                out_evt->code = b;
                 out_evt->value = 1;
                 out_evt->time_us = mna_hal_time_us();
                 return true;
@@ -387,7 +359,7 @@ bool mna_hal_input_poll(mna_input_event_t *out_evt)
             if (g_btn_up_pend & (1u << b)) {
                 g_btn_up_pend &= ~(1u << b);
                 out_evt->type = MNA_EVT_BTN_UP;
-                out_evt->code = k_fm1_btn_map[b];
+                out_evt->code = b;
                 out_evt->value = 0;
                 out_evt->time_us = mna_hal_time_us();
                 return true;

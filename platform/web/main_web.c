@@ -1,3 +1,4 @@
+/* MOONACID v2.0 — WebAssembly (Emscripten) Entry Point */
 #include "mna_hal.h"
 #include "mna/engine.h"
 #include "mna/ui.h"
@@ -27,7 +28,7 @@ void mna_web_wake(void)
     unlock_audio();
     g_ui.idle_ms = 0u;
     if (g_ui.page == MNA_PAGE_SPLASH) {
-        mna_ui_set_page(&g_ui, MNA_PAGE_STEPS);
+        mna_ui_set_page(&g_ui, MNA_PAGE_MIXER);
     } else if (g_ui.page == MNA_PAGE_SCREENSAVER) {
         mna_ui_set_page(&g_ui, g_ui.prev_page);
     }
@@ -37,7 +38,7 @@ EMSCRIPTEN_KEEPALIVE
 void mna_web_set_page(int page_id)
 {
     unlock_audio();
-    if (page_id >= (int)MNA_PAGE_STEPS && page_id <= (int)MNA_PAGE_NAV_END) {
+    if (page_id >= (int)MNA_PAGE_MIXER && page_id < (int)MNA_PAGE_SCREENSAVER) {
         mna_ui_set_page(&g_ui, (mna_ui_page_t)page_id);
     }
 }
@@ -48,28 +49,34 @@ void mna_web_set_master(float gain)
     unlock_audio();
     if (gain < 0.0f) gain = 0.0f;
     if (gain > 1.5f) gain = 1.5f;
-    g_engine.mixer.master.master_gain = gain;
+    g_engine.mixer.master_gain = gain;
 }
 
 EMSCRIPTEN_KEEPALIVE
 void mna_web_btn(int btn_id)
 {
     unlock_audio();
-    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
-    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, false);
+    if (btn_id >= 0 && btn_id < (int)MNA_BTN_COUNT) {
+        mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
+        mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, false);
+    }
 }
 
 EMSCRIPTEN_KEEPALIVE
 void mna_web_btn_down(int btn_id)
 {
     unlock_audio();
-    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
+    if (btn_id >= 0 && btn_id < (int)MNA_BTN_COUNT) {
+        mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, true);
+    }
 }
 
 EMSCRIPTEN_KEEPALIVE
 void mna_web_btn_up(int btn_id)
 {
-    mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, false);
+    if (btn_id >= 0 && btn_id < (int)MNA_BTN_COUNT) {
+        mna_ui_on_button(&g_ui, &g_engine, (uint16_t)btn_id, false);
+    }
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -92,51 +99,57 @@ void mna_web_enc(int enc_id, int delta)
     mna_ui_on_encoder(&g_ui, &g_engine, (uint16_t)enc_id, (int16_t)delta);
 }
 
+/* Compatibility shims for companion web sliders (mapped cleanly to v2.0 CAOS / Scale / CHOP Mix) */
 EMSCRIPTEN_KEEPALIVE
 void mna_web_set_acidgen(int density, int accent, int slide, int scale)
 {
-    g_ui.acidgen_cfg.density_pct = (uint8_t)(density < 10 ? 10 : (density > 100 ? 100 : density));
-    g_ui.acidgen_cfg.accent_pct  = (uint8_t)(accent < 0 ? 0 : (accent > 100 ? 100 : accent));
-    g_ui.acidgen_cfg.slide_pct   = (uint8_t)(slide < 0 ? 0 : (slide > 100 ? 100 : slide));
-    g_ui.acidgen_cfg.scale       = (mna_scale_t)((scale >= 0 ? scale : 0) % MNA_SCALE_COUNT);
+    (void)accent; (void)slide;
+    g_engine.project.chaos = (uint8_t)(density < 0 ? 0 : (density > 100 ? 100 : density));
+    g_engine.project.scale = (uint8_t)((scale >= 0 ? scale : 0) % MNA_SCALE_COUNT);
     g_ui.needs_full_redraw = true;
 }
 
 EMSCRIPTEN_KEEPALIVE
 void mna_web_set_randmix(int ch, int pct)
 {
-    if (ch < 0 || ch >= (int)MNA_CH_COUNT) return;
-    g_ui.rand_mix_pct[ch] = (uint8_t)(pct < 0 ? 0 : (pct > 100 ? 100 : pct));
+    if (ch < 0 || ch >= (int)MNA_NUM_TRACKS) return;
+    g_engine.project.tracks[ch].chop_mix = (uint8_t)(pct < 0 ? 0 : (pct > 100 ? 100 : pct));
     g_ui.needs_full_redraw = true;
 }
 
-/* Fill out[10] with live panel LED/HUD state for the realistic FM-1 web hardware */
+/* Fill out[10] with live panel LED/HUD state for the web hardware UI */
 EMSCRIPTEN_KEEPALIVE
 void mna_web_get_state(int32_t *out)
 {
     if (!out) return;
-    uint8_t b = g_engine.project.active_bank % MNA_MAX_BANKS;
-    uint8_t p = g_engine.project.active_pattern % MNA_PATTERNS_PER_BANK;
-    uint8_t trk_idx = g_ui.selected_track % MNA_NUM_TRACKS;
-    const mna_track_t *trk = &g_engine.project.banks[b][p].tracks[trk_idx];
+    uint8_t trk = g_ui.selected_track % MNA_NUM_TRACKS;
+    const mna_scene_t *sc = &g_engine.project.scenes[g_engine.project.active_scene % MNA_NUM_SCENES];
 
     uint32_t act_mask = 0u, acc_mask = 0u, sld_mask = 0u;
     for (uint32_t i = 0u; i < 16u; ++i) {
-        const mna_step_t *st = &trk->steps[g_ui.step_page * 16u + i];
-        if (st->active) act_mask |= (1u << i);
-        if (st->accent) acc_mask |= (1u << i);
-        if (st->slide)  sld_mask |= (1u << i);
+        uint8_t s = (uint8_t)(g_ui.step_page * 16u + i);
+        if (trk == MNA_TRK_DRUMS) {
+            if (sc->drums[s].mask)        act_mask |= (1u << i);
+            if (sc->drums[s].accent_mask) acc_mask |= (1u << i);
+        } else {
+            const mna_mel_step_t *ms = (trk == MNA_TRK_ACID_A) ? &sc->acid_a[s]
+                                     : ((trk == MNA_TRK_ACID_B) ? &sc->acid_b[s] : &sc->rave_hi[s]);
+            if (ms->flags & MNA_STEP_GATE)   act_mask |= (1u << i);
+            if (ms->flags & MNA_STEP_ACCENT) acc_mask |= (1u << i);
+            if (ms->flags & MNA_STEP_SLIDE)  sld_mask |= (1u << i);
+        }
     }
 
-    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
+    uint8_t len = g_engine.project.tracks[trk].length;
+    if (len < 4u || len > MNA_MAX_STEPS) len = 16u;
     uint32_t playhead = g_engine.seq.playing
-                        ? ((g_engine.seq.step_idx[trk_idx] + len - 1u) % len)
+                        ? ((g_engine.seq.step_idx[trk] + len - 1u) % len)
                         : 99u;
 
     out[0] = g_engine.seq.playing ? 1 : 0;
     out[1] = (int32_t)g_ui.page;
-    out[2] = (int32_t)trk_idx;
-    out[3] = g_ui.key_note_mode ? 1 : 0;
+    out[2] = (int32_t)trk;
+    out[3] = g_engine.project.auto_mode ? 1 : 0;
     out[4] = (int32_t)playhead;
     out[5] = (int32_t)act_mask;
     out[6] = (int32_t)acc_mask;
@@ -163,8 +176,9 @@ int mna_web_import_sysex(const uint8_t *src, int len)
     mna_project_t loaded;
     if (!mna_sysex_decode_project(src, (size_t)len, &loaded)) return 0;
     g_engine.project = loaded;
-    mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-    mna_engine_post_cmd(&g_engine, &cmd);
+    mna_analyze_harmony(&g_engine.project, &g_engine.harmony);
+    mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT };
+    (void)mna_engine_post_cmd(&g_engine, &cmd);
     g_ui.needs_full_redraw = true;
     return 1;
 }
@@ -192,9 +206,8 @@ static void web_frame(void)
 int main(void)
 {
     mna_engine_init(&g_engine, 44100u);
-    g_engine.test_tone_enabled = false;
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
-    g_win = SDL_CreateWindow("MOONACID Web", 0, 0, 240, 240, 0);
+    g_win = SDL_CreateWindow("MOONACID v2.0 Web", 0, 0, 240, 240, 0);
     g_ren = SDL_CreateRenderer(g_win, -1, 0);
     g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_RGB565,
                               SDL_TEXTUREACCESS_STREAMING, MNA_DISP_W, MNA_DISP_H);

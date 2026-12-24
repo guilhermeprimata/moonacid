@@ -26,6 +26,21 @@ void mna_svf_set(mna_svf_t *f, float cutoff_hz, float q, float sample_rate)
     f->a3 = f->g * f->a2;
 }
 
+void mna_svf_set_res(mna_svf_t *f, float cutoff_hz, float res_0_1, float sample_rate)
+{
+    if (!f || sample_rate <= 0.0f) return;
+    float fc = mna_clampf(cutoff_hz, 20.0f, sample_rate * 0.42f);
+    float r = mna_clampf(res_0_1, 0.0f, 0.94f);
+    float g = mna_fast_tanf(MNA_PI * fc / sample_rate);
+    float k = 2.0f - 1.92f * r;
+    float a1 = 1.0f / (1.0f + g * (g + k));
+    f->g = g;
+    f->k = k;
+    f->a1 = a1;
+    f->a2 = g * a1;
+    f->a3 = g * f->a2;
+}
+
 void mna_svf_tick(mna_svf_t *f, float in, float *out_lp, float *out_bp, float *out_hp)
 {
     float v3 = in - f->ic2eq;
@@ -125,6 +140,7 @@ void mna_diode_set(mna_diode_ladder_t *f, float cutoff_hz, float reso_0_1, float
     f->inv_dhp = inv_dhp;
     f->hp_gain = 1.0f - a_hp;
     f->k = k;
+    f->inv_u_denom = 1.0f / (1.0f + k * f->hp_gain * f->G_tot);
     f->in_gain = 1.0f + 0.16f * k;
 }
 
@@ -133,7 +149,7 @@ float mna_diode_tick(mna_diode_ladder_t *f, float in)
     const float bg  = 0.5f * f->g;
     const float bg0 = 0.5f * f->g0;
 
-    /* Backward substitution for 4 coupled diode-ladder stages (zero divisions) */
+    /* Backward substitution for 4 coupled diode-ladder stages (zero divisions!) */
     float S3 = f->s[3] * f->inv_d3;
     float S2 = (f->s[2] + bg  * S3) * f->inv_d2;
     float S1 = (f->s[1] + bg  * S2) * f->inv_d1;
@@ -143,10 +159,10 @@ float mna_diode_tick(mna_diode_ladder_t *f, float in)
     /* High-passed zero-delay feedback (sub-bass stays fat at max resonance) */
     float S_fb = f->hp_gain * S_tot - f->hp_s * f->inv_dhp;
     float x = in * f->drive * f->in_gain;
-    float u = (x - f->k * S_fb) / (1.0f + f->k * f->hp_gain * f->G_tot);
+    float u = (x - f->k * S_fb) * f->inv_u_denom;
 
-    /* Soft asymmetric diode nonlinearity at ladder input (warm singing squelch, bounded) */
-    float u_sat = mna_fast_tanhf(u * 0.45f) * 2.2222222f;
+    /* Soft division-free diode nonlinearity at ladder input (warm singing squelch, bounded) */
+    float u_sat = mna_soft_clip(u * 0.45f) * 2.2222222f;
 
     /* Forward propagation + TPT trapezoidal state updates */
     float y0 = f->G0 * u_sat + S0;

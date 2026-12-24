@@ -23,9 +23,23 @@ static inline float mna_clampf(float x, float lo, float hi)
     return x;
 }
 
+static inline float mna_sanitize(float x)
+{
+    if (!(x > -1000.0f && x < 1000.0f)) return 0.0f;
+    return mna_flush_denormal(x);
+}
+
 static inline float mna_lerpf(float a, float b, float t)
 {
     return a + (b - a) * t;
+}
+
+/* Division-free cubic soft clipper on [-1.5, 1.5] -> [-1.0, 1.0] */
+static inline float mna_soft_clip(float x)
+{
+    if (x <= -1.5f) return -1.0f;
+    if (x >=  1.5f) return  1.0f;
+    return x * (1.0f - 0.14814815f * x * x);
 }
 
 /* Fast rational tanh approximation accurate in [-3, 3] */
@@ -87,7 +101,7 @@ static inline float mna_fast_tanf(float x)
     return (den > 1e-4f) ? (num / den) : (x * 8.0f);
 }
 
-/* Fast sine on phase in [0, 1) (Bhaskara/cubic-corrected, <0.05% THD) */
+/* Fast sine on phase in [0, 1) (Bhaskara/cubic-corrected, <0.05% THD, zero divisions) */
 static inline float mna_fast_sin_phase(float phase_01)
 {
     float p = phase_01 - (float)(int32_t)phase_01;
@@ -101,6 +115,34 @@ static inline float mna_fast_sin_phase(float phase_01)
 static inline float mna_midi_to_hz(float midi_note)
 {
     return 440.0f * mna_fast_exp2f((midi_note - 69.0f) * (1.0f / 12.0f));
+}
+
+/* Deterministic Xorshift32 RNG for drums, chop, and CAOS generator */
+static inline uint32_t mna_rng_next(uint32_t *state)
+{
+    uint32_t x = (*state != 0u) ? *state : 0x30390913u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static inline float mna_rng_unif(uint32_t *state)
+{
+    return (float)(mna_rng_next(state) & 0x00FFFFFFu) * (1.0f / 16777216.0f);
+}
+
+static inline float mna_rng_bipolar(uint32_t *state)
+{
+    return mna_rng_unif(state) * 2.0f - 1.0f;
+}
+
+/* Fast approximate standard normal N(0, 1) via Irwin-Hall sum of 4 uniforms */
+static inline float mna_rng_gauss_approx(uint32_t *state)
+{
+    float s = mna_rng_unif(state) + mna_rng_unif(state) + mna_rng_unif(state) + mna_rng_unif(state);
+    return (s - 2.0f) * 1.22474487f;
 }
 
 /* Safe noinline Q31 multiply helper to avoid pi32v2 64-bit-mul/16-bit-load hazard */

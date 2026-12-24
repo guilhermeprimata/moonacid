@@ -12,6 +12,7 @@ mkdir -p "$OUT"
 
 CC="$TC/pi32v2/bin/clang -target pi32v2"
 CFLAGS_CORE="-Os -mcpu=r3 -mfprev1 -ffp-contract=off -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror"
+CFLAGS_DSP="-O2 -mcpu=r3 -mfprev1 -ffp-contract=off -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Werror"
 CFLAGS_HAL="-Os -mcpu=r3 -mfprev1 -ffp-contract=off -DMNA_TARGET_FM1=1 -std=c11 -ffunction-sections -fno-builtin -Wall -Wextra -Wno-unused-function"
 INC="-I$ROOT/platform/fm1/include -I$ROOT/core/include -I$ROOT/core/dsp -I$ROOT/core/ui -I$ROOT/hal"
 
@@ -22,10 +23,18 @@ $CC -c "$BSP/chip/fm1_isr.S" -o "$OUT/isr.o"
 
 OBJS="$OUT/crt0.o $OUT/vec.o $OUT/isr.o"
 
-echo "[2/5] Compiling portable mna_core & freestanding math..."
+echo "[2/5] Compiling portable mna_core (-O2 DSP hot paths) & freestanding math..."
 for src in $(find "$ROOT/core" -name '*.c' | sort); do
-    obj="$OUT/$(basename "$src" .c).o"
-    $CC $CFLAGS_CORE $INC -c "$src" -o "$obj"
+    base="$(basename "$src" .c)"
+    obj="$OUT/$base.o"
+    case "$base" in
+        mna_dsp_math|mna_filter|mna_env|mna_osc|mna_sat|mna_smooth|mna_noise|mna_acid|mna_drums|mna_rave_hi|mna_fx|mna_chop|mna_seq|mna_engine)
+            $CC $CFLAGS_DSP $INC -c "$src" -o "$obj"
+            ;;
+        *)
+            $CC $CFLAGS_CORE $INC -c "$src" -o "$obj"
+            ;;
+    esac
     OBJS="$OBJS $obj"
 done
 

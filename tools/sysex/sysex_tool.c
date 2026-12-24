@@ -1,3 +1,5 @@
+/* MOONACID v2.0 SysEx CLI Tool */
+#include "mna/engine.h"
 #include "mna/storage.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,7 +9,7 @@ int main(int argc, char **argv)
 {
     if (argc >= 3 && strcmp(argv[1], "--export-default") == 0) {
         mna_project_t proj;
-        mna_project_init_defaults(&proj);
+        mna_project_init_default(&proj);
         uint8_t *buf = (uint8_t *)malloc(MNA_SYSEX_MAX_BYTES);
         if (!buf) return 1;
         size_t len = mna_sysex_encode_project(&proj, buf, MNA_SYSEX_MAX_BYTES);
@@ -35,7 +37,7 @@ int main(int argc, char **argv)
         mna_project_t proj;
         bool ok = mna_sysex_decode_project(buf, (size_t)sz, &proj);
         free(buf);
-        printf("Verify %s: %s (BPM=%.1f)\n", argv[2], ok ? "OK" : "FAILED", ok ? proj.bpm : 0.0f);
+        printf("Verify %s: %s (BPM=%u)\n", argv[2], ok ? "OK" : "FAILED", ok ? (unsigned)proj.bpm : 0u);
         return ok ? 0 : 1;
     }
 

@@ -29,7 +29,7 @@ typedef struct {
     float           overdrive;       /* 0.0 .. 1.0 */
     bool            filter_18db;     /* true = 18 dB/oct, false = 24 dB/oct */
 
-    /* Extended (Devilfish-style) options */
+    /* Extended acid modulation options */
     bool            extended_mode;
     float           accent_decay_ms; /* 50 .. 800 */
     float           filter_tracking; /* 0.0 .. 1.0 */

@@ -52,6 +52,7 @@ int snprintf(char *buf, size_t size, const char *fmt, ...)
             continue;
         }
         fmt++;
+        if (*fmt == '-') fmt++;
         int width = 0;
         while (*fmt >= '0' && *fmt <= '9') {
             width = width * 10 + (*fmt - '0');

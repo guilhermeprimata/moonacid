@@ -14,7 +14,7 @@ MNA_TEST(test_spsc_basic_fifo)
         MNA_ASSERT_TRUE(mna_spsc_push(&q, &i));
     }
     uint32_t extra = 99u;
-    MNA_ASSERT_FALSE(mna_spsc_push(&q, &extra)); /* capacity - 1 usable */
+    MNA_ASSERT_FALSE(mna_spsc_push(&q, &extra));
 
     for (uint32_t i = 1u; i <= 7u; ++i) {
         uint32_t v = 0u;
@@ -25,33 +25,37 @@ MNA_TEST(test_spsc_basic_fifo)
     MNA_ASSERT_FALSE(mna_spsc_pop(&q, &empty));
 }
 
-MNA_TEST(test_engine_sine_smoke)
+MNA_TEST(test_engine_play_and_audio_smoke)
 {
-    mna_engine_t eng;
-    mna_engine_init(&eng, 44118u);
+    static mna_engine_t eng;
+    mna_engine_init(&eng, MNA_DEFAULT_SAMPLE_RATE);
 
-    float out[128];
-    mna_engine_process(&eng, out, 64u);
-
-    float peak = 0.0f;
-    for (int i = 0; i < 128; ++i) {
+    float out[256 * 2];
+    /* Stopped engine starts silent */
+    mna_engine_process(&eng, out, 256u);
+    for (int i = 0; i < 512; ++i) {
         MNA_ASSERT_TRUE(isfinite(out[i]));
-        float a = fabsf(out[i]);
-        if (a > peak) peak = a;
-    }
-    MNA_ASSERT_TRUE(peak > 0.1f && peak <= 0.3f);
-
-    mna_cmd_t mute = { .type = MNA_CMD_SET_TEST_TONE, .fval = 0.0f, .uval = 0u };
-    MNA_ASSERT_TRUE(mna_engine_post_cmd(&eng, &mute));
-    mna_engine_process(&eng, out, 64u);
-    for (int i = 0; i < 128; ++i) {
         MNA_ASSERT_NEAR(out[i], 0.0f, 1e-6f);
     }
+
+    /* Post PLAY command -> generates lively 4-track Acid audio within [-0.985, 0.985] */
+    MNA_ASSERT_TRUE(mna_engine_post_play_toggle(&eng));
+    float peak = 0.0f;
+    for (int b = 0; b < 32; ++b) {
+        mna_engine_process(&eng, out, 256u);
+        for (int i = 0; i < 512; ++i) {
+            MNA_ASSERT_TRUE(isfinite(out[i]));
+            float a = fabsf(out[i]);
+            if (a > peak) peak = a;
+        }
+    }
+    MNA_ASSERT_TRUE(eng.seq.playing);
+    MNA_ASSERT_TRUE(peak > 0.08f && peak <= 0.99f);
 }
 
 int main(void)
 {
     MNA_RUN_TEST(test_spsc_basic_fifo);
-    MNA_RUN_TEST(test_engine_sine_smoke);
+    MNA_RUN_TEST(test_engine_play_and_audio_smoke);
     MNA_TEST_SUMMARY();
 }

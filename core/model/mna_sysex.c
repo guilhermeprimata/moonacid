@@ -1,13 +1,14 @@
+/* MOONACID v2.0 — 7-Bit MIDI SysEx Project Backup & Restore */
 #include "mna/storage.h"
 #include <string.h>
 
 /* 7-bit MIDI SysEx framing:
- * [0]   = 0xF0
- * [1]   = 0x7D (educational/non-commercial SysEx ID)
- * [2..4]= 'M','N','A'
- * [5]   = 0x01 (full project backup)
- * [6..] = 7-bit packed stream (each group of up to 7 raw bytes becomes 1 MSB-byte + N 7-bit bytes)
- * [last]= 0xF7
+ * [0]    = 0xF0
+ * [1]    = 0x7D (non-commercial SysEx ID)
+ * [2..4] = 'M','N','A'
+ * [5]    = MNA_FORMAT_VERSION (2)
+ * [6..]  = 7-bit packed stream (1 MSB byte + up to 7 data bytes) of project + CRC32
+ * [last] = 0xF7
  */
 size_t mna_sysex_encode_project(const mna_project_t *proj, uint8_t *out_syx, size_t max_len)
 {
@@ -29,7 +30,7 @@ size_t mna_sysex_encode_project(const mna_project_t *proj, uint8_t *out_syx, siz
     out_syx[pos++] = 'M';
     out_syx[pos++] = 'N';
     out_syx[pos++] = 'A';
-    out_syx[pos++] = 0x01u;
+    out_syx[pos++] = (uint8_t)MNA_FORMAT_VERSION;
 
     const size_t total_raw = raw_len + 4u;
     for (size_t i = 0u; i < total_raw; i += 7u) {
@@ -54,16 +55,13 @@ bool mna_sysex_decode_project(const uint8_t *syx, size_t len, mna_project_t *out
     if (!syx || !out_proj || len < 8u) return false;
     if (syx[0] != 0xF0u || syx[1] != 0x7Du ||
         syx[2] != 'M' || syx[3] != 'N' || syx[4] != 'A' ||
-        syx[5] != 0x01u || syx[len - 1u] != 0xF7u) {
+        syx[5] != (uint8_t)MNA_FORMAT_VERSION || syx[len - 1u] != 0xF7u) {
         return false;
     }
 
     static mna_project_t tmp;
     uint8_t *dst = (uint8_t *)&tmp;
-    const size_t legacy_bytes = sizeof(mna_project_t) - sizeof(uint32_t);
-    const size_t legacy_raw = legacy_bytes + 4u;
-    const size_t legacy_len = 7u + legacy_raw + (legacy_raw + 6u) / 7u;
-    const size_t raw_len = len == legacy_len ? legacy_bytes : sizeof(mna_project_t);
+    const size_t raw_len = sizeof(mna_project_t);
     uint8_t crc_bytes[4] = {0, 0, 0, 0};
 
     size_t in_pos = 6u;
@@ -92,9 +90,8 @@ bool mna_sysex_decode_project(const uint8_t *syx, size_t len, mna_project_t *out
                             ((uint32_t)crc_bytes[2] << 16) |
                             ((uint32_t)crc_bytes[3] << 24);
     if (mna_crc32(&tmp, raw_len) != expected_crc) return false;
-    if (tmp.magic != MNA_SAVE_MAGIC || tmp.format_version != 1u) return false;
+    if (tmp.magic != MNA_SAVE_MAGIC || tmp.version != MNA_FORMAT_VERSION) return false;
 
-    if (raw_len == legacy_bytes) tmp.live_groups = MNA_LIVE_DEFAULT_GROUPS;
     *out_proj = tmp;
     return true;
 }

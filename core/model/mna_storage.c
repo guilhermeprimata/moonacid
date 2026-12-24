@@ -1,5 +1,10 @@
+/* MOONACID v2.0 Atomic A/B Flash Storage (0x097000..0x0B1000, 2x52 KiB)
+ * Flash Magic: 'MNAC' (0x43414E4D) | Foreign Guard refuses 'MLFI', 'MLOF', 'MDRM', 'MHOP' */
 #include "mna/storage.h"
 #include <string.h>
+
+_Static_assert(sizeof(mna_project_t) + sizeof(mna_save_header_t) <= 50000u,
+               "mna_project_t exceeds MoonAcid 52 KiB FM-1 isolated Flash slot budget");
 
 static bool validate_slot(const mna_storage_io_t *io, uint32_t slot,
                           mna_save_header_t *out_hdr, mna_project_t *tmp_proj)
@@ -8,16 +13,15 @@ static bool validate_slot(const mna_storage_io_t *io, uint32_t slot,
     mna_save_header_t hdr;
     if (!io->read(slot, 0u, &hdr, sizeof(hdr))) return false;
     if (hdr.magic != MNA_SAVE_MAGIC) return false;
-    if (hdr.format_version != 1u) return false;
-    const size_t legacy_bytes = sizeof(mna_project_t) - sizeof(uint32_t);
-    if (hdr.payload_bytes != sizeof(mna_project_t) && hdr.payload_bytes != legacy_bytes) return false;
+    if (hdr.format_version != MNA_FORMAT_VERSION) return false;
+    if (hdr.payload_bytes != (uint32_t)sizeof(mna_project_t)) return false;
 
     if (!io->read(slot, (uint32_t)sizeof(hdr), tmp_proj, hdr.payload_bytes)) {
         return false;
     }
     uint32_t crc = mna_crc32(tmp_proj, hdr.payload_bytes);
     if (crc != hdr.crc32) return false;
-    if (hdr.payload_bytes == legacy_bytes) tmp_proj->live_groups = MNA_LIVE_DEFAULT_GROUPS;
+    if (tmp_proj->magic != MNA_SAVE_MAGIC || tmp_proj->version != MNA_FORMAT_VERSION) return false;
 
     if (out_hdr) *out_hdr = hdr;
     return true;
@@ -53,7 +57,10 @@ bool mna_storage_load(const mna_storage_io_t *io, mna_project_t *out_proj, uint3
 
 bool mna_storage_is_foreign_magic(uint32_t magic)
 {
-    return magic == MNA_FOREIGN_MAGIC_LOFI || magic == MNA_FOREIGN_MAGIC_DRUM;
+    return magic == MNA_FOREIGN_MAGIC_LOFI
+        || magic == MNA_FOREIGN_MAGIC_MLOF
+        || magic == MNA_FOREIGN_MAGIC_DRUM
+        || magic == MNA_FOREIGN_MAGIC_MHOP;
 }
 
 static bool slot_has_foreign_magic(const mna_storage_io_t *io, uint32_t slot)
@@ -94,25 +101,25 @@ mna_storage_result_t mna_storage_save_ex(const mna_storage_io_t *io, const mna_p
         target_slot = 0u;
     }
 
-    /* Foreign-project safety guard: never erase another instrument's partition/slot. */
+    /* Foreign-instrument safety guard: NEVER erase another instrument's partition/slot! */
     if (slot_has_foreign_magic(io, target_slot)) {
         return MNA_STORE_ERR_FOREIGN;
     }
 
     if (!io->erase_slot(target_slot)) return MNA_STORE_ERR_IO;
 
-    /* Write payload first, then commit header last (atomic A/B commit) */
+    /* Atomic A/B commit: write payload first, header last */
     if (!io->write(target_slot, (uint32_t)sizeof(mna_save_header_t), proj, sizeof(*proj))) {
         return MNA_STORE_ERR_IO;
     }
 
     mna_save_header_t new_hdr;
-    new_hdr.magic = MNA_SAVE_MAGIC;
-    new_hdr.format_version = 1u;
-    new_hdr.flags = 0u;
-    new_hdr.seq_gen = next_gen;
-    new_hdr.payload_bytes = (uint32_t)sizeof(*proj);
-    new_hdr.crc32 = mna_crc32(proj, sizeof(*proj));
+    new_hdr.magic          = MNA_SAVE_MAGIC;
+    new_hdr.format_version = MNA_FORMAT_VERSION;
+    new_hdr.flags          = 0u;
+    new_hdr.seq_gen        = next_gen;
+    new_hdr.payload_bytes  = (uint32_t)sizeof(*proj);
+    new_hdr.crc32          = mna_crc32(proj, sizeof(*proj));
 
     if (!io->write(target_slot, 0u, &new_hdr, sizeof(new_hdr))) {
         return MNA_STORE_ERR_IO;

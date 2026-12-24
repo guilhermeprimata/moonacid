@@ -12,19 +12,19 @@ void mna_os2x_init(mna_os2x_t *os)
 
 float mna_sat_soft(float x, float drive)
 {
-    return mna_fast_tanhf(x * drive);
+    return mna_soft_clip(x * drive);
 }
 
 float mna_sat_asym_diode(float x, float drive)
 {
     float d = x * drive;
     if (d >= 0.0f) {
-        return mna_fast_tanhf(d * 1.15f);
+        return mna_soft_clip(d * 1.15f);
     }
-    return mna_fast_tanhf(d * 0.85f);
+    return mna_soft_clip(d * 0.85f);
 }
 
-/* Lightweight 2x oversampling: linear-interpolated midpoint upsample + 1-zero halfband-like LP downsample */
+/* Lightweight 2x oversampling: linear-interpolated midpoint upsample + 3-tap LP downsample */
 float mna_os2x_process(mna_os2x_t *os, float in, mna_nl_fn_t fn, float drive, void *ctx)
 {
     if (!os || !fn) return in;

@@ -1,89 +1,49 @@
+/* MOONACID v2.0 — 240x240 RGB565 Cyberpunk / Deep-Space Neon UI
+ * Features: Animated Acid Blob Mascot, Circular Hold Ring confirmation, Live 4-Track Mixer,
+ * MAIN (BPM/SWING/STEPS 4..64/CAOS), 5-Page Global FX (w/ Auto-Bypass FX Mixer),
+ * 27-Key Live CHOP Performance Remix + CHOP_FX Mixer, & Deep-Space Oscilloscope Screensaver! */
 #include "mna/ui.h"
 #include "about_links.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
-/* Space Retro + Cyberpunk RGB565 Palette */
-#define C_BG      0x0822u /* Deep space violet-black (#080410) */
-#define C_SCAN    0x1043u /* Subtle scanline / grid */
-#define C_PANEL   0x1084u /* Dark HUD panel */
-#define C_HDR     0x1886u /* Header background */
-#define C_CYAN    0x07BFu /* Laser cyan (#00F6FF) */
-#define C_MAGENTA 0xF950u /* Neon magenta (#FF2A85) */
-#define C_ACID    0x3FF0u /* Acid green (#39FF7A) */
-#define C_PURPLE  0xB21Fu /* Electric purple (#B040FF) */
-#define C_AMBER   0xFDE0u /* Synthwave amber */
+/* ==================== CYBERPUNK / DEEP-SPACE NEON RGB565 PALETTE ==================== */
+#define C_BG      0x0822u /* Deep space violet-black (#070514) */
+#define C_SCAN    0x1043u /* Subtle CRT scanline / grid */
+#define C_PANEL   0x1084u /* Dark HUD cockpit panel */
+#define C_PANEL2  0x18C7u /* Highlighted selected cockpit panel */
+#define C_HDR     0x1886u /* Top cyber header bar */
+#define C_DARK    0x0801u /* Deep recessed meter well */
+#define C_ACID    0x3FF0u /* Neon Acid Green (#38FF80) */
+#define C_PINK    0xF951u /* Hot Cyber Pink (#FF2888) */
+#define C_CYAN    0x279Fu /* Laser Cyan (#20F0FF) */
+#define C_GOLD    0xFE68u /* Plasma Gold */
+#define C_PURPLE  0xB21Fu /* Electric Purple */
 #define C_TXT     0xF7BEu /* Crisp starlight white */
 #define C_MUTED   0x6330u /* Muted space slate */
-#define C_DARKPAD 0x18A6u /* Inactive pad fill */
 
-static const char *k_page_names[MNA_PAGE_COUNT] = {
-    "SPLASH", "STEPS", "VOICE", "MIXER", "FX", "SONG", "GEN", "RAND", "GLOBAL", "ABOUT", "LIVE", "LENGTH", "SCOPE"
+static const uint16_t k_trk_col[MNA_NUM_TRACKS] = {
+    C_CYAN,   /* 1:DRUMS */
+    C_ACID,   /* 2:ACID A */
+    C_PINK,   /* 3:ACID B */
+    C_GOLD    /* 4:RAVE HI */
 };
 
-static const char *k_scale_names[MNA_SCALE_COUNT] = {
-    "MINOR", "PHRYG", "DORIAN", "MAJOR", "PENTA", "CHROM"
+static const char *k_fx_names[5] = {
+    "DJ FILTER", "ACID DRIVE", "SYNC DELAY", "SPACE REV", "FX MIXER"
 };
-
-static const char *k_ch_names[MNA_CH_COUNT] = {
-    "1:DRUMS", "2:KICK", "3:ELSEK", "4:RIDE", "5:CLAP", "6:HATS", "7:ACID A", "8:ACID B"
-};
-
-static const char *k_trk_names[MNA_NUM_TRACKS] = {
-    "1:KICK", "2:RIDE", "3:CLAP", "4:HATS", "5:ACID A", "6:ACID B"
-};
-
-static const char *k_trk_short[MNA_NUM_TRACKS] = {
-    "KK", "RD", "CP", "HH", "A1", "A2"
-};
-
-static const char *k_trk_title[MNA_NUM_TRACKS] = {
-    "KICK", "RIDE", "CLAP", "HATS", "ACID A", "ACID B"
-};
-
-/* Physical FM-1 27-key chromatic bed (F3=0..G5=26): 16 white step keys + 11 black shortcut keys */
-static const uint8_t k_white_keys[16] = {
-    0u, 2u, 4u, 6u, 7u, 9u, 11u, 12u, 14u, 16u, 18u, 19u, 21u, 23u, 24u, 26u
-};
-static const uint8_t k_black_keys[11] = {
-    1u, 3u, 5u, 8u, 10u, 13u, 15u, 17u, 20u, 22u, 25u
-};
-
-static int find_white_step(uint16_t raw_key)
-{
-    for (int i = 0; i < 16; ++i) {
-        if (k_white_keys[i] == raw_key) return i;
-    }
-    return -1;
-}
-
-static int find_black_key(uint16_t raw_key)
-{
-    for (int i = 0; i < 11; ++i) {
-        if (k_black_keys[i] == raw_key) return i;
-    }
-    return -1;
-}
-
-static void format_note_name(uint8_t midi, char out[5])
-{
-    static const char *k_pc[12] = {
-        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
-    };
-    int oct = (int)(midi / 12u) - 1;
-    const char *n = k_pc[midi % 12u];
-    snprintf(out, 5u, "%s%d", n, oct);
-}
-
-static const uint8_t k_len_presets[6] = { 4u, 8u, 12u, 16u, 24u, 32u };
+static const char *k_sat_modes[3] = { "TAPE", "12-B", "DIOD" };
+static const char *k_dly_divs[5]  = { "1/16", "1/8 ", "3/16", "1/4 ", "1/8D" };
 
 static const uint16_t k_stars[12][3] = {
     {16, 38, C_CYAN}, {52, 48, C_TXT}, {98, 32, C_PURPLE},
-    {165, 42, C_CYAN}, {214, 50, C_TXT}, {222, 88, C_MAGENTA},
+    {165, 42, C_CYAN}, {214, 50, C_TXT}, {222, 88, C_PINK},
     {18, 166, C_TXT}, {198, 175, C_CYAN}, {74, 186, C_PURPLE},
-    {140, 172, C_TXT}, {215, 152, C_AMBER}, {32, 204, C_CYAN}
+    {140, 172, C_TXT}, {215, 152, C_GOLD}, {32, 204, C_CYAN}
 };
+
+/* ==================== CYBERPUNK HUD HELPERS ==================== */
 
 static void draw_brackets(mna_gfx_t *g, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t len, uint16_t col)
 {
@@ -100,7 +60,7 @@ static void draw_brackets(mna_gfx_t *g, uint16_t x, uint16_t y, uint16_t w, uint
 static void draw_space_bg(mna_gfx_t *g)
 {
     mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, MNA_UI_H, C_BG);
-    for (uint16_t y = 26u; y < MNA_UI_H; y += 3u) {
+    for (uint16_t y = 24u; y < MNA_UI_H; y += 3u) {
         mna_gfx_fill_rect(g, 0u, y, MNA_UI_W, 1u, C_SCAN);
     }
     for (int i = 0; i < 12; ++i) {
@@ -108,16 +68,185 @@ static void draw_space_bg(mna_gfx_t *g)
     }
 }
 
-static bool wake_if_screensaver(mna_ui_t *ui)
+static void draw_orbital_moon_bg(mna_gfx_t *g)
+{
+    mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, MNA_UI_H, C_BG);
+    static const uint16_t splash_stars[16][3] = {
+        {14, 18, C_CYAN}, {38, 42, C_TXT}, {64, 22, C_PURPLE}, {92, 16, C_TXT},
+        {148, 20, C_CYAN}, {182, 34, C_TXT}, {218, 24, C_PINK}, {226, 66, C_CYAN},
+        {22, 88, C_PURPLE}, {44, 128, C_TXT}, {204, 108, C_TXT}, {224, 146, C_PURPLE},
+        {16, 178, C_CYAN}, {58, 198, C_TXT}, {168, 194, C_CYAN}, {212, 214, C_TXT}
+    };
+    for (int i = 0; i < 16; ++i) {
+        mna_gfx_fill_rect(g, splash_stars[i][0], splash_stars[i][1], 1u, 1u, splash_stars[i][2]);
+    }
+
+    const int cx = 120, cy = 96, rad = 38;
+    for (int dy = -rad; dy <= rad; ++dy) {
+        for (int dx = -rad; dx <= rad; ++dx) {
+            int d2 = dx * dx + dy * dy;
+            if (d2 <= rad * rad) {
+                int shade = dx + dy;
+                uint16_t col = (shade < -16) ? 0x24AAu : ((shade < 10) ? 0x1A68u : ((shade < 26) ? 0x208Au : 0x1044u));
+                int c1 = (dx + 14) * (dx + 14) + (dy + 10) * (dy + 10);
+                int c2 = (dx - 12) * (dx - 12) + (dy - 14) * (dy - 14);
+                if (c1 < 34 || c2 < 24) col = (shade < 0) ? 0x1866u : 0x0822u;
+                mna_gfx_fill_rect(g, (uint16_t)(cx + dx), (uint16_t)(cy + dy), 1u, 1u, col);
+            }
+        }
+    }
+    for (int a = -70; a <= 70; ++a) {
+        float t = (float)a / 70.0f;
+        int rx = cx + a;
+        int ry_f = cy + (int)(13.0f * sqrtf(1.0f - t * t * 0.85f)) + (a / 5);
+        int ry_b = cy - (int)(13.0f * sqrtf(1.0f - t * t * 0.85f)) + (a / 5);
+        int dx_b = rx - cx, dy_b = ry_b - cy;
+        if (dx_b * dx_b + dy_b * dy_b > rad * rad && ry_b >= 0 && ry_b < (int)MNA_UI_H) {
+            mna_gfx_fill_rect(g, (uint16_t)rx, (uint16_t)ry_b, 1u, 2u, C_PURPLE);
+        }
+        if (rx >= 0 && rx < (int)MNA_UI_W && ry_f >= 0 && ry_f < (int)MNA_UI_H) {
+            mna_gfx_fill_rect(g, (uint16_t)rx, (uint16_t)ry_f, 1u, 2u, (a & 3) ? C_CYAN : C_PINK);
+        }
+    }
+}
+
+/* ==================== ANIMATED ACID BLOB MASCOT ==================== */
+/* Bounces on Kick, widens eyes with Cutoff, melts/leans on Slide, bubbles on Accent/CHOP! */
+static void draw_acid_blob(mna_gfx_t *g, uint16_t cx, uint16_t cy, uint16_t frame,
+                           float kick_pk, float acid_pk, uint8_t cut_pct, uint8_t res_pct,
+                           bool accented, bool slided, bool chopping, bool playing)
+{
+    int bounce = 0;
+    int squash = 0;
+    if (kick_pk > 0.28f) {
+        squash = 2;
+        bounce = 1;
+    } else if (playing) {
+        static const int8_t bob[4] = { 0, -1, -2, -1 };
+        bounce = bob[(frame >> 1) & 3u];
+    } else {
+        bounce = ((frame >> 3) & 1u) ? -1 : 0;
+    }
+    int lean = slided ? 2 : (chopping ? (((frame & 1u) ? 2 : -2)) : 0);
+
+    int bx = (int)cx - 13 - squash;
+    int by = (int)cy - 9 + bounce + (squash > 0 ? 1 : 0);
+    int bw = 26 + squash * 2;
+    int bh = 20 - squash;
+
+    /* Glowing neon antenna on top */
+    static const int8_t ant_sway[4] = { -2, 0, 2, 0 };
+    int ax = (int)cx + lean + ant_sway[(frame >> 2) & 3u];
+    int ay = by - 7;
+    uint16_t tip_col = (chopping) ? C_GOLD : ((accented || res_pct > 65u || acid_pk > 0.38f) ? C_PINK : C_CYAN);
+    mna_gfx_fill_rect(g, (uint16_t)((int)cx + lean), (uint16_t)(by - 4), 2u, 5u, C_CYAN);
+    mna_gfx_fill_rect(g, (uint16_t)(ax - 2), (uint16_t)ay, 5u, 4u, tip_col);
+    mna_gfx_fill_rect(g, (uint16_t)(ax - 1), (uint16_t)(ay + 1), 2u, 2u, C_TXT);
+
+    /* Slime blob silhouette + melting drip when slided */
+    uint16_t body_col = chopping ? C_GOLD : ((accented && playing) ? 0x5FF4u : C_ACID);
+    uint16_t shade_col = chopping ? 0xA440u : 0x1B88u;
+    mna_gfx_fill_rect(g, (uint16_t)((int)cx - 10), (uint16_t)((int)cy + 13), 20u, 2u, C_SCAN);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 4 + lean), (uint16_t)by, (uint16_t)(bw - 8), 4u, body_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 2 + lean), (uint16_t)(by + 3), (uint16_t)(bw - 4), (uint16_t)(bh - 6), body_col);
+    mna_gfx_fill_rect(g, (uint16_t)bx, (uint16_t)(by + 7), (uint16_t)bw, (uint16_t)(bh - 9), body_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 2), (uint16_t)(by + bh - 3), (uint16_t)(bw - 4), 2u, shade_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 3), (uint16_t)(by + bh - 1), 6u, slided ? 4u : 2u, body_col);
+    mna_gfx_fill_rect(g, (uint16_t)(bx + bw - 9), (uint16_t)(by + bh - 1), 6u, 2u, body_col);
+    /* Glossy forehead highlight */
+    mna_gfx_fill_rect(g, (uint16_t)(bx + 5 + lean), (uint16_t)(by + 3), 4u, 2u, C_TXT);
+
+    /* Expressive eyes: blink periodically & widen with Cutoff! */
+    bool blink = ((frame & 63u) == 0u || (frame & 63u) == 1u);
+    int ex1 = (int)cx - 6 + lean;
+    int ex2 = (int)cx + 2 + lean;
+    int ey = by + 6;
+    if (blink) {
+        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)(ey + 2), 4u, 2u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)(ey + 2), 4u, 2u, C_BG);
+    } else if (cut_pct < 32u) {
+        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)(ey + 1), 4u, 3u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)(ey + 1), 4u, 3u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)(ex1 + 1), (uint16_t)(ey + 2), 2u, 1u, C_CYAN);
+        mna_gfx_fill_rect(g, (uint16_t)(ex2 + 1), (uint16_t)(ey + 2), 2u, 1u, C_CYAN);
+    } else {
+        uint16_t eh = (cut_pct > 68u || chopping) ? 6u : 5u;
+        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)ey, 5u, eh, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)ey, 5u, eh, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)(ex1 + 1), (uint16_t)(ey + 1), 2u, 2u, C_TXT);
+        mna_gfx_fill_rect(g, (uint16_t)(ex2 + 1), (uint16_t)(ey + 1), 2u, 2u, C_TXT);
+        if (cut_pct > 68u || chopping) {
+            mna_gfx_fill_rect(g, (uint16_t)(ex1 + 3), (uint16_t)(ey + 4), 1u, 1u, C_PINK);
+            mna_gfx_fill_rect(g, (uint16_t)(ex2 + 3), (uint16_t)(ey + 4), 1u, 1u, C_PINK);
+        }
+    }
+
+    /* Cyber pink cheeks */
+    mna_gfx_fill_rect(g, (uint16_t)(ex1 - 3), (uint16_t)(ey + 5), 2u, 2u, C_PINK);
+    mna_gfx_fill_rect(g, (uint16_t)(ex2 + 5), (uint16_t)(ey + 5), 2u, 2u, C_PINK);
+
+    /* Reactive mouth: squelch "O" on accent / high reso / chop, happy smile when grooving */
+    int my = by + 13;
+    if (accented || chopping || res_pct > 68u || acid_pk > 0.35f) {
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)my, 6u, 4u, C_BG);
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 2 + lean), (uint16_t)(my + 2), 4u, 2u, C_PINK);
+    } else if (playing) {
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 4 + lean), (uint16_t)my, 8u, 2u, C_BG);
+    } else {
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)(my + 1), 6u, 1u, C_BG);
+    }
+
+    /* Floating neon acid bubbles on Accent / CHOP / high Reso */
+    if (playing || chopping || res_pct > 55u) {
+        int b1y = (int)cy - 11 - (int)((frame * 2u) % 10u);
+        int b2y = (int)cy - 8  - (int)(((frame * 2u) + 5u) % 10u);
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 19), (uint16_t)b1y, 2u, 2u, C_CYAN);
+        mna_gfx_fill_rect(g, (uint16_t)((int)cx + 17), (uint16_t)b2y, 2u, 2u,
+                          (chopping || accented || res_pct > 62u) ? C_PINK : C_ACID);
+    }
+}
+
+static void draw_blob_pod(mna_gfx_t *g, uint16_t x, uint16_t y, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    mna_gfx_fill_rect(g, x, y, 48u, 36u, C_DARK);
+    mna_gfx_draw_rect(g, x, y, 48u, 36u, (ui->chop_key_mask != 0u) ? C_GOLD : (eng->seq.last_acid_accent ? C_PINK : C_CYAN));
+    draw_acid_blob(g, (uint16_t)(x + 24u), (uint16_t)(y + 19u), ui->anim_frame,
+                   eng->mixer.peak[MNA_TRK_DRUMS], eng->mixer.peak[MNA_TRK_ACID_A],
+                   eng->project.tracks[MNA_TRK_ACID_A].p[0], eng->project.tracks[MNA_TRK_ACID_A].p[1],
+                   eng->seq.last_acid_accent, eng->seq.last_acid_slide,
+                   (ui->chop_key_mask != 0u), eng->seq.playing);
+}
+
+static void set_toast(mna_ui_t *ui, const char *msg)
+{
+    if (!ui || !msg) return;
+    snprintf(ui->toast, sizeof(ui->toast), "%s", msg);
+    ui->toast_ms = 1400u;
+    ui->needs_full_redraw = true;
+}
+
+static bool wake_if_splash_or_saver(mna_ui_t *ui)
 {
     ui->idle_ms = 0u;
-    if (ui->page == MNA_PAGE_SCREENSAVER) {
-        ui->page = (ui->prev_page > MNA_PAGE_SPLASH && ui->prev_page <= MNA_PAGE_NAV_END)
-                   ? ui->prev_page : MNA_PAGE_STEPS;
+    if (ui->page == MNA_PAGE_SPLASH) {
+        ui->page = MNA_PAGE_MIXER;
         ui->needs_full_redraw = true;
-        return true; /* consumed wake touch without mutating state */
+        return true;
+    }
+    if (ui->page == MNA_PAGE_SCREENSAVER) {
+        ui->page = (ui->prev_page < MNA_PAGE_SCREENSAVER) ? ui->prev_page : MNA_PAGE_MIXER;
+        ui->needs_full_redraw = true;
+        return true;
     }
     return false;
+}
+
+static uint8_t current_play_step(const mna_engine_t *eng, uint8_t trk)
+{
+    if (!eng->seq.playing) return 255u;
+    uint8_t len = eng->project.tracks[trk].length;
+    if (len < 4u || len > MNA_MAX_STEPS) len = 16u;
+    return (uint8_t)((eng->seq.step_idx[trk] + len - 1u) % len);
 }
 
 void mna_ui_init(mna_ui_t *ui, uint16_t *fb)
@@ -125,25 +254,13 @@ void mna_ui_init(mna_ui_t *ui, uint16_t *fb)
     if (!ui) return;
     memset(ui, 0, sizeof(*ui));
     mna_gfx_init(&ui->gfx, fb);
-    ui->page = MNA_PAGE_SPLASH;
-    ui->prev_page = MNA_PAGE_STEPS;
-    ui->selected_track = 4u; /* ACID A */
-    ui->length_preset_idx = 3u; /* 16 steps */
+    ui->page           = MNA_PAGE_SPLASH;
+    ui->prev_page      = MNA_PAGE_MIXER;
+    ui->selected_track = MNA_TRK_ACID_A;
     ui->needs_full_redraw = true;
     ui->last_play_step = 255u;
-    ui->rand_nonce = 1u;
-    ui->acidgen_cfg.scale = MNA_SCALE_MINOR;
-    ui->acidgen_cfg.root_note = 36u;
-    ui->acidgen_cfg.density_pct = 75u;
-    ui->acidgen_cfg.accent_pct = 35u;
-    ui->acidgen_cfg.slide_pct = 25u;
-    ui->acidgen_cfg.tie_pct = 15u;
-    ui->acidgen_cfg.octave_span = 2u;
-    ui->acidgen_cfg.seed = 0x303909u;
-    for (int i = 0; i < MNA_CH_COUNT; ++i) {
-        ui->rand_mix_pct[i] = 50u;
-    }
-    ui->rand_cursor = 6u; /* ACID A */
+    ui->chop_white     = 255u;
+    ui->chop_black     = 255u;
 }
 
 void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page)
@@ -156,1486 +273,985 @@ void mna_ui_set_page(mna_ui_t *ui, mna_ui_page_t page)
     }
 }
 
-void mna_ui_toast(mna_ui_t *ui, const char *msg)
+/* ==================== HOLD ACTION EXECUTION (CIRCULAR RING) ==================== */
+
+static void execute_hold_action(mna_ui_t *ui, mna_engine_t *eng, mna_hold_action_t act)
 {
-    if (!ui || !msg) return;
-    size_t i = 0u;
-    while (msg[i] && i + 1u < sizeof(ui->toast_msg)) {
-        ui->toast_msg[i] = msg[i];
-        ++i;
-    }
-    ui->toast_msg[i] = '\0';
-    ui->toast_ms = MNA_UI_TOAST_MS;
-    ui->needs_full_redraw = true;
-}
-
-static void clear_track_steps(mna_track_t *trk)
-{
-    if (!trk) return;
-    uint8_t saved_len = trk->length;
-    int8_t  saved_swg = trk->swing_override;
-    memset(trk->steps, 0, sizeof(trk->steps));
-    for (uint32_t s = 0u; s < MNA_MAX_STEPS; ++s) {
-        trk->steps[s].note = 36u;
-        trk->steps[s].probability = 100u;
-        trk->steps[s].condition = MNA_COND_ALWAYS;
-    }
-    trk->length = saved_len;
-    trk->swing_override = saved_swg;
-}
-
-static void clear_pattern_all_tracks(mna_engine_t *eng)
-{
-    if (!eng) return;
-    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-    mna_pattern_t *pat = &eng->project.banks[b][p];
-    for (uint32_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
-        clear_track_steps(&pat->tracks[t]);
-    }
-}
-
-static uint32_t next_ui_seed(mna_ui_t *ui, const mna_engine_t *eng)
-{
-    ui->rand_nonce++;
-    uint32_t s = ui->acidgen_cfg.seed ^ (ui->rand_nonce * 2654435761u);
-    s ^= (ui->anim_frame * 2246822519u);
-    if (eng) {
-        s ^= (eng->seq.global_step * 3266489917u) ^ eng->seq.rng_state;
-    }
-    s += 0x9E3779B9u;
-    s = (s ^ (s >> 16)) * 0x85EBCA6Bu;
-    s = (s ^ (s >> 13)) * 0xC2B2AE35u;
-    s ^= (s >> 16);
-    if (s == 0u) s = 0x30390911u;
-    ui->acidgen_cfg.seed = s;
-    return s;
-}
-
-static void set_track_length_safe(mna_engine_t *eng, mna_track_t *trk, uint8_t trk_idx, uint8_t new_len)
-{
-    if (!eng || !trk) return;
-    if (new_len < 1u) new_len = 1u;
-    if (new_len > MNA_MAX_STEPS) new_len = MNA_MAX_STEPS;
-    trk->length = new_len;
-    if (trk_idx < MNA_NUM_TRACKS && eng->seq.step_idx[trk_idx] >= new_len) {
-        eng->seq.step_idx[trk_idx] %= new_len;
-    }
-}
-
-static void fire_hold_action(mna_ui_t *ui, mna_engine_t *eng)
-{
-    if (!ui || !eng) return;
-    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-    mna_pattern_t *pat = &eng->project.banks[b][p];
-    uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-
-    if (ui->hold_btn == 33u) { /* REC hold: clear selected track only */
-        clear_track_steps(&pat->tracks[trk_idx]);
-        mna_ui_toast(ui, "TRACK CLEARED");
-    } else if (ui->hold_btn == 31u) { /* SEQ hold: new random pattern for selected track */
-        uint32_t seed = next_ui_seed(ui, eng);
-        if (trk_idx >= 4u) {
-            mna_acidgen_generate(&pat->tracks[trk_idx], &ui->acidgen_cfg);
-        } else {
-            mna_drumgen_generate(&pat->tracks[trk_idx], trk_idx,
-                                 ui->acidgen_cfg.density_pct,
-                                 ui->acidgen_cfg.accent_pct, seed);
+    switch (act) {
+    case MNA_HOLD_CHOP_ALL_100:
+        for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+            eng->project.tracks[t].chop_mix = 100u;
         }
-        mna_ui_toast(ui, "NEW RANDOM TRACK");
-    } else if (ui->hold_btn == 30u) { /* ARP hold: controlled 20-30% variation across all 6 tracks */
-        uint32_t seed = next_ui_seed(ui, eng);
-        mna_pattern_vary(pat, &ui->acidgen_cfg, 25u, seed);
-        mna_ui_toast(ui, "PATTERN VARIATION");
+        eng->dirty_gen++;
+        ui->page = MNA_PAGE_CHOP;
+        set_toast(ui, "ALL CHOP MIX: 100%!");
+        break;
+    case MNA_HOLD_NEW_FULL_TRACK:
+        mna_gen_full_track(&eng->project, &eng->rng);
+        mna_analyze_harmony(&eng->project, &eng->harmony);
+        mna_engine_sync_params(eng);
+        eng->dirty_gen++;
+        set_toast(ui, "NEW ACID TRACK!");
+        break;
+    case MNA_HOLD_NEW_PRESET_T1:
+    case MNA_HOLD_NEW_PRESET_T2:
+    case MNA_HOLD_NEW_PRESET_T3:
+    case MNA_HOLD_NEW_PRESET_T4: {
+        uint8_t t = (uint8_t)(act - MNA_HOLD_NEW_PRESET_T1);
+        ui->selected_track = t;
+        mna_gen_new_track_preset(&eng->project, t, &eng->rng);
+        eng->dirty_gen++;
+        char buf[28];
+        snprintf(buf, sizeof(buf), "T%u:%s", (unsigned)(t + 1u),
+                 mna_preset_name(t, eng->project.tracks[t].preset));
+        set_toast(ui, buf);
+        break;
     }
-    ui->needs_full_redraw = true;
-}
-
-void mna_ui_tick(mna_ui_t *ui, uint32_t dt_ms)
-{
-    if (!ui) return;
-    ui->anim_frame++;
-    if ((ui->anim_frame & 1u) == 0u) {
-        ui->anim_dirty = true;
-    }
-    if (ui->toast_ms > 0u) {
-        if (dt_ms >= ui->toast_ms) {
-            ui->toast_ms = 0u;
-            ui->needs_full_redraw = true;
-        } else {
-            ui->toast_ms -= dt_ms;
-        }
-    }
-    if (ui->hold_active && !ui->hold_fired) {
-        ui->idle_ms = 0u;
-        ui->hold_ms += dt_ms;
-        ui->hold_bar_dirty = true;
-    }
-    if (ui->oct_plus_down || ui->oct_minus_down || ui->page_mute_held) {
-        ui->idle_ms = 0u;
-    }
-    if (ui->page == MNA_PAGE_SPLASH || ui->page == MNA_PAGE_SCREENSAVER) {
-        return;
-    }
-    if (ui->page == MNA_PAGE_PERF) return; /* live page must stay visible */
-    if (ui->hold_active || ui->oct_plus_down || ui->oct_minus_down || ui->page_mute_held) return;
-    ui->idle_ms += dt_ms;
-    if (ui->idle_ms >= MNA_SCREENSAVER_TIMEOUT_MS) {
-        ui->prev_page = ui->page;
-        ui->page = MNA_PAGE_SCREENSAVER;
-        ui->needs_full_redraw = true;
-    }
-}
-
-void mna_ui_service(mna_ui_t *ui, mna_engine_t *eng, uint32_t dt_ms)
-{
-    if (!ui) return;
-    mna_ui_tick(ui, dt_ms);
-    if (eng && ui->hold_active && !ui->hold_fired && ui->hold_ms >= MNA_UI_HOLD_MS) {
-        ui->hold_fired = true;
-        ui->hold_bar_dirty = false;
-        fire_hold_action(ui, eng);
-    }
-}
-
-/* Sketch numbering: white keys 1..16 and black keys 17..27, left to right.
- * HAL and simulator use chromatic F3..G5 indices. */
-static const uint8_t live_assign_keys[8] = {14,16,18,19,21,23,24,26};
-static const uint8_t live_mute_keys[4] = {4,6,7,9};
-static const uint8_t live_solo_keys[4] = {3,5,8,10};
-static const uint8_t live_channels[6] = {1,3,4,5,6,7};
-static const char *live_names[6] = {"K","R","C","H","A","B"};
-static const char *live_rows[5] = {"VOL","REV","LPF","SAT","DLY"};
-
-static uint8_t live_mask(const mna_engine_t *eng, unsigned slot)
-{
-    return (uint8_t)((eng->project.live_groups >> (slot * 8u)) & MNA_LIVE_CHANNEL_MASK);
-}
-static void live_sync(mna_engine_t *eng)
-{
-    mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-    mna_engine_post_cmd(eng, &cmd);
-}
-static void live_routing(mna_ui_t *ui, mna_engine_t *eng)
-{
-    uint8_t mute = 0u, solo = 0u;
-    for (unsigned g = 0; g < 4u; ++g) {
-        if (ui->perf_mute & (1u << g)) mute |= live_mask(eng,g);
-        if (ui->perf_solo & (1u << g)) solo |= live_mask(eng,g);
-    }
-    eng->mixer.live_mute_mask = mute;
-    eng->mixer.live_solo_mask = solo;
-}
-uint8_t mna_ui_live_led(const mna_ui_t *ui, unsigned raw_key)
-{
-    for (unsigned g = 0; g < 4u; ++g) {
-        if (raw_key == live_mute_keys[g]) return (ui->perf_mute & (1u << g)) ? 3u : 1u;
-        if (raw_key == live_solo_keys[g]) return (ui->perf_solo & (1u << g)) ? 3u : 1u;
-    }
-    return 0u;
-}
-static void live_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key)
-{
-    if (key == 0u || key == 2u) {
-        ui->perf_row = (uint8_t)((ui->perf_row + (key == 0u ? 4u : 1u)) % 5u);
-    }
-    for (unsigned g = 0; g < 4u; ++g) {
-        if (key == live_mute_keys[g]) ui->perf_mute ^= (uint8_t)(1u << g);
-        if (key == live_solo_keys[g]) ui->perf_solo ^= (uint8_t)(1u << g);
-    }
-    for (unsigned t = 0; t < sizeof(live_channels); ++t) {
-        if (key == live_assign_keys[t])
-            eng->project.live_groups ^= (uint32_t)1u << (ui->perf_slot * 8u + live_channels[t]);
-    }
-    live_routing(ui,eng);
-    ui->needs_full_redraw = true;
-}
-static float *live_param(mna_engine_t *eng, unsigned ch, unsigned row)
-{
-    switch (row) {
-        case 1: return &eng->project.mixer_strips[ch].send_reverb;
-        case 2: return &eng->mixer.live_lpf[ch];
-        case 3: return &eng->mixer.live_sat[ch];
-        case 4: return &eng->project.mixer_strips[ch].send_delay;
-        default: return &eng->project.mixer_strips[ch].volume;
-    }
-}
-static float live_value(const mna_engine_t *eng, unsigned ch, unsigned row)
-{
-    switch (row) {
-        case 1: return eng->project.mixer_strips[ch].send_reverb;
-        case 2: return eng->mixer.live_lpf[ch];
-        case 3: return eng->mixer.live_sat[ch];
-        case 4: return eng->project.mixer_strips[ch].send_delay;
-        default: return eng->project.mixer_strips[ch].volume;
-    }
-}
-static void live_gain(mna_ui_t *ui, mna_engine_t *eng, uint16_t slot, int16_t delta)
-{
-    uint8_t mask = live_mask(eng,slot);
-    for (unsigned i = 0; i < MNA_CH_COUNT; ++i) {
-        if (mask & (1u << i)) {
-            float *param = live_param(eng,i,ui->perf_row);
-            float v = *param + (float)delta * 0.025f;
-            *param = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-        }
-    }
-    if (ui->perf_row == 0u || ui->perf_row == 1u || ui->perf_row == 4u) live_sync(eng);
-    ui->needs_full_redraw = true;
-}
-
-uint8_t mna_ui_key_led(const mna_ui_t *ui, const mna_engine_t *eng, uint16_t raw_key)
-{
-    if (!ui || !eng || raw_key >= 27u) return 0u;
-    if (ui->page == MNA_PAGE_PERF) return mna_ui_live_led(ui, raw_key);
-
-    if (ui->key_note_mode) {
-        int bk = find_black_key(raw_key);
-        return (bk >= 0) ? 1u : 2u;
-    }
-
-    int bk = find_black_key(raw_key);
-    if (bk >= 0) {
-        if (bk < (int)MNA_NUM_TRACKS) {
-            int ch = mna_track_to_channel(bk);
-            bool muted = (ch >= 0) && eng->project.mixer_strips[ch].mute;
-            if (ui->page_mute_held) return muted ? 0u : 2u;
-            if ((uint8_t)bk == (ui->selected_track % MNA_NUM_TRACKS)) return 3u;
-            return muted ? 0u : 1u;
-        }
-        if (bk == 6) return ui->key_note_mode ? 3u : 1u; /* PIT: live keys */
-        if (bk == 7) return 1u;                          /* GLO: wave/style */
-        if (bk == 8 || bk == 9) return 1u;               /* MONO/POLY: len */
-        if (bk == 10) return (ui->page_mute_held || ui->step_page > 0u) ? 3u : 1u;
-        return 0u;
-    }
-
-    int w = find_white_step(raw_key);
-    if (w >= 0) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-        const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-        uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-        uint8_t step_idx = (uint8_t)(ui->step_page * 16u + (uint8_t)w);
-        if (step_idx >= len) return 0u;
-        uint8_t cur_step = eng->seq.playing ? (uint8_t)((eng->seq.step_idx[trk_idx] + len - 1u) % len) : 255u;
-        if (step_idx == cur_step) return 3u;
-        if (trk->steps[step_idx].active) return trk->steps[step_idx].accent ? 2u : 1u;
-    }
-    return 0u;
-}
-
-void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool down)
-{
-    if (!ui || !eng) return;
-    if (ui->page == MNA_PAGE_PERF) {
-        if (down) { ui->idle_ms = 0u; live_key(ui, eng, key_id); }
-        return;
-    }
-    if (ui->page == MNA_PAGE_RAND) {
-        if (down) {
-            ui->idle_ms = 0u;
-            if (key_id < MNA_CH_COUNT) ui->rand_cursor = (uint8_t)key_id;
-            else if (key_id == 8u) mna_ui_on_button(ui, eng, 8u, true);
-            ui->needs_full_redraw = true;
-        }
-        return;
-    }
-    if (ui->page == MNA_PAGE_MIXER) {
-        if (down) {
-            ui->idle_ms = 0u;
-            if (key_id < MNA_CH_COUNT) {
-                ui->mixer_cursor = (uint8_t)key_id;
-                ui->needs_full_redraw = true;
-            }
-        }
-        return;
-    }
-    if (ui->page == MNA_PAGE_LENGTH) {
-        if (down) {
-            ui->idle_ms = 0u;
-            if (key_id < MNA_NUM_TRACKS) {
-                ui->selected_track = (uint8_t)key_id;
-                ui->needs_full_redraw = true;
-            }
-        }
-        return;
-    }
-
-    int bk = find_black_key(key_id);
-    if (!down) {
-        if (bk == 10 && ui->page_mute_held) {
-            bool used = ui->page_mute_combo_used;
-            ui->page_mute_held = false;
-            ui->page_mute_combo_used = false;
-            if (!used) {
-                uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-                uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-                const mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
-                if (trk->length > 16u) {
-                    ui->step_page ^= 1u;
-                    mna_ui_toast(ui, ui->step_page ? "STEPS 17-32" : "STEPS 1-16");
-                }
-            }
-            ui->needs_full_redraw = true;
-            return;
-        }
-        if (ui->key_note_mode && key_id < 27u) {
-            int ai = (ui->selected_track == 5u) ? 1 : 0;
-            mna_acid_note_off(&eng->acid[ai]);
-        }
-        return;
-    }
-    if (wake_if_screensaver(ui)) return;
-
-    if (ui->page == MNA_PAGE_SPLASH) {
-        mna_ui_set_page(ui, MNA_PAGE_STEPS);
-        return;
-    }
-    if (ui->key_note_mode && key_id < 27u) {
-        /* FM-1 27 keys run F3..G5 -> map to acid bass register F1 (29) .. G3 (55) */
-        int ai = (ui->selected_track == 5u) ? 1 : 0;
-        eng->test_tone_enabled = false;
-        mna_acid_note_on(&eng->acid[ai], (uint8_t)(29u + key_id), false, false);
-        if (eng->seq.motion_rec && eng->seq.playing) {
-            unsigned t = (unsigned)ai + 4u;
-            mna_track_t *trk = &eng->project.banks[eng->project.active_bank % MNA_MAX_BANKS]
-                                                   [eng->project.active_pattern % MNA_PATTERNS_PER_BANK].tracks[t];
-            unsigned len = trk->length ? trk->length : 16u;
-            if (len > MNA_MAX_STEPS) len = MNA_MAX_STEPS;
-            unsigned idx = (eng->seq.step_idx[t] + len - 1u) % len;
-            trk->steps[idx].active = 1u;
-            trk->steps[idx].note = (uint8_t)(29u + key_id);
-            trk->steps[idx].probability = 100u;
-            ui->needs_full_redraw = true;
-        }
-        return;
-    }
-
-    /* Top 11 black keys: instant track selector, quick wave/style, loop /2 x2, and Page/Mute shift! */
-    if (bk >= 0) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        if (bk == 10) {
-            ui->page_mute_held = true;
-            ui->page_mute_combo_used = false;
-            ui->needs_full_redraw = true;
-            return;
-        }
-        if (bk < (int)MNA_NUM_TRACKS) {
-            if (ui->page_mute_held) {
-                ui->page_mute_combo_used = true;
-                int ch = mna_track_to_channel(bk);
-                if (ch >= 0) {
-                    eng->project.mixer_strips[ch].mute = !eng->project.mixer_strips[ch].mute;
-                    mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-                    mna_engine_post_cmd(eng, &cmd);
-                    char msg[28];
-                    snprintf(msg, sizeof(msg), "%s: %s",
-                             eng->project.mixer_strips[ch].mute ? "MUTE" : "UNMUTE",
-                             k_trk_title[bk]);
-                    mna_ui_toast(ui, msg);
-                }
-            } else {
-                ui->selected_track = (uint8_t)bk;
-                ui->last_play_step = 255u;
-                ui->needs_full_redraw = true;
-            }
-            return;
-        }
-        if (bk == 6) { /* PIT: toggle live acid keyboard */
-            ui->key_note_mode = !ui->key_note_mode;
-            if (ui->key_note_mode && ui->selected_track < 4u) ui->selected_track = 4u;
-            mna_ui_toast(ui, ui->key_note_mode ? "LIVE ACID KEYS ON" : "X0X STEP GRID ON");
-            return;
-        }
-        if (bk == 7) { /* GLO: quick SAW/SQR (acid) or 808/909 (drums) */
-            mna_ui_on_button(ui, eng, 11u, true);
-            if (ui->selected_track >= 4u) {
-                int ai = (int)ui->selected_track - 4;
-                mna_ui_toast(ui, eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE
-                             ? "WAVE: SQUARE" : "WAVE: SAWTOOTH");
-            } else {
-                bool is909 = (ui->selected_track == 0u && eng->project.kick_params.style == MNA_STYLE_909)
-                          || (ui->selected_track == 1u && eng->project.ride_params.style == MNA_STYLE_909)
-                          || (ui->selected_track == 2u && eng->project.clap_params.style == MNA_STYLE_909)
-                          || (ui->selected_track == 3u && eng->project.hihats_params.style == MNA_STYLE_909);
-                mna_ui_toast(ui, is909 ? "DRUM: 909-STYLE" : "DRUM: 808-STYLE");
-            }
-            return;
-        }
-        if (bk == 8 || bk == 9) { /* MONO: len / 2 (min 4) | POLY: len * 2 (max 32) */
-            uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-            mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-            uint8_t cur = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-            uint8_t nlen = (bk == 8) ? (uint8_t)(cur > 4u ? (cur / 2u) : 4u)
-                                     : (uint8_t)(cur < 32u ? (cur * 2u) : 32u);
-            if (nlen < 4u) nlen = 4u;
-            if (nlen > 32u) nlen = 32u;
-            if (bk == 9 && nlen > cur) {
-                /* Mirror first half into newly extended second half if empty */
-                bool empty = true;
-                for (uint8_t s = cur; s < nlen; ++s) {
-                    if (trk->steps[s].active) { empty = false; break; }
-                }
-                if (empty) {
-                    for (uint8_t s = cur; s < nlen; ++s) {
-                        trk->steps[s] = trk->steps[s - cur];
-                    }
-                }
-            }
-            set_track_length_safe(eng, trk, trk_idx, nlen);
-            if (nlen <= 16u) ui->step_page = 0u;
-            char msg[24];
-            snprintf(msg, sizeof(msg), "%s LEN: %u", k_trk_short[trk_idx], (unsigned)nlen);
-            mna_ui_toast(ui, msg);
-            return;
-        }
-    }
-
-    /* Bottom 16 white keys: direct 16-step X0X toggles */
-    int w = find_white_step(key_id);
-    if (w >= 0) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        uint8_t s = (uint8_t)(ui->step_page * 16u + (uint8_t)w);
-        mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
-        trk->steps[s].active ^= 1u;
-        ui->selected_step = s;
-        ui->needs_full_redraw = true;
-    }
-}
-
-void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool down)
-{
-    if (!ui || !eng) return;
-
-    /* OCT+ (3) and OCT- (9): simultaneous press clears all 6 tracks; short action on release */
-    if (btn_id == 3u || btn_id == 9u) {
-        if (down) {
-            if (wake_if_screensaver(ui)) return;
-            if (ui->page == MNA_PAGE_SPLASH) {
-                mna_ui_set_page(ui, MNA_PAGE_STEPS);
-                return;
-            }
-            if (btn_id == 3u) ui->oct_plus_down = true;
-            else              ui->oct_minus_down = true;
-            if (ui->oct_plus_down && ui->oct_minus_down) {
-                if (!ui->oct_combo_fired) {
-                    ui->oct_combo_fired = true;
-                    clear_pattern_all_tracks(eng);
-                    mna_ui_toast(ui, "PATTERN CLEARED");
-                    ui->needs_full_redraw = true;
-                }
-            }
-            return;
-        } else {
-            bool was_down = false;
-            if (btn_id == 3u) {
-                was_down = ui->oct_plus_down;
-                ui->oct_plus_down = false;
-            } else {
-                was_down = ui->oct_minus_down;
-                ui->oct_minus_down = false;
-            }
-            if (ui->oct_combo_fired) {
-                if (!ui->oct_plus_down && !ui->oct_minus_down) {
-                    ui->oct_combo_fired = false;
-                }
-                return;
-            }
-            if (!was_down) return;
-            ui->idle_ms = 0u;
-            if (ui->page == MNA_PAGE_PERF) {
-                ui->perf_slot = (uint8_t)((ui->perf_slot + (btn_id == 3u ? 1u : 3u)) & 3u);
-            } else {
-                ui->selected_track = (uint8_t)((ui->selected_track + (btn_id == 3u ? 1u : (MNA_NUM_TRACKS - 1u))) % MNA_NUM_TRACKS);
-            }
-            ui->needs_full_redraw = true;
-            return;
-        }
-    }
-
-    /* Holdable buttons: ARP (30), SEQ (31), REC (33) -> hold fires at 700ms, short runs on release */
-    if (btn_id == 30u || btn_id == 31u || btn_id == 33u) {
-        if (down) {
-            if (wake_if_screensaver(ui)) return;
-            if (ui->page == MNA_PAGE_SPLASH) {
-                mna_ui_set_page(ui, MNA_PAGE_STEPS);
-                return;
-            }
-            ui->hold_active = true;
-            ui->hold_btn = btn_id;
-            ui->hold_ms = 0u;
-            ui->hold_fired = false;
-            ui->hold_bar_dirty = true;
-            return;
-        } else {
-            if (!ui->hold_active || ui->hold_btn != btn_id) return;
-            bool fired = ui->hold_fired;
-            ui->hold_active = false;
-            ui->hold_btn = 0u;
-            ui->hold_ms = 0u;
-            ui->hold_fired = false;
-            ui->hold_bar_dirty = false;
-            if (fired) {
-                ui->needs_full_redraw = true;
-                return;
-            }
-            ui->idle_ms = 0u;
-            if (btn_id == 33u) { /* Short REC: motion-record / note-mode toggle */
-                eng->seq.motion_rec = !eng->seq.motion_rec;
-                ui->key_note_mode = eng->seq.motion_rec;
-                if (eng->seq.motion_rec) {
-                    if (ui->selected_track < 4u) ui->selected_track = 4u;
-                    mna_ui_set_page(ui, MNA_PAGE_STEPS);
-                    if (!eng->seq.playing) {
-                        mna_cmd_t c = { .type = MNA_CMD_SEQ_START, .fval = 0.0f, .uval = 0u };
-                        mna_engine_post_cmd(eng, &c);
-                    }
-                }
-                ui->needs_full_redraw = true;
-            } else if (btn_id == 31u) { /* Short SEQ: STEPS page / toggle step_page 1..16 <-> 17..32 */
-                if (ui->page == MNA_PAGE_STEPS) {
-                    ui->step_page ^= 1u;
-                    ui->needs_full_redraw = true;
-                } else {
-                    mna_ui_set_page(ui, MNA_PAGE_STEPS);
-                }
-            } else if (btn_id == 30u) { /* Short ARP: RAND page (or apply rand mix if already on RAND) */
-                if (ui->page == MNA_PAGE_RAND) {
-                    mna_ui_on_button(ui, eng, 8u, true);
-                } else {
-                    mna_ui_set_page(ui, MNA_PAGE_RAND);
-                }
-            }
-            return;
-        }
-    }
-
-    if (!down) return;
-    if (wake_if_screensaver(ui)) return;
-
-    if (ui->page == MNA_PAGE_SPLASH) {
-        mna_ui_set_page(ui, MNA_PAGE_STEPS);
-        return;
-    }
-
-    if (btn_id >= 22u && btn_id <= 29u) {
-        mna_ui_page_t page = MNA_PAGE_STEPS;
-        switch (btn_id) {
-        case 22: page = (ui->page == MNA_PAGE_PERF) ? MNA_PAGE_FX : MNA_PAGE_PERF; break;
-        case 23: /* SCL / VOICE: first option is LPF (CUT/RES/ENV/DEC), 2nd press toggles TONE */
-            if (ui->page == MNA_PAGE_VOICE && ui->selected_track >= 4u) {
-                ui->voice_subpage ^= 1u;
-                ui->needs_full_redraw = true;
-                return;
-            }
-            ui->voice_subpage = 0u;
-            page = MNA_PAGE_VOICE;
-            break;
-        case 24: page = MNA_PAGE_MIXER; break;
-        case 25: page = MNA_PAGE_FX; break;
-        case 26: /* EDIT: on bass track (ACID A/B), 1st option is LPF (CUT/RES/ENV/DEC) -> TONE -> GEN */
-            if (ui->selected_track >= 4u) {
-                if (ui->page != MNA_PAGE_VOICE) {
-                    ui->voice_subpage = 0u;
-                    page = MNA_PAGE_VOICE;
-                } else if (ui->voice_subpage == 0u) {
-                    ui->voice_subpage = 1u;
-                    ui->needs_full_redraw = true;
-                    return;
-                } else {
-                    page = MNA_PAGE_GEN;
-                }
-            } else {
-                page = MNA_PAGE_GEN;
-                if (ui->page == page) { mna_ui_on_button(ui, eng, 4u, true); return; }
-            }
-            break;
-        case 27: page = (ui->page == MNA_PAGE_LENGTH) ? MNA_PAGE_GLOBAL : MNA_PAGE_LENGTH; break;
-        case 28: page = MNA_PAGE_MIXER; break; /* HOME -> always global MIXER */
-        case 29: page = MNA_PAGE_SONG; break;
-        default: break;
-        }
-        mna_ui_set_page(ui, page);
-        ui->needs_full_redraw = true;
-        return;
-    }
-    if (ui->page == MNA_PAGE_PERF && btn_id > 2u) return;
-    switch (btn_id) {
-    case 0: /* Play / Stop */
-        if (eng->seq.playing) {
-            mna_cmd_t cmd = { .type = MNA_CMD_SEQ_STOP, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        } else {
-            mna_cmd_t cmd = { .type = MNA_CMD_SEQ_START, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        }
+    case MNA_HOLD_OPEN_MAIN:
+        ui->page = MNA_PAGE_MAIN;
         ui->needs_full_redraw = true;
         break;
-    case 1: /* Next Page */
-        {
-            int next = (int)ui->page + 1;
-            if (next > (int)MNA_PAGE_NAV_END) next = (int)MNA_PAGE_STEPS;
-            mna_ui_set_page(ui, (mna_ui_page_t)next);
-        }
-        break;
-    case 2: /* Prev Page */
-        if (ui->page <= MNA_PAGE_STEPS) mna_ui_set_page(ui, MNA_PAGE_NAV_END);
-        else mna_ui_set_page(ui, (mna_ui_page_t)(ui->page - 1));
-        break;
-    case 3: /* Next Track */
-        ui->selected_track = (uint8_t)((ui->selected_track + 1u) % MNA_NUM_TRACKS);
-        ui->needs_full_redraw = true;
-        break;
-    case 4: /* Mutate Acid */
-        {
-            uint8_t trk_idx = (ui->selected_track == 5u) ? 5u : 4u;
-            uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-            uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-            ui->acidgen_cfg.seed += 7919u;
-            mna_acidgen_mutate(&eng->project.banks[b][p].tracks[trk_idx], &ui->acidgen_cfg, 35u);
-            ui->needs_full_redraw = true;
-        }
-        break;
-    case 5: /* Toggle 808-style / 909-style on drum voice */
-        if (ui->selected_track == 0u) eng->project.kick_params.style ^= 1;
-        if (ui->selected_track == 1u) eng->project.ride_params.style ^= 1;
-        if (ui->selected_track == 2u) eng->project.clap_params.style ^= 1;
-        if (ui->selected_track == 3u) eng->project.hihats_params.style ^= 1;
-        {
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        }
-        ui->needs_full_redraw = true;
-        break;
-    case 6: /* Generate fresh controlled Acid pattern */
-        {
-            uint8_t trk_idx = (ui->selected_track == 5u) ? 5u : 4u;
-            uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-            uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-            ui->acidgen_cfg.seed += 104729u;
-            mna_acidgen_generate(&eng->project.banks[b][p].tracks[trk_idx], &ui->acidgen_cfg);
-            ui->needs_full_redraw = true;
-        }
-        break;
-    case 7: /* Toggle ACID waveform SAW <-> SQUARE */
-        {
-            int ai = (ui->selected_track == 5u) ? 1 : 0;
-            eng->project.acid_params[ai].waveform =
-                (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
-                ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-            ui->needs_full_redraw = true;
-        }
-        break;
-    case 8: /* Apply per-channel Randomize Mix (RAND page faders) */
-        {
-            ui->acidgen_cfg.seed += 31337u;
-            mna_randmix_apply(&eng->project, ui->rand_mix_pct, ui->acidgen_cfg.seed);
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-            ui->needs_full_redraw = true;
-        }
-        break;
-    case 9: /* Prev Track */
-        ui->selected_track = (uint8_t)((ui->selected_track + MNA_NUM_TRACKS - 1u) % MNA_NUM_TRACKS);
-        ui->needs_full_redraw = true;
-        break;
-    case 10: /* Toggle Steps <-> Live Note Keyboard */
-        ui->key_note_mode = !ui->key_note_mode;
-        ui->needs_full_redraw = true;
-        break;
-    case 11: /* Context-aware Wave (ACID) or 808/909 Style (Drums) */
-        if (ui->selected_track >= 4u) {
-            int ai = ui->selected_track - 4;
-            eng->project.acid_params[ai].waveform =
-                (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SAW)
-                ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
-        } else {
-            if (ui->selected_track == 0u) eng->project.kick_params.style ^= 1;
-            if (ui->selected_track == 1u) eng->project.ride_params.style ^= 1;
-            if (ui->selected_track == 2u) eng->project.clap_params.style ^= 1;
-            if (ui->selected_track == 3u) eng->project.hihats_params.style ^= 1;
-        }
-        {
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        }
-        ui->needs_full_redraw = true;
+    case MNA_HOLD_SAVE_FLASH:
+        ui->manual_save_req = true;
+        set_toast(ui, "SAVING FLASH...");
         break;
     default:
         break;
     }
 }
 
+void mna_ui_service(mna_ui_t *ui, mna_engine_t *eng, uint32_t dt_ms)
+{
+    if (!ui || !eng) return;
+
+    if (ui->toast_ms > 0u) {
+        if (dt_ms >= ui->toast_ms) {
+            ui->toast_ms = 0u;
+            ui->toast[0] = '\0';
+            ui->needs_full_redraw = true;
+        } else {
+            ui->toast_ms = (uint16_t)(ui->toast_ms - dt_ms);
+        }
+    }
+
+    ui->anim_ms += dt_ms;
+    if (ui->anim_ms >= 100u) {
+        ui->anim_ms = 0u;
+        ui->anim_frame++;
+        ui->anim_dirty = true;
+    }
+
+    /* 20s idle oscilloscope screensaver */
+    if (ui->page != MNA_PAGE_SPLASH && ui->page != MNA_PAGE_SCREENSAVER && ui->active_hold == MNA_HOLD_NONE) {
+        ui->idle_ms += dt_ms;
+        if (ui->idle_ms >= MNA_SCREENSAVER_TIMEOUT_MS) {
+            ui->prev_page = ui->page;
+            ui->page = MNA_PAGE_SCREENSAVER;
+            ui->needs_full_redraw = true;
+        }
+    }
+
+    /* Button hold progress -> Circular Hold Ring modal */
+    mna_hold_action_t cur_act = MNA_HOLD_NONE;
+    uint16_t cur_ms = 0u;
+    uint16_t threshold_ms = 850u;
+
+    for (uint16_t b = 0u; b < MNA_BTN_COUNT; ++b) {
+        if (!ui->btn_down[b] || ui->btn_hold_fired[b]) continue;
+        ui->btn_hold_ms[b] = (uint16_t)((ui->btn_hold_ms[b] + dt_ms > 5000u) ? 5000u : (ui->btn_hold_ms[b] + dt_ms));
+
+        mna_hold_action_t act = MNA_HOLD_NONE;
+        uint16_t thr = 850u;
+        switch (b) {
+        case MNA_BTN_REC:       act = MNA_HOLD_CHOP_ALL_100;   thr = 800u; break;
+        case MNA_BTN_GLO:       act = MNA_HOLD_NEW_FULL_TRACK; thr = 900u; break;
+        case MNA_BTN_HOME:      act = MNA_HOLD_OPEN_MAIN;      thr = 450u; break;
+        case MNA_BTN_SAVE:      act = MNA_HOLD_NEW_PRESET_T1;  thr = 750u; break;
+        case MNA_BTN_ARP:       act = MNA_HOLD_NEW_PRESET_T2;  thr = 750u; break;
+        case MNA_BTN_SEQ:       act = MNA_HOLD_NEW_PRESET_T3;  thr = 750u; break;
+        case MNA_BTN_PLAY:      act = MNA_HOLD_NEW_PRESET_T4;  thr = 750u; break;
+        case MNA_BTN_OCT_MINUS: act = MNA_HOLD_SAVE_FLASH;     thr = 700u; break;
+        default: break;
+        }
+
+        if (act != MNA_HOLD_NONE && ui->btn_hold_ms[b] >= 180u) {
+            cur_act = act;
+            cur_ms = ui->btn_hold_ms[b];
+            threshold_ms = thr;
+            if (cur_ms >= thr) {
+                ui->btn_hold_fired[b] = true;
+                ui->active_hold = MNA_HOLD_NONE;
+                ui->hold_pct = 0u;
+                ui->hold_overlay_visible = false;
+                execute_hold_action(ui, eng, act);
+                ui->needs_full_redraw = true;
+                return;
+            }
+        }
+    }
+
+    if (cur_act != MNA_HOLD_NONE) {
+        uint8_t pct = (uint8_t)(((uint32_t)(cur_ms - 180u) * 100u) / (uint32_t)(threshold_ms - 180u));
+        if (pct > 100u) pct = 100u;
+        ui->active_hold = cur_act;
+        ui->hold_pct = pct;
+        ui->hold_overlay_visible = true;
+        ui->anim_dirty = true;
+    } else if (ui->hold_overlay_visible) {
+        ui->active_hold = MNA_HOLD_NONE;
+        ui->hold_pct = 0u;
+        ui->hold_overlay_visible = false;
+        ui->needs_full_redraw = true;
+    }
+}
+
+/* ==================== UNIFIED PANEL BUTTON HANDLER (0..13) ==================== */
+
+void mna_ui_on_button(mna_ui_t *ui, mna_engine_t *eng, uint16_t btn_id, bool pressed)
+{
+    if (!ui || !eng || btn_id >= MNA_BTN_COUNT) return;
+    if (pressed && wake_if_splash_or_saver(ui)) {
+        if (btn_id != MNA_BTN_OCT_PLUS) return;
+    }
+    ui->idle_ms = 0u;
+
+    if (pressed) {
+        ui->btn_down[btn_id] = true;
+        ui->btn_hold_ms[btn_id] = 0u;
+        ui->btn_hold_fired[btn_id] = false;
+
+        switch (btn_id) {
+        case MNA_BTN_OCT_PLUS: /* OCT+: PLAY / STOP */
+            (void)mna_engine_post_play_toggle(eng);
+            ui->needs_full_redraw = true;
+            break;
+
+        case MNA_BTN_FX: /* 1 FX: 5-page Global FX */
+            if (ui->page == MNA_PAGE_FX) {
+                ui->fx_subpage = (uint8_t)((ui->fx_subpage + 1u) % 5u);
+            } else {
+                ui->page = MNA_PAGE_FX;
+            }
+            ui->needs_full_redraw = true;
+            break;
+
+        case MNA_BTN_SEL:  /* 2 SEL: Harmony-locked Pattern variation Track 1 (DRUMS) */
+        case MNA_BTN_ENV:  /* 3 ENV: Harmony-locked Pattern variation Track 2 (ACID A) */
+        case MNA_BTN_LFO:  /* 4 LFO: Harmony-locked Pattern variation Track 3 (ACID B) */
+        case MNA_BTN_EDIT: { /* 5 EDIT: Harmony-locked Pattern variation Track 4 (RAVE HI) */
+            uint8_t t = (uint8_t)(btn_id - MNA_BTN_SEL);
+            ui->selected_track = t;
+            mna_gen_vary_track_pattern(&eng->project, t, &eng->rng);
+            mna_analyze_harmony(&eng->project, &eng->harmony);
+            eng->dirty_gen++;
+            char buf[28];
+            snprintf(buf, sizeof(buf), "VARY %s (%s %s)",
+                     mna_track_short(t),
+                     mna_note_name_pc(eng->harmony.root_pc),
+                     mna_scale_short(eng->harmony.scale));
+            set_toast(ui, buf);
+            break;
+        }
+        default:
+            break;
+        }
+        return;
+    }
+
+    if (!ui->btn_down[btn_id]) return;
+    bool fired = ui->btn_hold_fired[btn_id];
+    ui->btn_down[btn_id] = false;
+    ui->btn_hold_ms[btn_id] = 0u;
+    ui->btn_hold_fired[btn_id] = false;
+    if (fired) return;
+
+    switch (btn_id) {
+    case MNA_BTN_HOME: /* 7 HOME tap -> Live 4-Track Mixer (or toggle TRACK) */
+        ui->page = (ui->page == MNA_PAGE_MIXER) ? MNA_PAGE_TRACK : MNA_PAGE_MIXER;
+        ui->needs_full_redraw = true;
+        break;
+
+    case MNA_BTN_GLO: { /* 6 GLO tap -> Acid DJ Auto-Mix ON/OFF (starts from current beat!) */
+        bool next = (eng->project.auto_mode == 0u);
+        mna_automix_set_active(&eng->seq.automix, &eng->project, next);
+        set_toast(ui, next ? "ACID AUTO-MIX: ON" : "ACID AUTO-MIX: OFF");
+        break;
+    }
+
+    case MNA_BTN_REC: /* 12 REC tap -> CHOP_FX 4-Track Chop Mixer */
+        ui->page = (ui->page == MNA_PAGE_CHOP) ? MNA_PAGE_MIXER : MNA_PAGE_CHOP;
+        ui->needs_full_redraw = true;
+        break;
+
+    case MNA_BTN_SAVE: /* 8 SAVE tap -> Morph Track 1 timbre params via CAOS */
+    case MNA_BTN_ARP:  /* 9 ARP tap  -> Morph Track 2 timbre params via CAOS */
+    case MNA_BTN_SEQ:  /* 10 SEQ tap -> Morph Track 3 timbre params via CAOS */
+    case MNA_BTN_PLAY: { /* 11 PLAY tap -> Morph Track 4 timbre params via CAOS */
+        uint8_t t = (uint8_t)(btn_id - MNA_BTN_SAVE);
+        ui->selected_track = t;
+        mna_gen_mutate_track_params(&eng->project, t, &eng->rng);
+        eng->dirty_gen++;
+        char buf[28];
+        snprintf(buf, sizeof(buf), "MORPH %s PARAMS", mna_track_short(t));
+        set_toast(ui, buf);
+        break;
+    }
+
+    case MNA_BTN_OCT_MINUS: { /* OCT- tap -> MIXER<->TRACK or cycle step page */
+        if (ui->page != MNA_PAGE_TRACK) {
+            ui->page = MNA_PAGE_TRACK;
+        } else {
+            uint8_t len = eng->project.tracks[ui->selected_track].length;
+            uint8_t pages = (uint8_t)((len + 15u) / 16u);
+            if (pages <= 1u) {
+                ui->page = MNA_PAGE_MIXER;
+            } else {
+                ui->step_page = (uint8_t)((ui->step_page + 1u) % pages);
+            }
+        }
+        ui->needs_full_redraw = true;
+        break;
+    }
+
+    default:
+        break;
+    }
+}
+
+/* ==================== 27-KEY LIVE CHOP PERFORMANCE REMIX HANDLER ==================== */
+
+void mna_ui_on_key(mna_ui_t *ui, mna_engine_t *eng, uint16_t key_id, bool pressed)
+{
+    if (!ui || !eng || key_id >= 27u) return;
+    if (pressed && wake_if_splash_or_saver(ui)) return;
+    ui->idle_ms = 0u;
+
+    if (pressed) ui->chop_key_mask |= (1u << key_id);
+    else         ui->chop_key_mask &= ~(1u << key_id);
+
+    int8_t wi = mna_key_to_white_idx(key_id);
+    int8_t bi = mna_key_to_black_idx(key_id);
+
+    if (pressed) {
+        if (wi >= 0) ui->chop_white = (uint8_t)wi;
+        if (bi >= 0) ui->chop_black = (uint8_t)bi;
+    } else {
+        if (wi >= 0 && ui->chop_white == (uint8_t)wi) {
+            ui->chop_white = 255u;
+            for (uint16_t k = 0u; k < 27u; ++k) {
+                if ((ui->chop_key_mask & (1u << k)) && mna_key_to_white_idx(k) >= 0) {
+                    ui->chop_white = (uint8_t)mna_key_to_white_idx(k);
+                }
+            }
+        }
+        if (bi >= 0 && ui->chop_black == (uint8_t)bi) {
+            ui->chop_black = 255u;
+            for (uint16_t k = 0u; k < 27u; ++k) {
+                if ((ui->chop_key_mask & (1u << k)) && mna_key_to_black_idx(k) >= 0) {
+                    ui->chop_black = (uint8_t)mna_key_to_black_idx(k);
+                }
+            }
+        }
+    }
+
+    (void)mna_engine_post_chop_keys(eng, ui->chop_key_mask, ui->chop_white, ui->chop_black);
+    ui->needs_full_redraw = true;
+}
+
+/* ==================== 7 ENCODERS HANDLER (K1..K4, ALG, PRESETS, SELECT) ==================== */
+
+static uint8_t clamp_u8(int v, int lo, int hi)
+{
+    if (v < lo) return (uint8_t)lo;
+    if (v > hi) return (uint8_t)hi;
+    return (uint8_t)v;
+}
+
 void mna_ui_on_encoder(mna_ui_t *ui, mna_engine_t *eng, uint16_t enc_id, int16_t delta)
 {
     if (!ui || !eng || delta == 0) return;
-    if (wake_if_screensaver(ui)) return;
+    if (wake_if_splash_or_saver(ui)) return;
+    ui->idle_ms = 0u;
 
-    if (ui->page == MNA_PAGE_PERF && enc_id == 4u) {
-        ui->perf_row = (uint8_t)((ui->perf_row + (delta > 0 ? 1u : 4u)) % 5u);
-        ui->needs_full_redraw = true;
-        return;
-    }
-    if (ui->page == MNA_PAGE_PERF && enc_id < 4u) {
-        live_gain(ui, eng, enc_id, delta);
-        return;
-    }
-    if (enc_id == 4u) {
-        int ai = (ui->selected_track == 5u) ? 1 : 0;
-        float mult = powf(1.22f, (float)delta);
-        float c = eng->project.acid_params[ai].cutoff_hz * mult;
-        if (c < 40.0f) c = 40.0f;
-        if (c > 12000.0f) c = 12000.0f;
-        eng->project.acid_params[ai].cutoff_hz = c;
-        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-        mna_engine_post_cmd(eng, &cmd);
-        ui->needs_full_redraw = true;
-        return;
-    }
-    if (enc_id == 5u) {
-        float dj = eng->project.dj_filter + (float)delta * 0.065f;
-        if (dj < 0.0f) dj = 0.0f;
-        if (dj > 1.0f) dj = 1.0f;
-        eng->project.dj_filter = dj;
-        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-        mna_engine_post_cmd(eng, &cmd);
-        ui->needs_full_redraw = true;
-        return;
-    }
-    if (enc_id == 6u) {
-        int np = (int)ui->page + (delta > 0 ? 1 : -1);
-        if (np < (int)MNA_PAGE_STEPS) np = (int)MNA_PAGE_NAV_END;
-        if (np > (int)MNA_PAGE_NAV_END) np = (int)MNA_PAGE_STEPS;
-        mna_ui_set_page(ui, (mna_ui_page_t)np);
-        return;
-    }
+    uint8_t trk = ui->selected_track % MNA_NUM_TRACKS;
+    int dir = (delta > 0) ? 1 : -1;
+    int step4 = delta * 4;
 
-    if (ui->page == MNA_PAGE_STEPS) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        mna_track_t *trk = &eng->project.banks[b][p].tracks[ui->selected_track % MNA_NUM_TRACKS];
-        mna_step_t *st = &trk->steps[ui->selected_step % MNA_MAX_STEPS];
-        if (enc_id == 0u) {
-            int n = (int)st->note + (delta > 0 ? 1 : -1);
-            st->note = (uint8_t)(n < 24 ? 24 : (n > 84 ? 84 : n));
-        } else if (enc_id == 1u) {
-            st->accent = (delta > 0) ? 1u : 0u;
-        } else if (enc_id == 2u) {
-            st->slide = (delta > 0) ? 1u : 0u;
-        } else if (enc_id == 3u) {
-            float bpm = eng->project.bpm + (float)delta * 2.0f;
-            eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        }
-        ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_MIXER) {
-        if (enc_id == 0u) {
-            int nc = ((int)ui->mixer_cursor + (delta > 0 ? 1 : -1)) % (int)MNA_CH_COUNT;
-            if (nc < 0) nc += (int)MNA_CH_COUNT;
-            ui->mixer_cursor = (uint8_t)nc;
-        } else if (enc_id == 1u) {
-            float v = eng->project.mixer_strips[ui->mixer_cursor].volume + (float)delta * 0.06f;
-            if (v < 0.0f) v = 0.0f;
-            if (v > 1.2f) v = 1.2f;
-            eng->project.mixer_strips[ui->mixer_cursor].volume = v;
-        } else if (enc_id == 2u) {
-            eng->project.mixer_strips[ui->mixer_cursor].mute = (delta > 0);
-        } else if (enc_id == 3u) {
-            eng->project.mixer_strips[ui->mixer_cursor].solo = (delta > 0);
-        }
-        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-        mna_engine_post_cmd(eng, &cmd);
-        ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_LENGTH) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        mna_pattern_t *pat = &eng->project.banks[b][p];
-        uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-        mna_track_t *trk = &pat->tracks[trk_idx];
-        uint8_t cur_len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-
-        if (enc_id == 0u) {
-            int nt = ((int)ui->selected_track + (delta > 0 ? 1 : -1)) % (int)MNA_NUM_TRACKS;
-            if (nt < 0) nt += (int)MNA_NUM_TRACKS;
-            ui->selected_track = (uint8_t)nt;
-        } else if (enc_id == 1u) {
-            int steps = (delta > 0) ? (int)delta : (int)(-delta);
-            uint8_t len = cur_len;
-            for (int k = 0; k < steps; ++k) {
-                if (delta > 0) {
-                    uint8_t next = k_len_presets[5];
-                    for (uint8_t pi = 0u; pi < 6u; ++pi) {
-                        if (k_len_presets[pi] > len) { next = k_len_presets[pi]; ui->length_preset_idx = pi; break; }
-                        if (pi == 5u) ui->length_preset_idx = 5u;
-                    }
-                    len = next;
-                } else {
-                    uint8_t prev = k_len_presets[0];
-                    ui->length_preset_idx = 0u;
-                    for (int pi = 5; pi >= 0; --pi) {
-                        if (k_len_presets[pi] < len) { prev = k_len_presets[pi]; ui->length_preset_idx = (uint8_t)pi; break; }
-                    }
-                    len = prev;
-                }
-            }
-            set_track_length_safe(eng, trk, trk_idx, len);
-        } else if (enc_id == 2u) {
-            int nl = (int)cur_len + (int)delta;
-            if (nl < 1) nl = 1;
-            if (nl > (int)MNA_MAX_STEPS) nl = (int)MNA_MAX_STEPS;
-            set_track_length_safe(eng, trk, trk_idx, (uint8_t)nl);
-        } else if (enc_id == 3u) {
-            int idx = (int)ui->length_preset_idx + (delta > 0 ? 1 : -1);
-            if (idx < 0) idx = 0;
-            if (idx > 5) idx = 5;
-            ui->length_preset_idx = (uint8_t)idx;
-            uint8_t all_len = k_len_presets[ui->length_preset_idx];
-            for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
-                set_track_length_safe(eng, &pat->tracks[t], t, all_len);
-            }
-        }
-        ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_FX) {
-        if (enc_id == 0u) {
-            float v = eng->project.delay_feedback + (float)delta * 0.08f;
-            eng->project.delay_feedback = (v < 0.0f) ? 0.0f : (v > 0.90f ? 0.90f : v);
-        } else if (enc_id == 1u) {
-            float v = eng->project.delay_return + (float)delta * 0.08f;
-            eng->project.delay_return = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
-        } else if (enc_id == 2u) {
-            float v = eng->project.reverb_decay + (float)delta * 0.08f;
-            eng->project.reverb_decay = (v < 0.15f) ? 0.15f : (v > 0.88f ? 0.88f : v);
-        } else if (enc_id == 3u) {
-            float v = eng->project.reverb_return + (float)delta * 0.08f;
-            eng->project.reverb_return = (v < 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v);
-        }
-        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-        mna_engine_post_cmd(eng, &cmd);
-        ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_SONG) {
-        if (enc_id == 0u) {
-            int np = ((int)eng->project.active_pattern + (delta > 0 ? 1 : -1)) % (int)MNA_PATTERNS_PER_BANK;
-            if (np < 0) np += (int)MNA_PATTERNS_PER_BANK;
-            eng->project.active_pattern = (uint8_t)np;
-        } else if (enc_id == 1u) {
-            eng->project.active_bank = (uint8_t)((eng->project.active_bank + 1u) % MNA_MAX_BANKS);
-        } else if (enc_id == 2u) {
-            float bpm = eng->project.bpm + (float)(delta > 0 ? 1 : -1);
-            eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        } else if (enc_id == 3u) {
-            int sw = (int)eng->project.global_swing + (delta > 0 ? 3 : -3);
-            eng->project.global_swing = (uint8_t)(sw < 0 ? 0 : (sw > 75 ? 75 : sw));
-        }
-        ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_VOICE && ui->selected_track >= 4u) {
-        int ai = ui->selected_track - 4;
-        mna_acid_params_t *ap = &eng->project.acid_params[ai];
-        if (ui->voice_subpage == 0u) {
-            /* Sub-page 0: LPF (K1:CUTOFF, K2:RESONANCE, K3:ENV MOD, K4:DECAY) */
-            if (enc_id == 0u) {
-                float c = ap->cutoff_hz * powf(1.22f, (float)delta);
-                if (c < 40.0f) c = 40.0f;
-                if (c > 12000.0f) c = 12000.0f;
-                ap->cutoff_hz = c;
-            } else if (enc_id == 1u) {
-                float r = ap->resonance + (float)delta * 0.06f;
-                if (r < 0.0f) r = 0.0f;
-                if (r > 1.0f) r = 1.0f;
-                ap->resonance = r;
-            } else if (enc_id == 2u) {
-                float em = ap->env_mod + (float)delta * 0.06f;
-                if (em < 0.0f) em = 0.0f;
-                if (em > 1.0f) em = 1.0f;
-                ap->env_mod = em;
-            } else if (enc_id == 3u) {
-                float max_dec = ap->extended_mode ? 3000.0f : 1200.0f;
-                float d = ap->decay_ms * powf(1.16f, (float)delta);
-                if (d < 50.0f) d = 50.0f;
-                if (d > max_dec) d = max_dec;
-                ap->decay_ms = d;
-            }
+    if (enc_id == MNA_ENC_SELECT) {
+        if (ui->page == MNA_PAGE_FX) {
+            ui->fx_subpage = (uint8_t)(((int)ui->fx_subpage + dir + 5) % 5);
         } else {
-            /* Sub-page 1: TONE (K1:WAVE, K2:ACCENT, K3:OVERDRIVE, K4:18/24DB) */
-            if (enc_id == 0u) {
-                ap->waveform = (ap->waveform == MNA_ACID_WAVE_SAW)
-                    ? MNA_ACID_WAVE_SQUARE : MNA_ACID_WAVE_SAW;
-            } else if (enc_id == 1u) {
-                float ac = ap->accent_amt + (float)delta * 0.06f;
-                if (ac < 0.0f) ac = 0.0f;
-                if (ac > 1.0f) ac = 1.0f;
-                ap->accent_amt = ac;
-            } else if (enc_id == 2u) {
-                float od = ap->overdrive + (float)delta * 0.07f;
-                if (od < 0.0f) od = 0.0f;
-                if (od > 1.0f) od = 1.0f;
-                ap->overdrive = od;
-            } else if (enc_id == 3u) {
-                ap->filter_18db = !ap->filter_18db;
+            ui->selected_track = (uint8_t)(((int)ui->selected_track + dir + (int)MNA_NUM_TRACKS) % (int)MNA_NUM_TRACKS);
+        }
+        ui->needs_full_redraw = true;
+        return;
+    }
+
+    if (enc_id == MNA_ENC_PRESETS) {
+        if (ui->page == MNA_PAGE_MIXER) {
+            eng->project.tracks[trk].solo = (delta > 0) ? 1u : 0u;
+        } else {
+            mna_track_cfg_t *tc = &eng->project.tracks[trk];
+            tc->preset = (uint8_t)(((int)tc->preset + dir + (int)MNA_NUM_PRESETS) % (int)MNA_NUM_PRESETS);
+            mna_preset_defaults(trk, tc->preset, tc->p);
+        }
+        eng->dirty_gen++;
+        ui->needs_full_redraw = true;
+        return;
+    }
+
+    if (enc_id == MNA_ENC_ALGORITHM) {
+        if (ui->page == MNA_PAGE_MIXER) {
+            eng->project.tracks[trk].mute = (delta > 0) ? 1u : 0u;
+        } else {
+            eng->project.style = (uint8_t)(((int)eng->project.style + dir + (int)MNA_STYLE_COUNT) % (int)MNA_STYLE_COUNT);
+        }
+        ui->needs_full_redraw = true;
+        return;
+    }
+
+    if (enc_id >= 4u) return;
+
+    if (ui->page == MNA_PAGE_CHOP) {
+        /* CHOP_FX Mixer: K1..K4 = CHOP MIX 0..100% per track */
+        eng->project.tracks[enc_id].chop_mix = clamp_u8((int)eng->project.tracks[enc_id].chop_mix + step4, 0, 100);
+        eng->dirty_gen++;
+        ui->needs_full_redraw = true;
+        return;
+    }
+
+    if (ui->page == MNA_PAGE_MIXER) {
+        /* Live 4-Track Mixer: K1..K4 = direct Volume per track */
+        eng->project.tracks[enc_id].volume = clamp_u8((int)eng->project.tracks[enc_id].volume + step4, 0, 100);
+        eng->dirty_gen++;
+        ui->needs_full_redraw = true;
+        return;
+    }
+
+    if (ui->page == MNA_PAGE_MAIN) {
+        /* MAIN: K1=BPM, K2=SWING, K3=STEPS (4/8/12/16/24/32/64), K4=CAOS */
+        if (enc_id == MNA_ENC_K1) {
+            eng->project.bpm = clamp_u8((int)eng->project.bpm + delta * 2, 80, 175);
+            mna_engine_sync_params(eng);
+        } else if (enc_id == MNA_ENC_K2) {
+            eng->project.swing = clamp_u8((int)eng->project.swing + delta, 50, 75);
+            mna_engine_sync_params(eng);
+        } else if (enc_id == MNA_ENC_K3) {
+            int idx = 3;
+            uint8_t cur = eng->project.tracks[trk].length;
+            for (int i = 0; i < (int)MNA_NUM_STEP_LENGTHS; ++i) {
+                if (k_mna_step_lengths[i] == cur) { idx = i; break; }
             }
+            idx += dir;
+            if (idx < 0) idx = 0;
+            if (idx >= (int)MNA_NUM_STEP_LENGTHS) idx = (int)MNA_NUM_STEP_LENGTHS - 1;
+            uint8_t nl = k_mna_step_lengths[idx];
+            for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) eng->project.tracks[t].length = nl;
+            ui->step_page = 0u;
+        } else {
+            eng->project.chaos = clamp_u8((int)eng->project.chaos + step4, 0, 100);
         }
-        mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-        mna_engine_post_cmd(eng, &cmd);
+        eng->dirty_gen++;
         ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_GEN) {
-        int step10 = delta * 10;
-        if (enc_id == 0u) {
-            int v = (int)ui->acidgen_cfg.density_pct + step10;
-            ui->acidgen_cfg.density_pct = (uint8_t)(v < 10 ? 10 : (v > 100 ? 100 : v));
-        } else if (enc_id == 1u) {
-            int v = (int)ui->acidgen_cfg.accent_pct + step10;
-            ui->acidgen_cfg.accent_pct = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
-        } else if (enc_id == 2u) {
-            int v = (int)ui->acidgen_cfg.slide_pct + step10;
-            ui->acidgen_cfg.slide_pct = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
-        } else if (enc_id == 3u) {
-            int sc = ((int)ui->acidgen_cfg.scale + (delta > 0 ? 1 : -1)) % (int)MNA_SCALE_COUNT;
-            if (sc < 0) sc += (int)MNA_SCALE_COUNT;
-            ui->acidgen_cfg.scale = (mna_scale_t)sc;
+        return;
+    }
+
+    if (ui->page == MNA_PAGE_FX) {
+        mna_fx_cfg_t *fx = &eng->project.fx;
+        switch (ui->fx_subpage) {
+        case 0u:
+            if (enc_id == 0u) fx->flt_cutoff = clamp_u8((int)fx->flt_cutoff + step4, 0, 100);
+            else if (enc_id == 1u) fx->flt_res = clamp_u8((int)fx->flt_res + step4, 0, 100);
+            else if (enc_id == 2u) fx->flt_tone = clamp_u8((int)fx->flt_tone + step4, 0, 100);
+            else fx->flt_mix = clamp_u8((int)fx->flt_mix + step4, 0, 100);
+            break;
+        case 1u:
+            if (enc_id == 0u) fx->sat_drive = clamp_u8((int)fx->sat_drive + step4, 0, 100);
+            else if (enc_id == 1u) fx->sat_mode = (uint8_t)(((int)fx->sat_mode + dir + 3) % 3);
+            else if (enc_id == 2u) fx->sat_color = clamp_u8((int)fx->sat_color + step4, 0, 100);
+            else fx->sat_mix = clamp_u8((int)fx->sat_mix + step4, 0, 100);
+            break;
+        case 2u:
+            if (enc_id == 0u) fx->dly_div = (uint8_t)(((int)fx->dly_div + dir + 5) % 5);
+            else if (enc_id == 1u) fx->dly_fb = clamp_u8((int)fx->dly_fb + step4, 0, 88);
+            else if (enc_id == 2u) fx->dly_tone = clamp_u8((int)fx->dly_tone + step4, 0, 100);
+            else fx->dly_mix = clamp_u8((int)fx->dly_mix + step4, 0, 100);
+            break;
+        case 3u:
+            if (enc_id == 0u) fx->rev_decay = clamp_u8((int)fx->rev_decay + step4, 0, 100);
+            else if (enc_id == 1u) fx->rev_damp = clamp_u8((int)fx->rev_damp + step4, 0, 100);
+            else if (enc_id == 2u) fx->rev_size = clamp_u8((int)fx->rev_size + step4, 0, 100);
+            else fx->rev_mix = clamp_u8((int)fx->rev_mix + step4, 0, 100);
+            break;
+        default: /* FX 5/5 Mini-Mixer */
+            if (enc_id == 0u) fx->flt_mix = clamp_u8((int)fx->flt_mix + step4, 0, 100);
+            else if (enc_id == 1u) fx->sat_mix = clamp_u8((int)fx->sat_mix + step4, 0, 100);
+            else if (enc_id == 2u) fx->dly_mix = clamp_u8((int)fx->dly_mix + step4, 0, 100);
+            else fx->rev_mix = clamp_u8((int)fx->rev_mix + step4, 0, 100);
+            break;
         }
+        eng->dirty_gen++;
         ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_RAND) {
-        if (enc_id == 0u) {
-            int nc = ((int)ui->rand_cursor + (delta > 0 ? 1 : -1)) % (int)MNA_CH_COUNT;
-            if (nc < 0) nc += (int)MNA_CH_COUNT;
-            ui->rand_cursor = (uint8_t)nc;
-        } else if (enc_id == 1u) {
-            int v = (int)ui->rand_mix_pct[ui->rand_cursor] + delta * 10;
-            ui->rand_mix_pct[ui->rand_cursor] = (uint8_t)(v < 0 ? 0 : (v > 100 ? 100 : v));
-        }
-        ui->needs_full_redraw = true;
-    } else if (ui->page == MNA_PAGE_GLOBAL) {
-        if (enc_id == 0u) {
-            int nm = ((int)eng->project.midi_clock_mode + (delta > 0 ? 1 : -1)) & 3;
-            eng->project.midi_clock_mode = (uint8_t)nm;
-        } else if (enc_id == 1u) {
-            int sw = (int)eng->project.global_swing + delta * 3;
-            eng->project.global_swing = (uint8_t)(sw < 0 ? 0 : (sw > 75 ? 75 : sw));
-        } else if (enc_id == 2u) {
-            float bpm = eng->project.bpm + (float)(delta > 0 ? 1 : -1);
-            eng->project.bpm = (bpm < 60.0f) ? 60.0f : (bpm > 200.0f ? 200.0f : bpm);
-            mna_cmd_t cmd = { .type = MNA_CMD_SYNC_PROJECT, .fval = 0.0f, .uval = 0u };
-            mna_engine_post_cmd(eng, &cmd);
-        }
-        ui->needs_full_redraw = true;
+        return;
+    }
+
+    /* TRACK page: K1..K4 = 4 timbre macros of selected track */
+    eng->project.tracks[trk].p[enc_id] = clamp_u8((int)eng->project.tracks[trk].p[enc_id] + step4, 0, 100);
+    eng->dirty_gen++;
+    ui->needs_full_redraw = true;
+}
+
+/* ==================== PAGE RENDERERS (CYBER-SPACE NEON HUD) ==================== */
+
+static void draw_top_bar(mna_gfx_t *g, const mna_engine_t *eng, const char *title, const char *right_tag)
+{
+    uint16_t hbg = eng->project.auto_mode ? 0x5824u : C_HDR;
+    mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, 20u, hbg);
+    mna_gfx_fill_rect(g, 0u, 20u, MNA_UI_W, 2u, eng->project.auto_mode ? C_PINK : C_CYAN);
+
+    mna_gfx_draw_text(g, 5u, 6u, title, C_ACID, hbg, 1u);
+
+    char mid[20];
+    snprintf(mid, sizeof(mid), "%u %s %s",
+             (unsigned)eng->project.bpm,
+             mna_note_name_pc(eng->harmony.root_pc),
+             mna_scale_short(eng->harmony.scale));
+    mna_gfx_draw_text(g, 82u, 6u, mid, C_GOLD, hbg, 1u);
+
+    if (right_tag) {
+        mna_gfx_draw_text(g, 174u, 6u, right_tag, C_CYAN, hbg, 1u);
+    } else {
+        uint16_t bc = eng->project.auto_mode ? C_GOLD : (eng->seq.playing ? C_ACID : C_PINK);
+        const char *st = eng->project.auto_mode ? mna_automix_phase_short(eng->seq.automix.phase)
+                       : (eng->seq.playing ? "PLAY" : "STOP");
+        mna_gfx_fill_rect(g, 198u, 4u, 36u, 12u, bc);
+        mna_gfx_draw_text(g, 204u, 6u, st, C_BG, bc, 1u);
     }
 }
 
-static uint8_t current_play_step(const mna_engine_t *eng, uint8_t trk_idx);
-
-/* ---- Cute Quirky Acid Blob Mascot (zero heavy math, ultra-fast dirty-rect friendly) ---- */
-static void draw_acid_blob_sprite(mna_gfx_t *g, uint16_t cx, uint16_t cy,
-                                  uint32_t frame, float kick_pk, float acid_pk,
-                                  float cut_hz, float res, bool accented, bool slided, bool playing)
+static void draw_footer(mna_gfx_t *g, const mna_ui_t *ui, const char *hint)
 {
-    /* Squash & stretch on Kick hit + playful idle breathing */
-    int bounce = 0;
-    int squash = 0;
-    if (kick_pk > 0.25f) {
-        squash = 2;
-        bounce = -2;
-    } else if (playing) {
-        bounce = ((frame >> 2) & 1u) ? -1 : 0;
-    } else {
-        bounce = ((frame >> 4) & 1u) ? -1 : 0;
-    }
-    int lean = slided ? 2 : 0;
-
-    int bx = (int)cx - 14 - squash;
-    int by = (int)cy - 10 + bounce + (squash > 0 ? 1 : 0);
-    int bw = 28 + squash * 2;
-    int bh = 22 - squash;
-
-    /* Cute glowing antenna on top */
-    static const int8_t ant_sway[4] = { -2, 0, 2, 0 };
-    int ax = (int)cx + lean + ant_sway[(frame >> 2) & 3u];
-    int ay = by - 8;
-    uint16_t tip_col = (accented || res > 0.65f || acid_pk > 0.40f) ? C_MAGENTA : C_CYAN;
-    mna_gfx_fill_rect(g, (uint16_t)((int)cx + lean), (uint16_t)(by - 5), 2u, 6u, C_CYAN);
-    mna_gfx_fill_rect(g, (uint16_t)(ax - 2), (uint16_t)ay, 5u, 5u, tip_col);
-    mna_gfx_fill_rect(g, (uint16_t)(ax - 1), (uint16_t)(ay + 1), 2u, 2u, C_TXT);
-
-    /* Rounded blob silhouette (head + chubby body + little slime feet) */
-    uint16_t body_col = (accented && playing) ? 0x5FF4u : C_ACID;
-    uint16_t shade_col = 0x1B88u;
-    /* Shadow underneath */
-    mna_gfx_fill_rect(g, (uint16_t)((int)cx - 11), (uint16_t)((int)cy + 14), 22u, 3u, C_SCAN);
-    /* Slime body layers */
-    mna_gfx_fill_rect(g, (uint16_t)(bx + 4 + lean), (uint16_t)by, (uint16_t)(bw - 8), 4u, body_col);
-    mna_gfx_fill_rect(g, (uint16_t)(bx + 2 + lean), (uint16_t)(by + 3), (uint16_t)(bw - 4), (uint16_t)(bh - 6), body_col);
-    mna_gfx_fill_rect(g, (uint16_t)bx, (uint16_t)(by + 8), (uint16_t)bw, (uint16_t)(bh - 10), body_col);
-    /* Soft bottom shade + cute stubby feet */
-    mna_gfx_fill_rect(g, (uint16_t)(bx + 2), (uint16_t)(by + bh - 4), (uint16_t)(bw - 4), 3u, shade_col);
-    mna_gfx_fill_rect(g, (uint16_t)(bx + 4), (uint16_t)(by + bh - 1), 6u, 3u, body_col);
-    mna_gfx_fill_rect(g, (uint16_t)(bx + bw - 10), (uint16_t)(by + bh - 1), 6u, 3u, body_col);
-    /* Specular glossy highlight on top-left forehead */
-    mna_gfx_fill_rect(g, (uint16_t)(bx + 5 + lean), (uint16_t)(by + 3), 5u, 2u, C_TXT);
-    mna_gfx_fill_rect(g, (uint16_t)(bx + 4 + lean), (uint16_t)(by + 5), 2u, 2u, C_TXT);
-
-    /* Expressive eyes: blink periodically & widen as Cutoff opens! */
-    bool blink = ((frame & 63u) == 0u || (frame & 63u) == 1u);
-    int ex1 = (int)cx - 7 + lean;
-    int ex2 = (int)cx + 3 + lean;
-    int ey = by + 7;
-    if (blink) {
-        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)(ey + 2), 5u, 2u, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)(ey + 2), 5u, 2u, C_BG);
-    } else if (cut_hz < 380.0f) {
-        /* Chill half-lidded eyes at low cutoff */
-        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)(ey + 1), 5u, 3u, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)(ey + 1), 5u, 3u, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)(ex1 + 1), (uint16_t)(ey + 2), 2u, 1u, C_CYAN);
-        mna_gfx_fill_rect(g, (uint16_t)(ex2 + 1), (uint16_t)(ey + 2), 2u, 1u, C_CYAN);
-    } else {
-        /* Bright wide eyes; electric sparkle at high cutoff */
-        uint16_t eh = (cut_hz > 2200.0f) ? 6u : 5u;
-        mna_gfx_fill_rect(g, (uint16_t)ex1, (uint16_t)ey, 5u, eh, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)ex2, (uint16_t)ey, 5u, eh, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)(ex1 + 1), (uint16_t)(ey + 1), 2u, 2u, C_TXT);
-        mna_gfx_fill_rect(g, (uint16_t)(ex2 + 1), (uint16_t)(ey + 1), 2u, 2u, C_TXT);
-        if (cut_hz > 2200.0f) {
-            mna_gfx_fill_rect(g, (uint16_t)(ex1 + 3), (uint16_t)(ey + 4), 1u, 1u, C_MAGENTA);
-            mna_gfx_fill_rect(g, (uint16_t)(ex2 + 3), (uint16_t)(ey + 4), 1u, 1u, C_MAGENTA);
+    mna_gfx_fill_rect(g, 0u, 222u, MNA_UI_W, 18u, C_HDR);
+    mna_gfx_fill_rect(g, 0u, 221u, MNA_UI_W, 1u, C_CYAN);
+    if (ui->chop_white < 16u || ui->chop_black < 11u) {
+        char cbuf[36];
+        if (ui->chop_white < 16u && ui->chop_black < 11u) {
+            snprintf(cbuf, sizeof(cbuf), "CHOP:%s+%s",
+                     mna_chop_white_name(ui->chop_white), mna_chop_black_name(ui->chop_black));
+        } else if (ui->chop_white < 16u) {
+            snprintf(cbuf, sizeof(cbuf), "CHOP LIVE: %s", mna_chop_white_name(ui->chop_white));
+        } else {
+            snprintf(cbuf, sizeof(cbuf), "CHOP FX: %s", mna_chop_black_name(ui->chop_black));
         }
-    }
-
-    /* Rosy cyberpunk cheeks */
-    mna_gfx_fill_rect(g, (uint16_t)(ex1 - 3), (uint16_t)(ey + 6), 3u, 2u, C_MAGENTA);
-    mna_gfx_fill_rect(g, (uint16_t)(ex2 + 5), (uint16_t)(ey + 6), 3u, 2u, C_MAGENTA);
-
-    /* Reactive mouth: squelch "O" on high reso/accent/audio peak, happy grin when grooving */
-    int my = by + 14;
-    if (accented || res > 0.68f || acid_pk > 0.35f) {
-        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)my, 6u, 5u, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 2 + lean), (uint16_t)(my + 2), 4u, 2u, C_MAGENTA);
-    } else if (playing) {
-        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 4 + lean), (uint16_t)my, 8u, 2u, C_BG);
-        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)(my + 2), 6u, 1u, C_BG);
+        mna_gfx_fill_rect(g, 2u, 224u, 236u, 14u, C_GOLD);
+        mna_gfx_draw_text(g, 8u, 227u, cbuf, C_BG, C_GOLD, 1u);
+    } else if (ui->toast_ms > 0u && ui->toast[0]) {
+        mna_gfx_fill_rect(g, 2u, 224u, 236u, 14u, C_PINK);
+        mna_gfx_draw_text(g, 8u, 227u, ui->toast, C_TXT, C_PINK, 1u);
     } else {
-        mna_gfx_fill_rect(g, (uint16_t)((int)cx - 3 + lean), (uint16_t)(my + 1), 6u, 2u, C_BG);
-    }
-
-    /* Floating acid bubbles / squelch sparks */
-    if (playing || res > 0.55f) {
-        int b1y = (int)cy - 14 - (int)((frame * 2u) % 14u);
-        int b2y = (int)cy - 10 - (int)(((frame * 2u) + 7u) % 14u);
-        if (b1y > (int)cy - 28) {
-            mna_gfx_fill_rect(g, (uint16_t)((int)cx - 24), (uint16_t)b1y, 3u, 3u, C_CYAN);
-        }
-        if (b2y > (int)cy - 28) {
-            mna_gfx_fill_rect(g, (uint16_t)((int)cx + 21), (uint16_t)b2y, 3u, 3u,
-                              (res > 0.60f || accented) ? C_MAGENTA : C_ACID);
-        }
+        mna_gfx_draw_text(g, 6u, 227u, hint, C_CYAN, C_HDR, 1u);
     }
 }
 
-static void draw_steps_live_widgets(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+static void draw_hold_ring_modal(mna_gfx_t *g, const mna_ui_t *ui)
 {
-    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-    uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-    const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-    uint8_t cur_play = current_play_step(eng, trk_idx);
-    const mna_step_t *live_st = (cur_play < MNA_MAX_STEPS) ? &trk->steps[cur_play]
-                                                           : &trk->steps[ui->selected_step % MNA_MAX_STEPS];
+    if (!ui->hold_overlay_visible || ui->active_hold == MNA_HOLD_NONE) return;
+    const char *title = "CONFIRM";
+    const char *sub   = "HOLD...";
+    uint16_t ring_c   = C_ACID;
+    switch (ui->active_hold) {
+    case MNA_HOLD_CHOP_ALL_100:   title = "CHOP 100%";  sub = "ALL CHOP 100%"; ring_c = C_GOLD; break;
+    case MNA_HOLD_NEW_FULL_TRACK: title = "ACID GEN";   sub = "NEW 4-TRK!";    ring_c = C_PINK; break;
+    case MNA_HOLD_NEW_PRESET_T1:  title = "PRESET T1";  sub = "NEW DRUM KIT";  ring_c = C_CYAN; break;
+    case MNA_HOLD_NEW_PRESET_T2:  title = "PRESET T2";  sub = "NEW ACID A";    ring_c = C_ACID; break;
+    case MNA_HOLD_NEW_PRESET_T3:  title = "PRESET T3";  sub = "NEW ACID B";    ring_c = C_PINK; break;
+    case MNA_HOLD_NEW_PRESET_T4:  title = "PRESET T4";  sub = "NEW RAVE HI";   ring_c = C_GOLD; break;
+    case MNA_HOLD_OPEN_MAIN:      title = "MAIN CTL";   sub = "OPEN MAIN";     ring_c = C_ACID; break;
+    case MNA_HOLD_SAVE_FLASH:     title = "FLASH A/B";  sub = "SAVE PROJECT";  ring_c = C_CYAN; break;
+    default: break;
+    }
+    mna_gfx_fill_rect(g, 50u, 62u, 140u, 118u, C_BG);
+    mna_gfx_draw_rect(g, 50u, 62u, 140u, 118u, ring_c);
+    draw_brackets(g, 50u, 62u, 140u, 118u, 10u, C_CYAN);
+    mna_gfx_fill_rect(g, 52u, 64u, 136u, 14u, C_HDR);
+    mna_gfx_draw_text(g, 82u, 67u, title, ring_c, C_HDR, 1u);
 
-    int ai = (trk_idx == 5u) ? 1 : 0;
-    const mna_acid_params_t *ap = &eng->project.acid_params[ai];
-    float kick_pk = eng->mixer.peak[1];
-    float acid_pk = eng->mixer.peak[6 + ai];
+    mna_gfx_draw_circle_ring(g, 120, 120, 26, 4, ui->hold_pct, ring_c, C_PANEL);
+    char pbuf[8];
+    snprintf(pbuf, sizeof(pbuf), "%u%%", (unsigned)ui->hold_pct);
+    mna_gfx_draw_text(g, 108u, 117u, pbuf, C_TXT, C_BG, 1u);
+    mna_gfx_draw_text(g, 74u, 162u, sub, C_GOLD, C_BG, 1u);
+}
 
-    /* Left Creature Pod (x=8..90, y=142..214) */
-    mna_gfx_fill_rect(g, 8u, 142u, 82u, 72u, C_PANEL);
-    mna_gfx_draw_rect(g, 8u, 142u, 82u, 72u, (acid_pk > 0.40f || live_st->accent) ? C_MAGENTA : C_CYAN);
-    /* Twinkling mini stars inside pod */
-    uint16_t stc = (ui->anim_frame & 4u) ? C_TXT : C_PURPLE;
-    mna_gfx_fill_rect(g, 14u, 148u, 2u, 2u, stc);
-    mna_gfx_fill_rect(g, 80u, 150u, 2u, 2u, (ui->anim_frame & 4u) ? C_CYAN : C_SCAN);
-    mna_gfx_fill_rect(g, 16u, 192u, 1u, 1u, C_AMBER);
-    mna_gfx_fill_rect(g, 82u, 188u, 1u, 1u, C_ACID);
-
-    draw_acid_blob_sprite(g, 49u, 178u, ui->anim_frame, kick_pk, acid_pk,
-                          ap->cutoff_hz, ap->resonance,
-                          (live_st->active && live_st->accent),
-                          (live_st->active && live_st->slide),
-                          eng->seq.playing);
-
-    const char *mood = "ACID LAB";
-    uint16_t mcol = C_CYAN;
-    if (ui->key_note_mode) { mood = "LIVE KEY"; mcol = C_AMBER; }
-    else if (live_st->active && live_st->slide) { mood = "SLIDE~~"; mcol = C_CYAN; }
-    else if (live_st->active && live_st->accent) { mood = "SQUELCH!"; mcol = C_MAGENTA; }
-    else if (eng->seq.playing) { mood = "GROOVIN"; mcol = C_ACID; }
-    mna_gfx_draw_text(g, 24u, 203u, mood, mcol, C_PANEL, 1u);
-
-    /* Right Mini Live Oscilloscope (x=98..228, y=164..195) */
-    const uint16_t sx = 98u, sy = 164u, sw = 130u, sh = 30u;
-    mna_gfx_fill_rect(g, sx, sy, sw, sh, C_BG);
-    mna_gfx_draw_rect(g, sx, sy, sw, sh, C_SCAN);
-    mna_gfx_fill_rect(g, (uint16_t)(sx + 1u), (uint16_t)(sy + sh / 2u), (uint16_t)(sw - 2u), 1u, C_HDR);
-    uint32_t start = eng->scope_pos;
-    uint16_t prev_y = (uint16_t)(sy + sh / 2u);
-    for (uint16_t x = 0u; x < sw - 4u; x += 2u) {
-        uint32_t idx = (start + ((uint32_t)x * MNA_SCOPE_LEN) / (sw - 4u)) & (MNA_SCOPE_LEN - 1u);
-        float s = eng->scope_buf[idx];
-        if (s > 1.0f) s = 1.0f;
-        if (s < -1.0f) s = -1.0f;
-        int iy = (int)(sy + sh / 2u) - (int)(s * 12.0f);
-        if (iy < (int)sy + 2) iy = (int)sy + 2;
-        if (iy > (int)(sy + sh) - 3) iy = (int)(sy + sh) - 3;
-        uint16_t py = (uint16_t)iy;
-        uint16_t y0 = (py < prev_y) ? py : prev_y;
-        uint16_t y1 = (py > prev_y) ? py : prev_y;
-        uint16_t col = (fabsf(s) > 0.65f) ? C_MAGENTA : C_ACID;
-        mna_gfx_fill_rect(g, (uint16_t)(sx + 2u + x), y0, 2u, (uint16_t)(y1 - y0 + 1u), col);
-        prev_y = py;
+static void draw_mixer_vu_bar(mna_gfx_t *g, uint8_t trk, uint8_t vu_px)
+{
+    uint16_t sx = (uint16_t)(8u + trk * 57u);
+    uint16_t vx = (uint16_t)(sx + 38u);
+    uint16_t vy = 52u;
+    uint16_t vh = 78u;
+    if (vu_px > vh) vu_px = (uint8_t)vh;
+    mna_gfx_fill_rect(g, vx, vy, 9u, vh, C_DARK);
+    if (vu_px > 0u) {
+        uint16_t fill_y = (uint16_t)(vy + vh - vu_px);
+        uint16_t col = (vu_px > 62u) ? C_PINK : ((vu_px > 42u) ? C_GOLD : C_ACID);
+        mna_gfx_fill_rect(g, (uint16_t)(vx + 1u), fill_y, 7u, vu_px, col);
     }
 }
 
-static void render_screensaver(mna_ui_t *ui, const mna_engine_t *eng)
+static void render_mixer_page(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
 {
-    mna_gfx_t *g = &ui->gfx;
-    if (ui->needs_full_redraw) {
-        draw_space_bg(g);
-        draw_brackets(g, 4u, 4u, MNA_UI_W - 8u, MNA_UI_H - 8u, 14u, C_CYAN);
-        mna_gfx_draw_text(g, 14u, 10u, "MOONACID // SCOPE", C_CYAN, C_BG, 1u);
-        mna_gfx_draw_text(g, 148u, 10u, eng->seq.playing ? "LIVE" : "IDLE",
-                          eng->seq.playing ? C_ACID : C_MAGENTA, C_BG, 1u);
-        mna_gfx_draw_text(g, 24u, 224u, "TOUCH ANY KEY TO RETURN", C_MUTED, C_BG, 1u);
-        ui->needs_full_redraw = false;
+    draw_top_bar(g, eng, "MOONACID", NULL);
+
+    for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        const mna_track_cfg_t *tc = &eng->project.tracks[t];
+        bool sel = (t == ui->selected_track);
+        uint16_t sx = (uint16_t)(8u + t * 57u);
+        uint16_t sy = 26u, sw = 53u, sh = 146u;
+
+        mna_gfx_fill_rect(g, sx, sy, sw, sh, sel ? C_PANEL2 : C_PANEL);
+        mna_gfx_draw_rect(g, sx, sy, sw, sh, sel ? k_trk_col[t] : C_MUTED);
+
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 2u), (uint16_t)(sy + 2u), (uint16_t)(sw - 4u), 13u,
+                          sel ? k_trk_col[t] : C_HDR);
+        char lbl[8];
+        snprintf(lbl, sizeof(lbl), "%u:%s", (unsigned)(t + 1u), mna_track_short(t));
+        mna_gfx_draw_text(g, (uint16_t)(sx + 6u), (uint16_t)(sy + 5u), lbl,
+                          sel ? C_BG : k_trk_col[t], sel ? k_trk_col[t] : C_HDR, 1u);
+
+        uint16_t fy = 52u, fh = 78u;
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 7u), fy, 26u, fh, C_DARK);
+        mna_gfx_draw_rect(g, (uint16_t)(sx + 7u), fy, 26u, fh, C_MUTED);
+        uint16_t fill_h = (uint16_t)(((uint32_t)tc->volume * (fh - 4u)) / 100u);
+        if (fill_h > 0u) {
+            uint16_t fc = tc->mute ? C_MUTED : k_trk_col[t];
+            mna_gfx_fill_rect(g, (uint16_t)(sx + 9u), (uint16_t)(fy + fh - 2u - fill_h), 22u, fill_h, fc);
+        }
+        uint16_t cap_y = (uint16_t)(fy + fh - 6u - (((uint32_t)tc->volume * (fh - 10u)) / 100u));
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 5u), cap_y, 30u, 5u, C_TXT);
+
+        uint8_t vu_px = (uint8_t)(mna_clampf(eng->mixer.peak[t], 0.0f, 1.0f) * 76.0f);
+        draw_mixer_vu_bar(g, t, vu_px);
+
+        char vbuf[8];
+        snprintf(vbuf, sizeof(vbuf), "%3u", (unsigned)tc->volume);
+        mna_gfx_draw_text(g, (uint16_t)(sx + 6u), 134u, vbuf, C_TXT, sel ? C_PANEL2 : C_PANEL, 1u);
+
+        uint16_t mc = tc->mute ? C_PINK : C_DARK;
+        uint16_t sc = tc->solo ? C_GOLD : C_DARK;
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 5u), 148u, 18u, 11u, mc);
+        mna_gfx_draw_text(g, (uint16_t)(sx + 11u), 150u, "M", tc->mute ? C_TXT : C_MUTED, mc, 1u);
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 26u), 148u, 18u, 11u, sc);
+        mna_gfx_draw_text(g, (uint16_t)(sx + 32u), 150u, "S", tc->solo ? C_BG : C_MUTED, sc, 1u);
     }
 
-    /* Oscilloscope viewport (12, 30, 216 x 120) */
-    const uint16_t vx = 12u, vy = 30u, vw = 216u, vh = 120u;
+    /* Bottom Cockpit: Animated Acid Blob Pod + Active Track Preset & Style */
+    mna_gfx_fill_rect(g, 8u, 176u, 224u, 42u, C_PANEL);
+    mna_gfx_draw_rect(g, 8u, 176u, 224u, 42u, C_CYAN);
+    draw_blob_pod(g, 11u, 179u, ui, eng);
+
+    uint8_t st = ui->selected_track % MNA_NUM_TRACKS;
+    char pinfo[26];
+    snprintf(pinfo, sizeof(pinfo), "T%u:%s", (unsigned)(st + 1u), mna_preset_name(st, eng->project.tracks[st].preset));
+    mna_gfx_draw_text(g, 65u, 182u, pinfo, k_trk_col[st], C_PANEL, 1u);
+    char sinfo[28];
+    snprintf(sinfo, sizeof(sinfo), "%s CAOS:%u%%", mna_style_name(eng->project.style), (unsigned)eng->project.chaos);
+    mna_gfx_draw_text(g, 65u, 195u, sinfo, C_GOLD, C_PANEL, 1u);
+    mna_gfx_draw_text(g, 65u, 207u, "HLD HOME:MAIN  GLO:AUTO", C_MUTED, C_PANEL, 1u);
+
+    draw_footer(g, ui, "K1-4:VOL SEL:TRK ALG:M PRE:S");
+}
+
+static void render_chop_page(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    draw_top_bar(g, eng, "CHOP_FX", "CHOP");
+    mna_gfx_fill_rect(g, 6u, 26u, 228u, 192u, C_PANEL);
+    mna_gfx_draw_rect(g, 6u, 26u, 228u, 192u, C_PINK);
+    mna_gfx_draw_text(g, 16u, 32u, "CHOP EFFECTS MIX (27 KEYS)", C_GOLD, C_PANEL, 1u);
+
+    for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        uint8_t cm = eng->project.tracks[t].chop_mix;
+        uint16_t sx = (uint16_t)(16u + t * 53u);
+        bool on = (cm > 0u);
+        char lbl[8];
+        snprintf(lbl, sizeof(lbl), "%u:%s", (unsigned)(t + 1u), mna_track_short(t));
+        mna_gfx_draw_text(g, (uint16_t)(sx + 6u), 46u, lbl, on ? k_trk_col[t] : C_MUTED, C_PANEL, 1u);
+
+        uint16_t bc = (cm == 100u) ? C_GOLD : (on ? C_ACID : C_DARK);
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 5u), 57u, 36u, 11u, bc);
+        mna_gfx_draw_text(g, (uint16_t)(sx + 8u), 59u, (cm == 100u) ? "FULL" : (on ? "CHOP" : "DRY "),
+                          on ? C_BG : C_MUTED, bc, 1u);
+
+        mna_gfx_fill_rect(g, (uint16_t)(sx + 8u), 72u, 30u, 82u, C_DARK);
+        mna_gfx_draw_rect(g, (uint16_t)(sx + 8u), 72u, 30u, 82u, C_MUTED);
+        uint16_t fh = (uint16_t)(((uint32_t)cm * 76u) / 100u);
+        if (fh > 0u) {
+            mna_gfx_fill_rect(g, (uint16_t)(sx + 11u), (uint16_t)(72u + 79u - fh), 24u, fh, k_trk_col[t]);
+        }
+        char vbuf[8];
+        snprintf(vbuf, sizeof(vbuf), "%3u%%", (unsigned)cm);
+        mna_gfx_draw_text(g, (uint16_t)(sx + 8u), 158u, vbuf, on ? C_TXT : C_MUTED, C_PANEL, 1u);
+        char kb[4];
+        snprintf(kb, sizeof(kb), "K%u", (unsigned)(t + 1u));
+        mna_gfx_draw_text(g, (uint16_t)(sx + 16u), 169u, kb, C_GOLD, C_PANEL, 1u);
+    }
+
+    mna_gfx_fill_rect(g, 14u, 182u, 212u, 28u, C_DARK);
+    mna_gfx_draw_rect(g, 14u, 182u, 212u, 28u, (ui->chop_key_mask != 0u) ? C_GOLD : C_CYAN);
+    if (ui->chop_white < 16u || ui->chop_black < 11u) {
+        char cstat[36];
+        snprintf(cstat, sizeof(cstat), "W:%s B:%s",
+                 mna_chop_white_name(ui->chop_white), mna_chop_black_name(ui->chop_black));
+        mna_gfx_draw_text(g, 20u, 187u, cstat, C_GOLD, C_DARK, 1u);
+    } else {
+        mna_gfx_draw_text(g, 20u, 187u, "HOLD ANY KEY: LIVE CHOP!", C_CYAN, C_DARK, 1u);
+    }
+    mna_gfx_draw_text(g, 20u, 198u, "HOLD 12 REC -> ALL 100%!", C_MUTED, C_DARK, 1u);
+    draw_footer(g, ui, "K1-4:CHOP MIX  HLD REC:100%");
+}
+
+static void render_main_page(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    draw_top_bar(g, eng, "MAIN CTL", "MAIN");
+    mna_gfx_fill_rect(g, 6u, 26u, 228u, 192u, C_PANEL);
+    mna_gfx_draw_rect(g, 6u, 26u, 228u, 192u, C_CYAN);
+    mna_gfx_draw_text(g, 16u, 32u, "ACID MASTER GROOVE & CAOS", C_ACID, C_PANEL, 1u);
+
+    const char *labels[4] = { "K1: TEMPO BPM", "K2: SWING", "K3: LOOP STEPS", "K4: CAOS LEVEL" };
+    char vals[4][18];
+    uint16_t pcts[4];
+    uint16_t cols[4] = { C_CYAN, C_GOLD, C_ACID, C_PINK };
+
+    snprintf(vals[0], sizeof(vals[0]), "%u BPM", (unsigned)eng->project.bpm);
+    pcts[0] = (uint16_t)(((uint32_t)(eng->project.bpm > 80u ? eng->project.bpm - 80u : 0u) * 100u) / 95u);
+
+    snprintf(vals[1], sizeof(vals[1]), "%u%%", (unsigned)eng->project.swing);
+    pcts[1] = (uint16_t)(((uint32_t)(eng->project.swing > 50u ? eng->project.swing - 50u : 0u) * 100u) / 25u);
+
+    uint8_t len = eng->project.tracks[ui->selected_track].length;
+    snprintf(vals[2], sizeof(vals[2]), "%u STEPS", (unsigned)len);
+    pcts[2] = (uint16_t)(((uint32_t)len * 100u) / 64u);
+
+    const char *mood = (eng->project.chaos <= 25u) ? "TIGHT" : ((eng->project.chaos <= 65u) ? "ACID" : "RAVE!");
+    snprintf(vals[3], sizeof(vals[3]), "%u%% %s", (unsigned)eng->project.chaos, mood);
+    pcts[3] = eng->project.chaos;
+
+    for (uint8_t i = 0u; i < 4u; ++i) {
+        uint16_t ry = (uint16_t)(48u + i * 36u);
+        mna_gfx_draw_text(g, 16u, ry, labels[i], C_TXT, C_PANEL, 1u);
+        mna_gfx_draw_text(g, 140u, ry, vals[i], cols[i], C_PANEL, 1u);
+        mna_gfx_fill_rect(g, 16u, (uint16_t)(ry + 11u), 208u, 15u, C_DARK);
+        mna_gfx_draw_rect(g, 16u, (uint16_t)(ry + 11u), 208u, 15u, C_MUTED);
+        uint16_t fw = (uint16_t)(((uint32_t)(pcts[i] > 100u ? 100u : pcts[i]) * 202u) / 100u);
+        if (fw > 0u) mna_gfx_fill_rect(g, 19u, (uint16_t)(ry + 14u), fw, 9u, cols[i]);
+    }
+
+    char info[36];
+    snprintf(info, sizeof(info), "STYLE:%s %s %s",
+             mna_style_name(eng->project.style),
+             mna_note_name_pc(eng->harmony.root_pc),
+             mna_scale_short(eng->harmony.scale));
+    mna_gfx_draw_text(g, 14u, 197u, info, C_GOLD, C_PANEL, 1u);
+    draw_footer(g, ui, "K1-4:EDIT  ALG:STYLE  HOME:MIX");
+}
+
+static void render_fx_page(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    char tag[10];
+    snprintf(tag, sizeof(tag), "FX %u/5", (unsigned)(ui->fx_subpage + 1u));
+    draw_top_bar(g, eng, "GLOBAL FX", tag);
+
+    const mna_fx_cfg_t *fx = &eng->project.fx;
+
+    /* Page 5/5: 4-Knob FX Mini-Mixer (0% = Real Auto-Bypass OFF!) */
+    if (ui->fx_subpage == 4u) {
+        mna_gfx_fill_rect(g, 6u, 26u, 228u, 192u, C_PANEL);
+        mna_gfx_draw_rect(g, 6u, 26u, 228u, 192u, C_PINK);
+        mna_gfx_draw_text(g, 16u, 32u, "FX MINI-MIXER (5/5) 0%=OFF", C_GOLD, C_PANEL, 1u);
+
+        const char *flbl[4] = { "FLT", "SAT", "DLY", "REV" };
+        uint8_t mixes[4] = { fx->flt_mix, fx->sat_mix, fx->dly_mix, fx->rev_mix };
+        uint16_t fcol[4] = { C_CYAN, C_PINK, C_GOLD, C_PURPLE };
+
+        for (uint8_t i = 0u; i < 4u; ++i) {
+            uint16_t sx = (uint16_t)(16u + i * 53u);
+            bool active = (mixes[i] > 0u);
+            mna_gfx_draw_text(g, (uint16_t)(sx + 10u), 48u, flbl[i], active ? fcol[i] : C_MUTED, C_PANEL, 1u);
+            uint16_t bc = active ? C_ACID : C_DARK;
+            mna_gfx_fill_rect(g, (uint16_t)(sx + 5u), 60u, 36u, 11u, bc);
+            mna_gfx_draw_text(g, (uint16_t)(sx + 14u), 62u, active ? "ON" : "OFF", active ? C_BG : C_MUTED, bc, 1u);
+
+            mna_gfx_fill_rect(g, (uint16_t)(sx + 8u), 76u, 30u, 104u, C_DARK);
+            mna_gfx_draw_rect(g, (uint16_t)(sx + 8u), 76u, 30u, 104u, C_MUTED);
+            uint16_t fh = (uint16_t)(((uint32_t)mixes[i] * 98u) / 100u);
+            if (fh > 0u) {
+                mna_gfx_fill_rect(g, (uint16_t)(sx + 11u), (uint16_t)(76u + 101u - fh), 24u, fh, fcol[i]);
+            }
+            char vbuf[8];
+            snprintf(vbuf, sizeof(vbuf), "%3u%%", (unsigned)mixes[i]);
+            mna_gfx_draw_text(g, (uint16_t)(sx + 8u), 186u, vbuf, active ? C_TXT : C_MUTED, C_PANEL, 1u);
+            char kb[4];
+            snprintf(kb, sizeof(kb), "K%u", (unsigned)(i + 1u));
+            mna_gfx_draw_text(g, (uint16_t)(sx + 16u), 199u, kb, C_GOLD, C_PANEL, 1u);
+        }
+        draw_footer(g, ui, "SEL:FX 1-5  K1-4:MIX (0=OFF)");
+        return;
+    }
+
+    /* Pages 1/5..4/5 */
+    mna_gfx_fill_rect(g, 6u, 26u, 228u, 192u, C_PANEL);
+    mna_gfx_draw_rect(g, 6u, 26u, 228u, 192u, C_CYAN);
+    char wtitle[28];
+    snprintf(wtitle, sizeof(wtitle), "%s (%u/5)", k_fx_names[ui->fx_subpage], (unsigned)(ui->fx_subpage + 1u));
+    mna_gfx_draw_text(g, 16u, 32u, wtitle, C_ACID, C_PANEL, 1u);
+
+    const char *pl[4] = { "P1", "P2", "P3", "MIX" };
+    char pv[4][16];
+    uint16_t pp[4] = { 0, 0, 0, 0 };
+    uint16_t col = C_CYAN;
+    bool fx_on = false;
+
+    if (ui->fx_subpage == 0u) {
+        col = C_CYAN; fx_on = (fx->flt_mix > 0u);
+        pl[0] = "K1 CUTOFF"; pl[1] = "K2 RESON"; pl[2] = "K3 DRIVE"; pl[3] = "K4 MIX";
+        snprintf(pv[0], sizeof(pv[0]), "%s %u", fx->flt_cutoff < 50u ? "LP" : (fx->flt_cutoff > 50u ? "HP" : "BYP"), (unsigned)fx->flt_cutoff);
+        snprintf(pv[1], sizeof(pv[1]), "%u%%", (unsigned)fx->flt_res);
+        snprintf(pv[2], sizeof(pv[2]), "%u%%", (unsigned)fx->flt_tone);
+        snprintf(pv[3], sizeof(pv[3]), "%u%%", (unsigned)fx->flt_mix);
+        pp[0] = fx->flt_cutoff; pp[1] = fx->flt_res; pp[2] = fx->flt_tone; pp[3] = fx->flt_mix;
+    } else if (ui->fx_subpage == 1u) {
+        col = C_PINK; fx_on = (fx->sat_mix > 0u);
+        pl[0] = "K1 DRIVE"; pl[1] = "K2 MODE"; pl[2] = "K3 COLOR"; pl[3] = "K4 MIX";
+        snprintf(pv[0], sizeof(pv[0]), "%u%%", (unsigned)fx->sat_drive);
+        snprintf(pv[1], sizeof(pv[1]), "%s", k_sat_modes[fx->sat_mode % 3u]);
+        snprintf(pv[2], sizeof(pv[2]), "%u%%", (unsigned)fx->sat_color);
+        snprintf(pv[3], sizeof(pv[3]), "%u%%", (unsigned)fx->sat_mix);
+        pp[0] = fx->sat_drive; pp[1] = (uint16_t)((fx->sat_mode % 3u) * 50u); pp[2] = fx->sat_color; pp[3] = fx->sat_mix;
+    } else if (ui->fx_subpage == 2u) {
+        col = C_GOLD; fx_on = (fx->dly_mix > 0u);
+        pl[0] = "K1 TIME"; pl[1] = "K2 FDBK"; pl[2] = "K3 TONE"; pl[3] = "K4 MIX";
+        snprintf(pv[0], sizeof(pv[0]), "%s", k_dly_divs[fx->dly_div % 5u]);
+        snprintf(pv[1], sizeof(pv[1]), "%u%%", (unsigned)fx->dly_fb);
+        snprintf(pv[2], sizeof(pv[2]), "%u%%", (unsigned)fx->dly_tone);
+        snprintf(pv[3], sizeof(pv[3]), "%u%%", (unsigned)fx->dly_mix);
+        pp[0] = (uint16_t)((fx->dly_div % 5u) * 25u); pp[1] = fx->dly_fb; pp[2] = fx->dly_tone; pp[3] = fx->dly_mix;
+    } else {
+        col = C_PURPLE; fx_on = (fx->rev_mix > 0u);
+        pl[0] = "K1 DECAY"; pl[1] = "K2 DAMP"; pl[2] = "K3 SIZE"; pl[3] = "K4 MIX";
+        snprintf(pv[0], sizeof(pv[0]), "%u%%", (unsigned)fx->rev_decay);
+        snprintf(pv[1], sizeof(pv[1]), "%u%%", (unsigned)fx->rev_damp);
+        snprintf(pv[2], sizeof(pv[2]), "%u%%", (unsigned)fx->rev_size);
+        snprintf(pv[3], sizeof(pv[3]), "%u%%", (unsigned)fx->rev_mix);
+        pp[0] = fx->rev_decay; pp[1] = fx->rev_damp; pp[2] = fx->rev_size; pp[3] = fx->rev_mix;
+    }
+
+    for (uint8_t i = 0u; i < 4u; ++i) {
+        uint16_t ry = (uint16_t)(48u + i * 36u);
+        mna_gfx_draw_text(g, 16u, ry, pl[i], C_TXT, C_PANEL, 1u);
+        mna_gfx_draw_text(g, 150u, ry, pv[i], (i == 3u && !fx_on) ? C_MUTED : col, C_PANEL, 1u);
+        mna_gfx_fill_rect(g, 16u, (uint16_t)(ry + 11u), 208u, 15u, C_DARK);
+        mna_gfx_draw_rect(g, 16u, (uint16_t)(ry + 11u), 208u, 15u, C_MUTED);
+        uint16_t fw = (uint16_t)(((uint32_t)(pp[i] > 100u ? 100u : pp[i]) * 202u) / 100u);
+        if (fw > 0u) mna_gfx_fill_rect(g, 19u, (uint16_t)(ry + 14u), fw, 9u, (i == 3u && !fx_on) ? C_MUTED : col);
+    }
+
+    mna_gfx_draw_text(g, 16u, 198u, fx_on ? "STATUS: ACTIVE" : "STATUS: AUTO-BYPASS (0%)",
+                      fx_on ? C_ACID : C_MUTED, C_PANEL, 1u);
+    draw_footer(g, ui, "SELECT:FX 1-5  HOME:MIXER");
+}
+
+static void draw_step_cell(mna_gfx_t *g, const mna_engine_t *eng, uint8_t trk,
+                           uint8_t page, uint8_t slot, uint8_t play_step, uint8_t sel_step)
+{
+    uint8_t stp = (uint8_t)(page * 16u + slot);
+    uint8_t len = eng->project.tracks[trk].length;
+    uint16_t col = (uint16_t)(slot & 7u);
+    uint16_t row = (uint16_t)(slot >> 3);
+    uint16_t x = (uint16_t)(8u + col * 28u);
+    uint16_t y = (uint16_t)(60u + row * 34u);
+
+    const mna_scene_t *sc = &eng->project.scenes[eng->project.active_scene % MNA_NUM_SCENES];
+    bool active = false, accent = false, slide = false;
+    if (trk == MNA_TRK_DRUMS) {
+        active = (sc->drums[stp].mask != 0u);
+        accent = (sc->drums[stp].accent_mask != 0u);
+        slide  = (sc->drums[stp].mask & MNA_DRUM_BIT_CLAP) != 0u;
+    } else {
+        const mna_mel_step_t *ms = (trk == MNA_TRK_ACID_A) ? &sc->acid_a[stp]
+                                 : ((trk == MNA_TRK_ACID_B) ? &sc->acid_b[stp] : &sc->rave_hi[stp]);
+        active = ((ms->flags & MNA_STEP_GATE) != 0u) && (ms->note > 0u);
+        slide  = (ms->flags & MNA_STEP_SLIDE) != 0u;
+        accent = (ms->flags & MNA_STEP_ACCENT) != 0u;
+    }
+
+    bool in_loop = (stp < len);
+    bool is_play = (stp == play_step);
+    bool is_sel  = (stp == sel_step);
+    uint16_t bg = in_loop ? (active ? (accent ? C_PINK : k_trk_col[trk]) : C_DARK) : 0x0801u;
+    mna_gfx_fill_rect(g, x, y, 25u, 30u, bg);
+    mna_gfx_draw_rect(g, x, y, 25u, 30u, is_play ? C_GOLD : (is_sel ? C_TXT : (in_loop ? C_MUTED : C_SCAN)));
+    if (slide && active) mna_gfx_fill_rect(g, (uint16_t)(x + 4u), (uint16_t)(y + 23u), 17u, 3u, C_CYAN);
+    if (is_play) mna_gfx_fill_rect(g, (uint16_t)(x + 4u), (uint16_t)(y + 3u), 17u, 3u, C_TXT);
+}
+
+static void render_track_page(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    uint8_t trk = ui->selected_track % MNA_NUM_TRACKS;
+    const mna_track_cfg_t *tc = &eng->project.tracks[trk];
+    char tag[10];
+    snprintf(tag, sizeof(tag), "P%u/%u", (unsigned)(ui->step_page + 1u), (unsigned)((tc->length + 15u) / 16u));
+    draw_top_bar(g, eng, "TRACK LAB", tag);
+
+    for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        uint16_t px = (uint16_t)(8u + t * 57u);
+        bool sel = (t == trk);
+        uint16_t bg = sel ? k_trk_col[t] : (eng->project.tracks[t].mute ? C_DARK : C_PANEL);
+        mna_gfx_fill_rect(g, px, 25u, 53u, 15u, bg);
+        mna_gfx_draw_rect(g, px, 25u, 53u, 15u, sel ? C_TXT : C_MUTED);
+        mna_gfx_draw_text(g, (uint16_t)(px + 5u), 29u, mna_track_name(t), sel ? C_BG : C_TXT, bg, 1u);
+    }
+
+    char hdr[36];
+    snprintf(hdr, sizeof(hdr), "%s  LEN:%u", mna_preset_name(trk, tc->preset), (unsigned)tc->length);
+    mna_gfx_draw_text(g, 8u, 45u, hdr, k_trk_col[trk], C_BG, 1u);
+
+    uint8_t ps = current_play_step(eng, trk);
+    for (uint8_t s = 0u; s < 16u; ++s) {
+        draw_step_cell(g, eng, trk, ui->step_page, s, ps, ui->selected_step);
+    }
+
+    mna_gfx_fill_rect(g, 8u, 132u, 224u, 85u, C_PANEL);
+    mna_gfx_draw_rect(g, 8u, 132u, 224u, 85u, k_trk_col[trk]);
+    for (uint8_t k = 0u; k < 4u; ++k) {
+        uint16_t ry = (uint16_t)(138u + k * 19u);
+        char ml[10];
+        snprintf(ml, sizeof(ml), "K%u %s", (unsigned)(k + 1u), mna_param_label(trk, k));
+        mna_gfx_draw_text(g, 14u, (uint16_t)(ry + 2u), ml, C_TXT, C_PANEL, 1u);
+        mna_gfx_fill_rect(g, 66u, ry, 80u, 13u, C_DARK);
+        mna_gfx_draw_rect(g, 66u, ry, 80u, 13u, C_MUTED);
+        uint16_t fw = (uint16_t)(((uint32_t)tc->p[k] * 74u) / 100u);
+        if (fw > 0u) mna_gfx_fill_rect(g, 69u, (uint16_t)(ry + 3u), fw, 7u, k_trk_col[trk]);
+        char vb[6];
+        snprintf(vb, sizeof(vb), "%3u", (unsigned)tc->p[k]);
+        mna_gfx_draw_text(g, 150u, (uint16_t)(ry + 2u), vb, C_GOLD, C_PANEL, 1u);
+    }
+    draw_blob_pod(g, 178u, 155u, ui, eng);
+
+    draw_footer(g, ui, "2-5:VARY  8-11:MORPH  PRE:SND");
+}
+
+static void render_about_page(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    draw_top_bar(g, eng, "ABOUT V2", "FM1");
+    mna_gfx_draw_text(g, 24u, 28u, "MOONACID V" MNA_VERSION_STRING, C_ACID, C_BG, 2u);
+    mna_gfx_draw_text(g, 42u, 48u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
+    mna_gfx_draw_qr(g, 54u, 62u, 4u, MNA_ABOUT_PROJECT_URL);
+    mna_gfx_draw_text(g, 34u, 204u, "AUDIOTECH.PROJETOPRIMATA.COM", C_TXT, C_BG, 1u);
+    draw_footer(g, ui, "HOME:MIXER  FX:GLOBAL  REC:CHOP");
+}
+
+static void render_screensaver(mna_gfx_t *g, const mna_ui_t *ui, const mna_engine_t *eng)
+{
+    draw_space_bg(g);
+    draw_brackets(g, 4u, 4u, MNA_UI_W - 8u, MNA_UI_H - 8u, 14u, C_CYAN);
+    char hud[32];
+    snprintf(hud, sizeof(hud), "MOONACID %u BPM %s %s",
+             (unsigned)eng->project.bpm, mna_note_name_pc(eng->harmony.root_pc), mna_scale_short(eng->harmony.scale));
+    mna_gfx_draw_text(g, 14u, 10u, hud, C_ACID, C_BG, 1u);
+
+    const uint16_t vx = 12u, vy = 28u, vw = 216u, vh = 124u;
     mna_gfx_fill_rect(g, vx, vy, vw, vh, C_PANEL);
     mna_gfx_draw_rect(g, vx, vy, vw, vh, C_CYAN);
-    mna_gfx_fill_rect(g, vx + 1u, vy + vh / 2u, vw - 2u, 1u, C_SCAN);
+    mna_gfx_fill_rect(g, (uint16_t)(vx + 1u), (uint16_t)(vy + vh / 2u), (uint16_t)(vw - 2u), 1u, C_SCAN);
 
-    /* Parallax drifting pixel stars inside viewport */
-    for (int st = 0; st < 8; ++st) {
-        uint16_t sx = (uint16_t)(vx + 4u + (((uint32_t)st * 37u + ui->anim_frame * (uint32_t)(1 + (st & 1))) % (vw - 8u)));
-        uint16_t sy = (uint16_t)(vy + 6u + ((uint32_t)st * 15u) % (vh - 12u));
-        mna_gfx_fill_rect(g, sx, sy, 2u, 2u, (st & 1) ? C_PURPLE : C_CYAN);
+    int prev_y = (int)(vy + vh / 2u);
+    for (uint16_t i = 0u; i < 64u; ++i) {
+        float s = eng->mixer.scope[(eng->mixer.scope_w + i) & 63u];
+        int ny = (int)(vy + vh / 2u) - (int)(s * 48.0f);
+        if (ny < (int)vy + 4) ny = (int)vy + 4;
+        if (ny > (int)(vy + vh) - 4) ny = (int)(vy + vh) - 4;
+        int x0 = (int)(vx + 8u + i * 3u);
+        uint16_t col = (s > 0.55f || s < -0.55f) ? C_PINK : C_ACID;
+        mna_gfx_draw_line(g, x0, prev_y, x0 + 3, ny, col);
+        prev_y = ny;
     }
 
-    uint32_t start = eng->scope_pos;
-    uint16_t prev_y = vy + vh / 2u;
-    for (uint16_t x = 0u; x < vw - 4u; ++x) {
-        uint32_t idx = (start + (x * MNA_SCOPE_LEN) / (vw - 4u)) & (MNA_SCOPE_LEN - 1u);
-        float s = eng->scope_buf[idx];
-        if (s > 1.0f) s = 1.0f;
-        if (s < -1.0f) s = -1.0f;
-        int iy = (int)(vy + vh / 2u) - (int)(s * (float)(vh / 2u - 6u));
-        uint16_t py = (uint16_t)iy;
+    draw_acid_blob(g, 192u, 60u, ui->anim_frame,
+                   eng->mixer.peak[MNA_TRK_DRUMS], eng->mixer.peak[MNA_TRK_ACID_A],
+                   eng->project.tracks[MNA_TRK_ACID_A].p[0], eng->project.tracks[MNA_TRK_ACID_A].p[1],
+                   eng->seq.last_acid_accent, eng->seq.last_acid_slide,
+                   (ui->chop_key_mask != 0u), eng->seq.playing);
 
-        uint16_t col = (fabsf(s) > 0.70f) ? C_MAGENTA : C_ACID;
-        if (py + 2u < vy + vh - 2u) {
-            mna_gfx_fill_rect(g, (uint16_t)(vx + 2u + x), (uint16_t)(py + 2u), 1u, 1u, C_CYAN);
-        }
-        uint16_t y0 = (py < prev_y) ? py : prev_y;
-        uint16_t y1 = (py > prev_y) ? py : prev_y;
-        uint16_t seg_h = (uint16_t)(y1 - y0 + 2u);
-        if (y0 + seg_h >= vy + vh) seg_h = (uint16_t)(vy + vh - y0 - 1u);
-        mna_gfx_fill_rect(g, (uint16_t)(vx + 2u + x), y0, 1u, seg_h, col);
-        prev_y = py;
-    }
-
-    /* Dancing Acid Blob mascot riding the wave! */
-    draw_acid_blob_sprite(g, 194u, 62u, ui->anim_frame, eng->mixer.peak[1], eng->mixer.peak[6],
-                          eng->project.acid_params[0].cutoff_hz, eng->project.acid_params[0].resonance,
-                          eng->mixer.peak[6] > 0.45f, false, eng->seq.playing);
-
-    /* 8-channel VFD level bars below scope */
-    const uint16_t by = 162u;
-    mna_gfx_fill_rect(g, 12u, by, 216u, 52u, C_BG);
-    for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
-        uint16_t bx = (uint16_t)(16u + ch * 26u);
-        float pk = eng->mixer.peak[ch];
-        if (pk > 1.0f) pk = 1.0f;
-        int segs = (int)(pk * 8.0f + 0.2f);
+    /* 4-Track VFD Level Bars */
+    for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+        uint16_t bx = (uint16_t)(22u + t * 52u);
+        int segs = (int)(mna_clampf(eng->mixer.peak[t], 0.0f, 1.0f) * 8.0f + 0.2f);
         if (segs > 8) segs = 8;
         for (int s = 0; s < 8; ++s) {
-            uint16_t sy = (uint16_t)(by + 40u - s * 5u);
-            uint16_t scol = (s >= 6) ? C_MAGENTA : ((s >= 4) ? C_AMBER : ((ch >= 6) ? C_ACID : C_CYAN));
-            mna_gfx_fill_rect(g, bx, sy, 18u, 3u, (s < segs) ? scol : C_DARKPAD);
+            uint16_t sy = (uint16_t)(204u - s * 6u);
+            uint16_t scol = (s >= 6) ? C_PINK : ((s >= 4) ? C_GOLD : k_trk_col[t]);
+            mna_gfx_fill_rect(g, bx, sy, 36u, 4u, (s < segs) ? scol : C_DARK);
         }
+        mna_gfx_draw_text(g, (uint16_t)(bx + 8u), 212u, mna_track_short(t), k_trk_col[t], C_BG, 1u);
     }
-}
-
-static void draw_orbital_moon_bg(mna_gfx_t *g)
-{
-    /* Deep space background + multi-layer pixel stars */
-    mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, MNA_UI_H, C_BG);
-    static const uint16_t splash_stars[20][3] = {
-        {14, 18, C_CYAN}, {38, 42, C_TXT}, {64, 22, C_PURPLE}, {92, 16, C_TXT},
-        {148, 20, C_CYAN}, {182, 34, C_TXT}, {218, 24, C_MAGENTA}, {226, 66, C_CYAN},
-        {22, 88, C_PURPLE}, {44, 128, C_TXT}, {204, 108, C_TXT}, {224, 146, C_PURPLE},
-        {16, 178, C_CYAN}, {58, 198, C_TXT}, {112, 222, C_PURPLE}, {168, 194, C_CYAN},
-        {212, 214, C_TXT}, {84, 164, C_MAGENTA}, {194, 172, C_AMBER}, {32, 220, C_TXT}
-    };
-    for (int i = 0; i < 20; ++i) {
-        mna_gfx_fill_rect(g, splash_stars[i][0], splash_stars[i][1], 1u, 1u, splash_stars[i][2]);
-    }
-
-    /* Pixel-art Acid Moon + tilted orbital ring centered at (120, 96) */
-    const int cx = 120, cy = 96, rad = 40;
-    for (int dy = -rad; dy <= rad; ++dy) {
-        for (int dx = -rad; dx <= rad; ++dx) {
-            int d2 = dx * dx + dy * dy;
-            if (d2 <= rad * rad) {
-                /* Crescent/celestial shading from top-left */
-                int shade = dx + dy;
-                uint16_t col;
-                if (shade < -18)      col = 0x24AAu; /* bright cyan-teal highlight */
-                else if (shade < 10)  col = 0x1A68u; /* deep orbital teal-purple */
-                else if (shade < 28)  col = 0x208Au; /* dark violet shadow */
-                else                  col = 0x1044u; /* night side */
-                /* Subtle pixel craters */
-                int c1 = (dx + 14) * (dx + 14) + (dy + 10) * (dy + 10);
-                int c2 = (dx - 12) * (dx - 12) + (dy - 14) * (dy - 14);
-                int c3 = (dx + 4)  * (dx + 4)  + (dy - 18) * (dy - 18);
-                if (c1 < 36 || c2 < 25 || c3 < 16) {
-                    col = (shade < 0) ? 0x1866u : 0x0822u;
-                }
-                mna_gfx_fill_rect(g, (uint16_t)(cx + dx), (uint16_t)(cy + dy), 1u, 1u, col);
-            }
-        }
-    }
-
-    /* Tilted orbital ring passing in front of the lower half and behind the upper */
-    for (int a = -72; a <= 72; ++a) {
-        float t = (float)a / 72.0f;
-        int rx = cx + a;
-        int ry_front = cy + (int)(14.0f * sqrtf(1.0f - t * t * 0.85f)) + (a / 5);
-        int ry_back  = cy - (int)(14.0f * sqrtf(1.0f - t * t * 0.85f)) + (a / 5);
-
-        /* Back arc only outside moon radius */
-        int dx_b = rx - cx, dy_b = ry_back - cy;
-        if (dx_b * dx_b + dy_b * dy_b > rad * rad && ry_back >= 0 && ry_back < (int)MNA_UI_H) {
-            mna_gfx_fill_rect(g, (uint16_t)rx, (uint16_t)ry_back, 1u, 2u, C_PURPLE);
-        }
-        /* Front arc */
-        if (rx >= 0 && rx < (int)MNA_UI_W && ry_front >= 0 && ry_front < (int)MNA_UI_H) {
-            uint16_t rcol = (a & 3) ? C_CYAN : C_MAGENTA;
-            mna_gfx_fill_rect(g, (uint16_t)rx, (uint16_t)ry_front, 1u, 2u, rcol);
-        }
-    }
-}
-
-static void draw_footer_hint(mna_gfx_t *g, const char *hint)
-{
-    mna_gfx_fill_rect(g, 0u, 220u, MNA_UI_W, 16u, C_HDR);
-    mna_gfx_fill_rect(g, 0u, 219u, MNA_UI_W, 1u, C_SCAN);
-    size_t len = strlen(hint);
-    uint16_t tw = (uint16_t)(len * 6u);
-    uint16_t x = (tw < MNA_UI_W) ? (uint16_t)((MNA_UI_W - tw) / 2u) : 2u;
-    mna_gfx_draw_text(g, x, 224u, hint, C_CYAN, C_HDR, 1u);
-}
-
-static void draw_hold_bar(mna_gfx_t *g, const mna_ui_t *ui)
-{
-    if (!ui->hold_active || ui->hold_fired || ui->hold_ms == 0u) return;
-    uint32_t w = (ui->hold_ms * MNA_UI_W) / MNA_UI_HOLD_MS;
-    if (w > MNA_UI_W) w = MNA_UI_W;
-    uint16_t col = C_CYAN;
-    if (ui->hold_btn == 33u)      col = C_MAGENTA; /* REC: clear track */
-    else if (ui->hold_btn == 31u) col = C_ACID;    /* SEQ: random track */
-    else if (ui->hold_btn == 30u) col = C_CYAN;    /* ARP: variation */
-    mna_gfx_fill_rect(g, 0u, 236u, MNA_UI_W, 4u, C_DARKPAD);
-    if (w > 0u) {
-        mna_gfx_fill_rect(g, 0u, 236u, (uint16_t)w, 4u, col);
-    }
-}
-
-static void draw_toast_overlay(mna_gfx_t *g, const mna_ui_t *ui)
-{
-    if (ui->toast_ms == 0u || ui->toast_msg[0] == '\0') return;
-    const uint16_t bx = 14u, by = 104u, bw = 212u, bh = 30u;
-    mna_gfx_fill_rect(g, bx, by, bw, bh, C_BG);
-    mna_gfx_draw_rect(g, bx, by, bw, bh, C_ACID);
-    mna_gfx_draw_rect(g, (uint16_t)(bx + 2u), (uint16_t)(by + 2u),
-                      (uint16_t)(bw - 4u), (uint16_t)(bh - 4u), C_CYAN);
-    size_t len = strlen(ui->toast_msg);
-    uint16_t tw = (uint16_t)(len * 6u);
-    uint16_t tx = (tw < bw - 8u) ? (uint16_t)(bx + (bw - tw) / 2u) : (uint16_t)(bx + 4u);
-    mna_gfx_draw_text(g, tx, (uint16_t)(by + 12u), ui->toast_msg, C_TXT, C_BG, 1u);
-}
-
-static uint8_t current_play_step(const mna_engine_t *eng, uint8_t trk_idx)
-{
-    if (!eng || !eng->seq.playing) return 255u;
-    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-    const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx % MNA_NUM_TRACKS];
-    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-    return (uint8_t)((eng->seq.step_idx[trk_idx % MNA_NUM_TRACKS] + len - 1u) % len);
-}
-
-static void draw_step_cell(mna_gfx_t *g, const mna_track_t *trk, uint8_t step_page,
-                           uint16_t cell_i, uint8_t selected_step, uint8_t play_step)
-{
-    uint16_t gx = (uint16_t)(10u + (cell_i % 8u) * 28u);
-    uint16_t gy = (uint16_t)(60u + (cell_i / 8u) * 39u);
-    uint8_t step_idx = (uint8_t)(step_page * 16u + cell_i);
-    uint8_t len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-    bool in_len = (step_idx < len);
-    bool is_play = (play_step < MNA_MAX_STEPS && step_idx == play_step);
-    const mna_step_t *st = &trk->steps[step_idx];
-
-    /* Clear outer selection ring area */
-    mna_gfx_fill_rect(g, (uint16_t)(gx - 1u), (uint16_t)(gy - 1u), 26u, 35u, C_BG);
-
-    uint16_t fill = !in_len ? C_BG : (is_play ? 0x2948u : C_PANEL);
-    uint16_t border = !in_len ? C_SCAN
-                    : (is_play ? C_AMBER
-                    : (st->active ? (st->accent ? C_MAGENTA : C_ACID) : C_MUTED));
-    mna_gfx_fill_rect(g, gx, gy, 24u, 33u, fill);
-    mna_gfx_draw_rect(g, gx, gy, 24u, 33u, border);
-    if (st->active && in_len) {
-        uint16_t acol = st->accent ? C_MAGENTA : C_ACID;
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 4u), 18u, 10u, acol);
-    } else if (in_len && (cell_i & 3u) == 0u) {
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 8u), (uint16_t)(gy + 15u), 8u, 2u, C_SCAN);
-    }
-    if (is_play) {
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 16u), 18u, 5u, C_AMBER);
-    }
-    if (st->slide && in_len) {
-        mna_gfx_fill_rect(g, (uint16_t)(gx + 3u), (uint16_t)(gy + 25u), 18u, 4u, C_CYAN);
-    }
-    if (selected_step == step_idx) {
-        mna_gfx_draw_rect(g, (uint16_t)(gx - 1u), (uint16_t)(gy - 1u), 26u, 35u, C_TXT);
-    }
-}
-
-static uint8_t mixer_peak_to_px(float pk)
-{
-    if (!(pk > 0.0f)) return 0u;
-    if (pk > 1.0f) pk = 1.0f;
-    uint32_t px = (uint32_t)(pk * 118.0f + 0.5f);
-    if (px > 118u) px = 118u;
-    return (uint8_t)px;
-}
-
-static void draw_mixer_meter(mna_gfx_t *g, int ch, uint8_t mpx)
-{
-    uint16_t y = (uint16_t)(27u + ch * 22u);
-    const uint16_t mx = 65u, my = (uint16_t)(y + 13u), mw = 118u, mh = 4u;
-    mna_gfx_fill_rect(g, mx, my, mw, mh, C_DARKPAD);
-    if (mpx > 0u) {
-        uint16_t col = (mpx >= 100u) ? C_MAGENTA : ((mpx >= 76u) ? C_AMBER : ((ch >= 6) ? C_ACID : C_CYAN));
-        mna_gfx_fill_rect(g, mx, my, (uint16_t)mpx, mh, col);
-    }
-}
-
-static float voice_hz_to_norm(float hz)
-{
-    if (hz < 40.0f) hz = 40.0f;
-    if (hz > 12000.0f) hz = 12000.0f;
-    float n = logf(hz / 40.0f) / logf(300.0f);
-    if (n < 0.0f) n = 0.0f;
-    if (n > 1.0f) n = 1.0f;
-    return 0.04f + 0.90f * n;
-}
-
-static uint8_t voice_pack_flags(const mna_ui_t *ui, const mna_engine_t *eng, int ai)
-{
-    uint8_t f = (uint8_t)(ai & 1);
-    if (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE) f |= 2u;
-    if (eng->project.acid_params[ai].filter_18db) f |= 4u;
-    if (ui->voice_subpage) f |= 8u;
-    return f;
-}
-
-static bool voice_params_changed(const mna_ui_t *ui, const mna_engine_t *eng)
-{
-    if (ui->selected_track < 4u) return false;
-    int ai = (int)ui->selected_track - 4;
-    const mna_acid_params_t *ap = &eng->project.acid_params[ai];
-    return (ap->cutoff_hz != ui->last_voice_cut_hz) ||
-           (ap->resonance != ui->last_voice_res) ||
-           (ap->env_mod != ui->last_voice_env) ||
-           (ap->decay_ms != ui->last_voice_decay_ms) ||
-           (ap->accent_amt != ui->last_voice_acc) ||
-           (ap->overdrive != ui->last_voice_od) ||
-           (eng->project.dj_filter != ui->last_voice_dj) ||
-           (voice_pack_flags(ui, eng, ai) != ui->last_voice_flags);
 }
 
 void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
 {
     if (!ui || !eng || !ui->gfx.fb) return;
+    mna_gfx_t *g = &ui->gfx;
 
     if (ui->page == MNA_PAGE_SCREENSAVER) {
-        render_screensaver(ui, eng);
+        if (ui->needs_full_redraw || ui->anim_dirty) {
+            render_screensaver(g, ui, eng);
+            ui->needs_full_redraw = false;
+            ui->anim_dirty = false;
+        }
         return;
     }
 
-    mna_gfx_t *g = &ui->gfx;
-
-    /* Partial dirty-rect fast path when no full redraw is pending */
+    /* Fast dirty-rect partial update path (keeps SPI LCD overhead tiny on FM-1!) */
     if (!ui->needs_full_redraw) {
-        if (ui->page != MNA_PAGE_SPLASH && eng->seq.playing != ui->last_playing) {
+        if (ui->hold_overlay_visible && ui->anim_dirty) {
+            draw_hold_ring_modal(g, ui);
+            ui->anim_dirty = false;
+            return;
+        }
+        if (eng->seq.playing != ui->last_playing || (eng->project.auto_mode != 0u) != ui->last_auto_mode) {
+            ui->last_playing   = eng->seq.playing;
+            ui->last_auto_mode = (eng->project.auto_mode != 0u);
             ui->needs_full_redraw = true;
-        } else if (ui->page == MNA_PAGE_VOICE && voice_params_changed(ui, eng)) {
-            ui->needs_full_redraw = true;
-        } else {
-            if (ui->hold_bar_dirty) {
-                draw_hold_bar(g, ui);
-                ui->hold_bar_dirty = false;
+        }
+        if (!ui->needs_full_redraw) {
+            if (ui->page == MNA_PAGE_SPLASH && ui->anim_dirty) {
+                mna_gfx_fill_rect(g, 88u, 22u, 64u, 46u, C_BG);
+                draw_acid_blob(g, 120u, 48u, ui->anim_frame, 0.35f, 0.25f, 65u, 60u,
+                               ((ui->anim_frame >> 4) & 3u) == 0u, false, false, true);
                 ui->anim_dirty = false;
-                return;
-            }
-            if (ui->toast_ms == 0u) {
-                if (ui->page == MNA_PAGE_SPLASH && ui->anim_dirty) {
-                    /* Cute animated Acid Blob floating & blinking on the splash! */
-                    mna_gfx_fill_rect(g, 88u, 22u, 64u, 46u, C_BG);
-                    draw_acid_blob_sprite(g, 120u, 48u, ui->anim_frame, 0.0f, 0.0f,
-                                          1200.0f, 0.45f, ((ui->anim_frame >> 4) & 3u) == 0u, false, true);
-                    uint16_t pbg = ((ui->anim_frame >> 3) & 1u) ? C_MAGENTA : C_PURPLE;
-                    mna_gfx_fill_rect(g, 36u, 158u, 168u, 18u, pbg);
-                    mna_gfx_draw_text(g, 44u, 164u, "PRESS ANY KEY TO START", C_TXT, pbg, 1u);
-                    ui->anim_dirty = false;
-                } else if (ui->page == MNA_PAGE_STEPS) {
-                    uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-                    uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-                    uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-                    const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-                    uint8_t cur_play = current_play_step(eng, trk_idx);
-                    if (cur_play != ui->last_play_step) {
-                        uint8_t old_play = ui->last_play_step;
-                        uint8_t base = (uint8_t)(ui->step_page * 16u);
-                        if (old_play >= base && old_play < (uint8_t)(base + 16u)) {
-                            draw_step_cell(g, trk, ui->step_page, (uint16_t)(old_play - base), ui->selected_step, cur_play);
-                        }
-                        if (cur_play >= base && cur_play < (uint8_t)(base + 16u)) {
-                            draw_step_cell(g, trk, ui->step_page, (uint16_t)(cur_play - base), ui->selected_step, cur_play);
-                        }
-                        ui->last_play_step = cur_play;
+            } else if (ui->page == MNA_PAGE_MIXER && ui->anim_dirty) {
+                for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
+                    uint8_t px = (uint8_t)(mna_clampf(eng->mixer.peak[t], 0.0f, 1.0f) * 76.0f);
+                    if (px != ui->last_vu_px[t]) {
+                        draw_mixer_vu_bar(g, t, px);
+                        ui->last_vu_px[t] = px;
                     }
-                    if (ui->anim_dirty) {
-                        draw_steps_live_widgets(g, ui, eng);
-                        ui->anim_dirty = false;
+                }
+                draw_blob_pod(g, 11u, 179u, ui, eng);
+                ui->anim_dirty = false;
+            } else if (ui->page == MNA_PAGE_TRACK) {
+                uint8_t trk = ui->selected_track % MNA_NUM_TRACKS;
+                uint8_t ps = current_play_step(eng, trk);
+                if (ps != ui->last_play_step) {
+                    uint8_t base = (uint8_t)(ui->step_page * 16u);
+                    if (ui->last_play_step >= base && ui->last_play_step < base + 16u) {
+                        draw_step_cell(g, eng, trk, ui->step_page, (uint8_t)(ui->last_play_step - base), ps, ui->selected_step);
                     }
-                } else if (ui->page == MNA_PAGE_MIXER) {
-                    for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
-                        uint8_t mpx = mixer_peak_to_px(eng->mixer.peak[ch]);
-                        if (mpx != ui->last_meter_px[ch]) {
-                            draw_mixer_meter(g, ch, mpx);
-                            ui->last_meter_px[ch] = mpx;
-                        }
+                    if (ps >= base && ps < base + 16u) {
+                        draw_step_cell(g, eng, trk, ui->step_page, (uint8_t)(ps - base), ps, ui->selected_step);
                     }
-                    ui->anim_dirty = false;
-                } else {
+                    ui->last_play_step = ps;
+                }
+                if (ui->anim_dirty) {
+                    draw_blob_pod(g, 178u, 155u, ui, eng);
                     ui->anim_dirty = false;
                 }
             }
@@ -1643,19 +1259,19 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
         }
     }
 
+    /* Full screen redraw */
     if (ui->page == MNA_PAGE_SPLASH) {
         draw_orbital_moon_bg(g);
         draw_brackets(g, 6u, 6u, MNA_UI_W - 12u, MNA_UI_H - 12u, 16u, C_CYAN);
-        /* Floating cute Acid Blob mascot above the title! */
-        draw_acid_blob_sprite(g, 120u, 48u, ui->anim_frame, 0.0f, 0.0f, 1200.0f, 0.50f, false, false, true);
-        /* Crisp dark title ribbon over the moon */
-        mna_gfx_fill_rect(g, 24u, 80u, 192u, 42u, C_BG);
-        mna_gfx_draw_rect(g, 24u, 80u, 192u, 42u, C_MAGENTA);
-        mna_gfx_draw_text(g, 48u, 87u, "MOONACID", C_ACID, C_BG, 3u);
-        mna_gfx_draw_text(g, 46u, 130u, "ORBITAL ACID OS V1.0", C_CYAN, C_BG, 1u);
-        mna_gfx_fill_rect(g, 36u, 158u, 168u, 18u, C_MAGENTA);
-        mna_gfx_draw_text(g, 44u, 164u, "PRESS ANY KEY TO START", C_TXT, C_MAGENTA, 1u);
-        mna_gfx_draw_text(g, 45u, 214u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
+        draw_acid_blob(g, 120u, 48u, ui->anim_frame, 0.35f, 0.25f, 65u, 60u, false, false, false, true);
+        mna_gfx_fill_rect(g, 24u, 78u, 192u, 42u, C_BG);
+        mna_gfx_draw_rect(g, 24u, 78u, 192u, 42u, C_PINK);
+        mna_gfx_draw_text(g, 48u, 85u, "MOONACID", C_ACID, C_BG, 3u);
+        mna_gfx_draw_text(g, 34u, 128u, "ORBITAL ACID + CHOP V2.0", C_CYAN, C_BG, 1u);
+        mna_gfx_draw_text(g, 30u, 142u, "DRUM + ACID A + B + RAVE", C_PINK, C_BG, 1u);
+        mna_gfx_fill_rect(g, 36u, 162u, 168u, 20u, C_PINK);
+        mna_gfx_draw_text(g, 44u, 169u, "PRESS ANY KEY TO START", C_TXT, C_PINK, 1u);
+        mna_gfx_draw_text(g, 44u, 212u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
         ui->needs_full_redraw = false;
         ui->anim_dirty = false;
         ui->last_playing = eng->seq.playing;
@@ -1663,539 +1279,53 @@ void mna_ui_render(mna_ui_t *ui, const mna_engine_t *eng)
     }
 
     draw_space_bg(g);
-
-    /* Consistent Cyber-Space Header bar: Page | Bank/Pat | REC | PLAY/STOP BPM */
-    mna_gfx_fill_rect(g, 0u, 0u, MNA_UI_W, 24u, C_HDR);
-    mna_gfx_fill_rect(g, 0u, 23u, MNA_UI_W, 2u, C_CYAN);
-    mna_gfx_draw_text(g, 6u, 8u, k_page_names[ui->page], C_CYAN, C_HDR, 1u);
-    {
-        char bp_buf[12];
-        snprintf(bp_buf, sizeof(bp_buf), "B%d:P%d",
-                 (int)(eng->project.active_bank % MNA_MAX_BANKS) + 1,
-                 (int)(eng->project.active_pattern % MNA_PATTERNS_PER_BANK) + 1);
-        mna_gfx_draw_text(g, 50u, 8u, bp_buf, C_AMBER, C_HDR, 1u);
-    }
-    if (eng->seq.motion_rec) {
-        mna_gfx_fill_rect(g, 88u, 5u, 24u, 14u, C_MAGENTA);
-        mna_gfx_draw_text(g, 91u, 8u, "REC", C_TXT, C_MAGENTA, 1u);
-    }
-    {
-        char hdr_r[24];
-        snprintf(hdr_r, sizeof(hdr_r), "%s BPM:%d", eng->seq.playing ? "PLAY" : "STOP", (int)eng->project.bpm);
-        uint16_t badge_bg = eng->seq.playing ? C_ACID : C_MAGENTA;
-        uint16_t badge_fg = eng->seq.playing ? C_BG : C_TXT;
-        mna_gfx_fill_rect(g, 120u, 4u, 116u, 16u, badge_bg);
-        mna_gfx_draw_text(g, 126u, 8u, hdr_r, badge_fg, badge_bg, 1u);
-    }
-    ui->last_playing = eng->seq.playing;
-
-    if (ui->page == MNA_PAGE_STEPS) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        uint8_t trk_idx = ui->selected_track % MNA_NUM_TRACKS;
-        const mna_track_t *trk = &eng->project.banks[b][p].tracks[trk_idx];
-        uint8_t trk_len = (trk->length >= 1u && trk->length <= MNA_MAX_STEPS) ? trk->length : 16u;
-
-        /* 6-Track Quick Strip (OP1..OP6 -> KK RD CP HH A1 A2) */
-        for (uint8_t ti = 0u; ti < MNA_NUM_TRACKS; ++ti) {
-            uint16_t tx = (uint16_t)(8u + (uint16_t)ti * 38u);
-            bool sel = (ti == trk_idx);
-            int ch = mna_track_to_channel((int)ti);
-            bool muted = (ch >= 0) && eng->project.mixer_strips[ch].mute;
-            uint16_t accent_c = (ti >= 4u) ? (ti == 4u ? C_ACID : C_MAGENTA) : C_CYAN;
-            uint16_t bg = muted ? C_DARKPAD : (sel ? accent_c : C_PANEL);
-            uint16_t brd = ui->page_mute_held ? C_MAGENTA : (muted ? C_MAGENTA : (sel ? C_TXT : C_MUTED));
-            uint16_t fg = muted ? C_MAGENTA : (sel ? C_BG : C_TXT);
-            mna_gfx_fill_rect(g, tx, 27u, 34u, 16u, bg);
-            mna_gfx_draw_rect(g, tx, 27u, 34u, 16u, brd);
-            mna_gfx_draw_text(g, (uint16_t)(tx + 11u), 31u, k_trk_short[ti], fg, bg, 1u);
-            if (muted) {
-                mna_gfx_fill_rect(g, (uint16_t)(tx + 28u), 29u, 4u, 4u, C_MAGENTA);
-            }
-        }
-
-        /* Compact Track + Wave/Style + Loop Length Banner */
-        if (ui->page_mute_held) {
-            mna_gfx_draw_text(g, 8u, 47u, "MUTE SHIFT: PRESS OP1..OP6", C_MAGENTA, C_BG, 1u);
-        } else {
-            char tbuf[28];
-            const char *tag = "808";
-            if (trk_idx >= 4u) {
-                int ai = (int)trk_idx - 4;
-                tag = (eng->project.acid_params[ai].waveform == MNA_ACID_WAVE_SQUARE) ? "SQR" : "SAW";
-            } else {
-                bool is909 = (trk_idx == 0u && eng->project.kick_params.style == MNA_STYLE_909)
-                          || (trk_idx == 1u && eng->project.ride_params.style == MNA_STYLE_909)
-                          || (trk_idx == 2u && eng->project.clap_params.style == MNA_STYLE_909)
-                          || (trk_idx == 3u && eng->project.hihats_params.style == MNA_STYLE_909);
-                tag = is909 ? "909" : "808";
-            }
-            snprintf(tbuf, sizeof(tbuf), "%s [%s] %s",
-                     k_trk_title[trk_idx], tag, ui->key_note_mode ? "LIVE" : "X0X");
-            mna_gfx_draw_text(g, 10u, 47u, tbuf, (trk_idx >= 4u) ? C_ACID : C_CYAN, C_BG, 1u);
-        }
-        {
-            char lbuf[16];
-            if (trk_len > 16u) snprintf(lbuf, sizeof(lbuf), "L:%2u P%u", (unsigned)trk_len, (unsigned)(ui->step_page + 1u));
-            else               snprintf(lbuf, sizeof(lbuf), "LEN:%2u", (unsigned)trk_len);
-            mna_gfx_draw_text(g, 188u, 47u, lbuf, C_AMBER, C_BG, 1u);
-        }
-
-        uint8_t cur_play = current_play_step(eng, trk_idx);
-        for (uint16_t i = 0u; i < 16u; ++i) {
-            draw_step_cell(g, trk, ui->step_page, i, ui->selected_step, cur_play);
-        }
-        ui->last_play_step = cur_play;
-
-        /* Right Step Card Frame (x=94..232, y=142..214) */
-        const mna_step_t *sel_st = &trk->steps[ui->selected_step % MNA_MAX_STEPS];
-        mna_gfx_fill_rect(g, 94u, 142u, 138u, 72u, C_PANEL);
-        mna_gfx_draw_rect(g, 94u, 142u, 138u, 72u, C_CYAN);
-        {
-            char nstr[5];
-            format_note_name(sel_st->note, nstr);
-            char sbuf[18];
-            snprintf(sbuf, sizeof(sbuf), "S%02u %s", (unsigned)(ui->selected_step + 1u), nstr);
-            mna_gfx_draw_text(g, 99u, 149u, sbuf, C_TXT, C_PANEL, 1u);
-            mna_gfx_fill_rect(g, 166u, 147u, 28u, 12u, sel_st->accent ? C_MAGENTA : C_DARKPAD);
-            mna_gfx_draw_text(g, 171u, 149u, "ACC", sel_st->accent ? C_TXT : C_MUTED,
-                              sel_st->accent ? C_MAGENTA : C_DARKPAD, 1u);
-            mna_gfx_fill_rect(g, 198u, 147u, 28u, 12u, sel_st->slide ? C_CYAN : C_DARKPAD);
-            mna_gfx_draw_text(g, 203u, 149u, "SLD", sel_st->slide ? C_BG : C_MUTED,
-                              sel_st->slide ? C_CYAN : C_DARKPAD, 1u);
-        }
-        /* Compact live Cutoff bar below mini oscilloscope */
-        {
-            int ai = (trk_idx == 5u) ? 1 : 0;
-            float cut_hz = eng->project.acid_params[ai].cutoff_hz;
-            float cnorm = voice_hz_to_norm(cut_hz);
-            char cbuf[16];
-            snprintf(cbuf, sizeof(cbuf), "CUT %4d", (int)(cut_hz + 0.5f));
-            mna_gfx_draw_text(g, 99u, 201u, cbuf, C_CYAN, C_PANEL, 1u);
-            mna_gfx_draw_rect(g, 154u, 200u, 72u, 9u, C_MUTED);
-            mna_gfx_fill_rect(g, 156u, 202u, 68u, 5u, C_DARKPAD);
-            uint16_t cw = (uint16_t)(cnorm * 68.0f + 0.5f);
-            if (cw > 68u) cw = 68u;
-            if (cw > 0u) mna_gfx_fill_rect(g, 156u, 202u, cw, 5u, C_ACID);
-        }
-
-        /* Draw Cute Acid Blob Creature Pod + Live Mini Scope */
-        draw_steps_live_widgets(g, ui, eng);
-        ui->anim_dirty = false;
-
-        draw_footer_hint(g, "K1:NOTE K2:ACC K3:SLD K4:BPM");
-    } else if (ui->page == MNA_PAGE_VOICE) {
-        if (ui->selected_track >= 4u) {
-            int ai = ui->selected_track - 4;
-            const mna_acid_params_t *ap = &eng->project.acid_params[ai];
-            char buf[44];
-            float cut_hz = ap->cutoff_hz;
-            float res = ap->resonance;
-            float env_mod = ap->env_mod;
-            float dec_ms = ap->decay_ms;
-            float acc_amt = ap->accent_amt;
-            float od = ap->overdrive;
-            float dj = eng->project.dj_filter;
-            ui->last_voice_cut_hz = cut_hz;
-            ui->last_voice_res = res;
-            ui->last_voice_env = env_mod;
-            ui->last_voice_decay_ms = dec_ms;
-            ui->last_voice_acc = acc_amt;
-            ui->last_voice_od = od;
-            ui->last_voice_dj = dj;
-            ui->last_voice_flags = voice_pack_flags(ui, eng, ai);
-
-            mna_gfx_draw_text(g, 10u, 30u, ai == 0 ? "ACID A" : "ACID B", C_CYAN, C_BG, 1u);
-            /* Sub-page tabs: [LPF] (1st option on EDIT) | [TONE] */
-            bool is_lpf = (ui->voice_subpage == 0u);
-            mna_gfx_fill_rect(g, 118u, 27u, 46u, 14u, is_lpf ? C_ACID : C_PANEL);
-            mna_gfx_draw_text(g, 126u, 30u, "LPF", is_lpf ? C_BG : C_MUTED, is_lpf ? C_ACID : C_PANEL, 1u);
-            mna_gfx_fill_rect(g, 168u, 27u, 60u, 14u, !is_lpf ? C_MAGENTA : C_PANEL);
-            mna_gfx_draw_text(g, 178u, 30u, "TONE", !is_lpf ? C_TXT : C_MUTED, !is_lpf ? C_MAGENTA : C_PANEL, 1u);
-
-            mna_gfx_fill_rect(g, 12u, 46u, 216u, 72u, C_PANEL);
-            mna_gfx_draw_rect(g, 12u, 46u, 216u, 72u, is_lpf ? C_CYAN : C_MAGENTA);
-
-            /* Logarithmic frequency grid landmarks: 100 Hz, 1 kHz, 10 kHz */
-            const uint16_t gx0 = 16u;
-            const uint16_t gw  = 206u;
-            const uint16_t gy0 = 48u;
-            const uint16_t gy1 = 115u;
-            const float grid_hz[3] = { 100.0f, 1000.0f, 10000.0f };
-            for (int gi = 0; gi < 3; ++gi) {
-                uint16_t gx = (uint16_t)(gx0 + (uint16_t)(voice_hz_to_norm(grid_hz[gi]) * (float)gw + 0.5f));
-                mna_gfx_fill_rect(g, gx, gy0, 1u, (uint16_t)(gy1 - gy0), C_SCAN);
-            }
-
-            float cut_norm = voice_hz_to_norm(cut_hz);
-            uint16_t cut_x = (uint16_t)(gx0 + (uint16_t)(cut_norm * (float)gw + 0.5f));
-
-            /* Envelope modulation sweep range (magenta band + ghost peak curve) */
-            float env_hz = cut_hz * powf(2.0f, env_mod * 4.0f);
-            float env_norm = voice_hz_to_norm(env_hz);
-            uint16_t env_x = (uint16_t)(gx0 + (uint16_t)(env_norm * (float)gw + 0.5f));
-            if (env_mod > 0.02f && env_x > cut_x + 2u) {
-                mna_gfx_fill_rect(g, cut_x, 51u, (uint16_t)(env_x - cut_x), 3u, C_MAGENTA);
-                for (uint16_t x = gx0; x < (uint16_t)(gx0 + gw); x += 3u) {
-                    float t = (float)(x - gx0) / (float)gw;
-                    float epk = (res * 22.0f) * expf(-((t - env_norm) * (t - env_norm)) / 0.0045f);
-                    float eroll = (t < env_norm) ? 0.0f : (t - env_norm) * (ap->filter_18db ? 105.0f : 140.0f);
-                    int efy = 84 - (int)epk + (int)eroll;
-                    if (efy < 54) efy = 54;
-                    if (efy > 113) efy = 113;
-                    mna_gfx_fill_rect(g, x, (uint16_t)efy, 2u, 1u, C_PURPLE);
-                }
-            }
-
-            /* Vertical cyan cutoff marker line */
-            for (uint16_t y = gy0; y < gy1; y += 3u) {
-                mna_gfx_fill_rect(g, cut_x, y, 1u, 2u, C_CYAN);
-            }
-
-            /* Main diode-ladder filter response curve (connected vertical spans) */
-            float slope = ap->filter_18db ? 105.0f : 145.0f;
-            int prev_fy = -1;
-            for (uint16_t x = gx0; x < (uint16_t)(gx0 + gw); ++x) {
-                float t = (float)(x - gx0) / (float)gw;
-                float pk = (res * 28.0f) * expf(-((t - cut_norm) * (t - cut_norm)) / 0.0042f);
-                float roll = (t < cut_norm) ? 0.0f : (t - cut_norm) * slope;
-                int fy = 84 - (int)pk + (int)roll;
-                if (fy < 52) fy = 52;
-                if (fy > 113) fy = 113;
-                int y_lo = (prev_fy < 0 || fy < prev_fy) ? fy : prev_fy;
-                int y_hi = (prev_fy < 0 || fy > prev_fy) ? fy : prev_fy;
-                int h = (y_hi - y_lo) + 2;
-                if (y_lo + h > 115) h = 115 - y_lo;
-                if (h < 1) h = 1;
-                mna_gfx_fill_rect(g, x, (uint16_t)y_lo, 2u, (uint16_t)h, C_ACID);
-                prev_fy = fy;
-            }
-            /* Bright white highlight dot at the cutoff resonance peak */
-            {
-                int pk_y = 84 - (int)(res * 28.0f);
-                if (pk_y < 52) pk_y = 52;
-                if (pk_y > 112) pk_y = 112;
-                mna_gfx_fill_rect(g, (uint16_t)(cut_x > 1u ? cut_x - 1u : cut_x), (uint16_t)(pk_y - 1), 3u, 3u, C_TXT);
-            }
-
-            /* Master DJ Filter overlay (amber) when PRESETS knob is off center */
-            bool dj_active = (fabsf(dj - 0.5f) > 0.02f);
-            bool dj_hp = (dj > 0.5f);
-            float dj_hz = 0.0f;
-            if (dj_active) {
-                if (!dj_hp) {
-                    float dt = dj / 0.48f;
-                    dj_hz = 80.0f * powf(200.0f, dt);
-                } else {
-                    float dt = (dj - 0.52f) / 0.48f;
-                    dj_hz = 40.0f * powf(220.0f, dt);
-                }
-                float dj_norm = voice_hz_to_norm(dj_hz);
-                uint16_t dj_x = (uint16_t)(gx0 + (uint16_t)(dj_norm * (float)gw + 0.5f));
-                for (uint16_t y = gy0; y < gy1; y += 4u) {
-                    mna_gfx_fill_rect(g, dj_x, y, 1u, 2u, C_AMBER);
-                }
-                for (uint16_t x = gx0; x < (uint16_t)(gx0 + gw); x += 2u) {
-                    float t = (float)(x - gx0) / (float)gw;
-                    float droll = dj_hp
-                        ? ((t > dj_norm) ? 0.0f : (dj_norm - t) * 115.0f)
-                        : ((t < dj_norm) ? 0.0f : (t - dj_norm) * 115.0f);
-                    int dfy = 76 + (int)droll;
-                    if (dfy < 52) dfy = 52;
-                    if (dfy > 113) dfy = 113;
-                    mna_gfx_fill_rect(g, x, (uint16_t)dfy, 1u, 2u, C_AMBER);
-                }
-            }
-
-            if (is_lpf) {
-                snprintf(buf, sizeof(buf), "CUT:%4dHZ  RES:%3d%%",
-                         (int)(cut_hz + 0.5f),
-                         (int)(res * 100.0f + 0.5f));
-                mna_gfx_draw_text(g, 14u, 125u, buf, C_ACID, C_BG, 1u);
-                snprintf(buf, sizeof(buf), "ENV:%3d%%    DEC:%4dMS",
-                         (int)(env_mod * 100.0f + 0.5f),
-                         (int)(dec_ms + 0.5f));
-                mna_gfx_draw_text(g, 14u, 143u, buf, C_MAGENTA, C_BG, 1u);
-                /* Visual decay bar */
-                float dnorm = (dec_ms - 50.0f) / 1150.0f;
-                if (dnorm < 0.0f) dnorm = 0.0f;
-                if (dnorm > 1.0f) dnorm = 1.0f;
-                mna_gfx_draw_rect(g, 14u, 159u, 212u, 7u, C_MUTED);
-                mna_gfx_fill_rect(g, 16u, 161u, (uint16_t)(dnorm * 208.0f + 0.5f), 3u, C_CYAN);
-                mna_gfx_draw_text(g, 14u, 173u, "EDIT:TONE  PRE:DJ  OCT:TRK", C_CYAN, C_BG, 1u);
-            } else {
-                snprintf(buf, sizeof(buf), "WAV:%s  ACC:%3d%%  OD:%3d%%",
-                         ap->waveform == MNA_ACID_WAVE_SQUARE ? "SQR" : "SAW",
-                         (int)(acc_amt * 100.0f + 0.5f),
-                         (int)(od * 100.0f + 0.5f));
-                mna_gfx_draw_text(g, 14u, 125u, buf, C_MAGENTA, C_BG, 1u);
-                snprintf(buf, sizeof(buf), "CUT:%4dHZ  RES:%3d%%  DEC:%d",
-                         (int)(cut_hz + 0.5f),
-                         (int)(res * 100.0f + 0.5f),
-                         (int)(dec_ms + 0.5f));
-                mna_gfx_draw_text(g, 14u, 145u, buf, C_CYAN, C_BG, 1u);
-                mna_gfx_draw_text(g, 14u, 173u, "EDIT:GEN  ALG:CUT  OCT:TRK", C_ACID, C_BG, 1u);
-            }
-            if (dj_active) {
-                snprintf(buf, sizeof(buf), "%s DIODE  DJ:%s %dHZ",
-                         ap->filter_18db ? "18DB" : "24DB",
-                         dj_hp ? "HP" : "LP",
-                         (int)(dj_hz + 0.5f));
-                mna_gfx_draw_text(g, 14u, 193u, buf, C_AMBER, C_BG, 1u);
-            } else {
-                mna_gfx_draw_text(g, 14u, 193u,
-                                  ap->filter_18db ? "FILTER: 18DB DIODE  DJ:OFF" : "FILTER: 24DB DIODE  DJ:OFF",
-                                  C_MUTED, C_BG, 1u);
-            }
-            draw_footer_hint(g, is_lpf ? "K1:CUT K2:RES K3:ENV K4:DEC" : "K1:WAV K2:ACC K3:OD K4:FLT");
-        } else {
-            const char *st_str = "808-STYLE";
-            if (ui->selected_track == 0u && eng->project.kick_params.style == MNA_STYLE_909) st_str = "909-STYLE";
-            if (ui->selected_track == 1u && eng->project.ride_params.style == MNA_STYLE_909) st_str = "909-STYLE";
-            if (ui->selected_track == 2u && eng->project.clap_params.style == MNA_STYLE_909) st_str = "909-STYLE";
-            if (ui->selected_track == 3u && eng->project.hihats_params.style == MNA_STYLE_909) st_str = "909-STYLE";
-            mna_gfx_draw_text(g, 12u, 40u, k_trk_names[ui->selected_track % MNA_NUM_TRACKS], C_CYAN, C_BG, 2u);
-            mna_gfx_draw_rect(g, 12u, 70u, 216u, 52u, C_MAGENTA);
-            mna_gfx_draw_text(g, 24u, 86u, st_str, C_ACID, C_BG, 2u);
-            draw_footer_hint(g, "OCT:TRK  HOME:MIX  SEQ:STEPS");
-        }
-    } else if (ui->page == MNA_PAGE_MIXER) {
-        for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
-            uint16_t y = (uint16_t)(27u + ch * 22u);
-            uint16_t col = (ch >= 6) ? (ch == 6 ? C_ACID : C_MAGENTA) : ((ch >= 3) ? C_PURPLE : C_CYAN);
-            bool sel = (ch == (int)(ui->mixer_cursor % MNA_CH_COUNT));
-            bool is_mute = eng->project.mixer_strips[ch].mute;
-            bool is_solo = eng->project.mixer_strips[ch].solo;
-            uint16_t row_bg = sel ? C_PANEL : C_BG;
-            if (sel) {
-                mna_gfx_fill_rect(g, 4u, y, 232u, 20u, C_PANEL);
-                mna_gfx_draw_rect(g, 3u, y, 234u, 20u, C_TXT);
-                mna_gfx_fill_rect(g, 4u, (uint16_t)(y + 1u), 3u, 18u, C_ACID);
-            }
-            mna_gfx_draw_text(g, 9u, (uint16_t)(y + 6u), k_ch_names[ch], sel ? C_TXT : col, row_bg, 1u);
-
-            /* Volume bar (top) */
-            mna_gfx_draw_rect(g, 64u, (uint16_t)(y + 2u), 120u, 9u, sel ? C_TXT : C_MUTED);
-            float vnorm = eng->project.mixer_strips[ch].volume / 1.2f;
-            if (vnorm < 0.0f) vnorm = 0.0f;
-            if (vnorm > 1.0f) vnorm = 1.0f;
-            uint16_t vbar = (uint16_t)(vnorm * 116.0f + 0.5f);
-            if (vbar > 116u) vbar = 116u;
-            mna_gfx_fill_rect(g, 66u, (uint16_t)(y + 4u), 116u, 5u, C_DARKPAD);
-            if (vbar > 0u) {
-                mna_gfx_fill_rect(g, 66u, (uint16_t)(y + 4u), vbar, 5u, is_mute ? C_MUTED : col);
-            }
-
-            /* Live peak level meter (bottom) */
-            uint8_t mpx = mixer_peak_to_px(eng->mixer.peak[ch]);
-            draw_mixer_meter(g, ch, mpx);
-            ui->last_meter_px[ch] = mpx;
-
-            /* Clear M and S badges */
-            uint16_t m_bg = is_mute ? C_MAGENTA : C_DARKPAD;
-            uint16_t m_fg = is_mute ? C_TXT : C_MUTED;
-            mna_gfx_fill_rect(g, 190u, (uint16_t)(y + 3u), 19u, 14u, m_bg);
-            mna_gfx_draw_rect(g, 190u, (uint16_t)(y + 3u), 19u, 14u, is_mute ? C_TXT : C_MUTED);
-            mna_gfx_draw_text(g, 197u, (uint16_t)(y + 7u), "M", m_fg, m_bg, 1u);
-
-            uint16_t s_bg = is_solo ? C_AMBER : C_DARKPAD;
-            uint16_t s_fg = is_solo ? C_BG : C_MUTED;
-            mna_gfx_fill_rect(g, 213u, (uint16_t)(y + 3u), 19u, 14u, s_bg);
-            mna_gfx_draw_rect(g, 213u, (uint16_t)(y + 3u), 19u, 14u, is_solo ? C_TXT : C_MUTED);
-            mna_gfx_draw_text(g, 220u, (uint16_t)(y + 7u), "S", s_fg, s_bg, 1u);
-        }
-        /* Selected channel readout */
-        {
-            uint8_t sc_ch = ui->mixer_cursor % MNA_CH_COUNT;
-            char sbuf[40];
-            snprintf(sbuf, sizeof(sbuf), ">%s VOL:%3d%% M:%s S:%s",
-                     k_ch_names[sc_ch],
-                     (int)(eng->project.mixer_strips[sc_ch].volume * 100.0f + 0.5f),
-                     eng->project.mixer_strips[sc_ch].mute ? "ON " : "OFF",
-                     eng->project.mixer_strips[sc_ch].solo ? "ON " : "OFF");
-            mna_gfx_fill_rect(g, 4u, 204u, 232u, 14u, C_PANEL);
-            mna_gfx_draw_text(g, 8u, 207u, sbuf, C_ACID, C_PANEL, 1u);
-        }
-        draw_footer_hint(g, "K1:CH K2:VOL K3:MUTE K4:SOLO");
-    } else if (ui->page == MNA_PAGE_LENGTH) {
-        uint8_t b = eng->project.active_bank % MNA_MAX_BANKS;
-        uint8_t p = eng->project.active_pattern % MNA_PATTERNS_PER_BANK;
-        const mna_pattern_t *pat = &eng->project.banks[b][p];
-        uint8_t sel_t = ui->selected_track % MNA_NUM_TRACKS;
-
-        mna_gfx_draw_text(g, 8u, 30u, "TRACK STEP LENGTH (1-32)", C_CYAN, C_BG, 1u);
-        for (uint8_t t = 0u; t < MNA_NUM_TRACKS; ++t) {
-            uint16_t y = (uint16_t)(46u + t * 26u);
-            bool sel = (t == sel_t);
-            uint16_t col = (t >= 4u) ? (t == 4u ? C_ACID : C_MAGENTA) : C_CYAN;
-            uint16_t row_bg = sel ? C_PANEL : C_BG;
-            uint8_t len = (pat->tracks[t].length >= 1u && pat->tracks[t].length <= MNA_MAX_STEPS)
-                          ? pat->tracks[t].length : 16u;
-
-            if (sel) {
-                mna_gfx_fill_rect(g, 4u, y, 232u, 22u, C_PANEL);
-                mna_gfx_draw_rect(g, 3u, y, 234u, 22u, C_TXT);
-                mna_gfx_fill_rect(g, 4u, (uint16_t)(y + 1u), 3u, 20u, C_ACID);
-            }
-            mna_gfx_draw_text(g, 10u, (uint16_t)(y + 7u), k_trk_names[t], sel ? C_TXT : col, row_bg, 1u);
-
-            /* 32-step visual length bar (x=66, w=130 -> 4px per step = 128px inside border) */
-            mna_gfx_draw_rect(g, 66u, (uint16_t)(y + 5u), 132u, 12u, sel ? C_TXT : C_MUTED);
-            mna_gfx_fill_rect(g, 68u, (uint16_t)(y + 7u), 128u, 8u, C_DARKPAD);
-            uint16_t fill_w = (uint16_t)(len * 4u);
-            if (fill_w > 128u) fill_w = 128u;
-            mna_gfx_fill_rect(g, 68u, (uint16_t)(y + 7u), fill_w, 8u, col);
-            /* Beat dividers every 4 steps */
-            for (uint16_t beat = 4u; beat < 32u; beat += 4u) {
-                mna_gfx_fill_rect(g, (uint16_t)(68u + beat * 4u), (uint16_t)(y + 7u), 1u, 8u, C_BG);
-            }
-
-            char lbuf[8];
-            snprintf(lbuf, sizeof(lbuf), "%2u", (unsigned)len);
-            mna_gfx_draw_text(g, 206u, (uint16_t)(y + 7u), lbuf, sel ? C_AMBER : C_TXT, row_bg, 1u);
-        }
-        {
-            char pbuf[36];
-            snprintf(pbuf, sizeof(pbuf), "ALL PRESET: %2u STEPS (GLO:DIAG)",
-                     (unsigned)k_len_presets[ui->length_preset_idx % 6u]);
-            mna_gfx_draw_text(g, 8u, 206u, pbuf, C_AMBER, C_BG, 1u);
-        }
-        draw_footer_hint(g, "K1:TRK K2:PRE K3:+-1 K4:ALL");
+    if (ui->page == MNA_PAGE_MIXER) {
+        render_mixer_page(g, ui, eng);
+    } else if (ui->page == MNA_PAGE_MAIN) {
+        render_main_page(g, ui, eng);
     } else if (ui->page == MNA_PAGE_FX) {
-        char buf[40];
-        mna_gfx_draw_text(g, 12u, 32u, "SEND FX & MASTER FILTER", C_CYAN, C_BG, 1u);
-        snprintf(buf, sizeof(buf), "DJ FILTER: %3d%%", (int)(eng->project.dj_filter * 100.0f));
-        mna_gfx_draw_text(g, 12u, 56u, buf, C_CYAN, C_BG, 1u);
-        snprintf(buf, sizeof(buf), "DELAY FB:  %3d%%", (int)(eng->project.delay_feedback * 100.0f));
-        mna_gfx_draw_text(g, 12u, 80u, buf, C_ACID, C_BG, 1u);
-        snprintf(buf, sizeof(buf), "DELAY LVL: %3d%%", (int)(eng->project.delay_return * 100.0f));
-        mna_gfx_draw_text(g, 12u, 104u, buf, C_ACID, C_BG, 1u);
-        snprintf(buf, sizeof(buf), "REVERB DC: %3d%%", (int)(eng->project.reverb_decay * 100.0f));
-        mna_gfx_draw_text(g, 12u, 128u, buf, C_MAGENTA, C_BG, 1u);
-        snprintf(buf, sizeof(buf), "REVERB LV: %3d%%", (int)(eng->project.reverb_return * 100.0f));
-        mna_gfx_draw_text(g, 12u, 152u, buf, C_MAGENTA, C_BG, 1u);
-        draw_footer_hint(g, "K1:DFB K2:DLV K3:RDC K4:RLV");
-    } else if (ui->page == MNA_PAGE_SONG) {
-        mna_gfx_draw_text(g, 12u, 40u, "SONG CHAIN / BANKS", C_CYAN, C_BG, 1u);
-        char buf[40];
-        snprintf(buf, sizeof(buf), "BANK:%d PAT:%d", eng->project.active_bank + 1, eng->project.active_pattern + 1);
-        mna_gfx_draw_text(g, 12u, 68u, buf, C_ACID, C_BG, 2u);
-        snprintf(buf, sizeof(buf), "BPM:%d  SWING:%u%%", (int)eng->project.bpm, (unsigned)eng->project.global_swing);
-        mna_gfx_draw_text(g, 12u, 108u, buf, C_TXT, C_BG, 1u);
-        draw_footer_hint(g, "K1:PAT K2:BNK K3:BPM K4:SWG");
-    } else if (ui->page == MNA_PAGE_GEN) {
-        mna_gfx_draw_rect(g, 10u, 30u, 220u, 28u, C_MAGENTA);
-        mna_gfx_draw_text(g, 18u, 37u, "ACID GENERATOR", C_CYAN, C_BG, 2u);
-        char buf[40];
-        snprintf(buf, sizeof(buf), "DENSITY %3d%%", (int)ui->acidgen_cfg.density_pct);
-        mna_gfx_draw_text(g, 12u, 72u, buf, C_ACID, C_BG, 1u);
-        mna_gfx_draw_rect(g, 100u, 70u, 128u, 12u, C_ACID);
-        mna_gfx_fill_rect(g, 102u, 72u, (uint16_t)(ui->acidgen_cfg.density_pct * 124u / 100u), 8u, C_ACID);
-
-        snprintf(buf, sizeof(buf), "ACCENT  %3d%%", (int)ui->acidgen_cfg.accent_pct);
-        mna_gfx_draw_text(g, 12u, 100u, buf, C_MAGENTA, C_BG, 1u);
-        mna_gfx_draw_rect(g, 100u, 98u, 128u, 12u, C_MAGENTA);
-        mna_gfx_fill_rect(g, 102u, 100u, (uint16_t)(ui->acidgen_cfg.accent_pct * 124u / 100u), 8u, C_MAGENTA);
-
-        snprintf(buf, sizeof(buf), "SLIDE   %3d%%", (int)ui->acidgen_cfg.slide_pct);
-        mna_gfx_draw_text(g, 12u, 128u, buf, C_CYAN, C_BG, 1u);
-        mna_gfx_draw_rect(g, 100u, 126u, 128u, 12u, C_CYAN);
-        mna_gfx_fill_rect(g, 102u, 128u, (uint16_t)(ui->acidgen_cfg.slide_pct * 124u / 100u), 8u, C_CYAN);
-
-        snprintf(buf, sizeof(buf), "SCALE: %s (OCT %d)",
-                 k_scale_names[ui->acidgen_cfg.scale % MNA_SCALE_COUNT],
-                 (int)ui->acidgen_cfg.octave_span);
-        mna_gfx_draw_text(g, 12u, 158u, buf, C_PURPLE, C_BG, 1u);
-        mna_gfx_fill_rect(g, 10u, 190u, 106u, 20u, C_ACID);
-        mna_gfx_draw_text(g, 22u, 196u, "EDIT:MUTATE", C_BG, C_ACID, 1u);
-        mna_gfx_fill_rect(g, 124u, 190u, 106u, 20u, C_MAGENTA);
-        mna_gfx_draw_text(g, 130u, 196u, "HLD SEQ:GEN", C_TXT, C_MAGENTA, 1u);
-        draw_footer_hint(g, "K1:DEN K2:ACC K3:SLD K4:SCL");
-    } else if (ui->page == MNA_PAGE_RAND) {
-        mna_gfx_draw_text(g, 8u, 27u, "KEY 1-8 SELECT / K2 AMOUNT", C_CYAN, C_BG, 1u);
-        for (int ch = 0; ch < MNA_CH_COUNT; ++ch) {
-            uint16_t y = (uint16_t)(38u + ch * 19u);
-            uint16_t col = (ch >= 6) ? (ch == 6 ? C_ACID : C_MAGENTA) : ((ch >= 3) ? C_PURPLE : C_CYAN);
-            bool sel = (ch == (int)ui->rand_cursor);
-            if (sel) {
-                mna_gfx_draw_rect(g, 4u, (uint16_t)(y - 1u), 232u, 17u, C_TXT);
-            }
-            mna_gfx_draw_text(g, 8u, (uint16_t)(y + 4u), k_ch_names[ch], sel ? C_TXT : col, C_BG, 1u);
-            mna_gfx_draw_rect(g, 74u, (uint16_t)(y + 3u), 104u, 10u, col);
-            uint16_t fw = (uint16_t)(ui->rand_mix_pct[ch]);
-            if (fw > 100u) fw = 100u;
-            mna_gfx_fill_rect(g, 76u, (uint16_t)(y + 5u), fw, 6u, col);
-            char pbuf[8];
-            snprintf(pbuf, sizeof(pbuf), "%3d%%", (int)ui->rand_mix_pct[ch]);
-            mna_gfx_draw_text(g, 184u, (uint16_t)(y + 4u), pbuf, sel ? C_ACID : C_TXT, C_BG, 1u);
-        }
-        mna_gfx_fill_rect(g, 10u, 196u, 220u, 18u, C_MAGENTA);
-        mna_gfx_draw_text(g, 28u, 201u, "ARP / KEY 9: APPLY RAND MIX", C_TXT, C_MAGENTA, 1u);
-        draw_footer_hint(g, "K1:CH K2:AMT HLD ARP:VARY");
-    } else if (ui->page == MNA_PAGE_GLOBAL) {
-        static const char *k_clk_modes[4] = {"INT", "OUT USB", "IN USB", "IN TRS"};
-        char gbuf[40];
-        mna_gfx_draw_text(g, 8u, 32u, "GLOBAL // MIDI & DIAG", C_CYAN, C_BG, 1u);
-        snprintf(gbuf, sizeof(gbuf), "K1 CLK:%s  K2 SWG:%u%%",
-                 k_clk_modes[eng->project.midi_clock_mode & 3u],
-                 (unsigned)eng->project.global_swing);
-        mna_gfx_draw_text(g, 8u, 52u, gbuf, C_ACID, C_BG, 1u);
-        snprintf(gbuf, sizeof(gbuf), "MIDI RX:%u TX:%u DRP:%u",
-                 (unsigned)eng->midi_rx.rx_msgs,
-                 (unsigned)eng->midi_tx_bytes,
-                 (unsigned)eng->midi_tx_drops);
-        mna_gfx_draw_text(g, 8u, 70u, gbuf, C_TXT, C_BG, 1u);
-        draw_footer_hint(g, "K1:CLK K2:SWG K3:BPM GLO:LEN");
-    } else if (ui->page == MNA_PAGE_PERF) {
-        for (unsigned slot = 0; slot < 4u; ++slot) {
-            uint16_t x = (uint16_t)(2u + slot * 60u);
-            uint16_t col = slot == ui->perf_slot ? C_CYAN : C_MUTED;
-            uint8_t mask = live_mask(eng,slot);
-            mna_gfx_fill_rect(g, x, 26u, 58u, 182u, C_PANEL);
-            mna_gfx_draw_rect(g, x, 26u, 58u, 182u, col);
-            char title[10]; snprintf(title, sizeof(title), "CHAIN%d", (int)slot+1);
-            mna_gfx_draw_text(g, x+4u, 29u, title, col, C_PANEL, 1u);
-            char tr[9]; unsigned n = 0;
-            for (unsigned t = 0; t < sizeof(live_channels); ++t)
-                if (mask & (1u << live_channels[t])) tr[n++] = live_names[t][0];
-            tr[n] = 0;
-            mna_gfx_draw_text(g, x+4u, 39u, n ? tr : "-", C_TXT, C_PANEL, 1u);
-            for (unsigned row = 0; row < 5u; ++row) {
-                uint16_t y = (uint16_t)(51u + row*25u);
-                uint16_t rc = row == ui->perf_row ? C_CYAN : C_MUTED;
-                float sum = 0.0f; unsigned num = 0u;
-                for (unsigned t = 0; t < MNA_CH_COUNT; ++t)
-                    if (mask & (1u << t)) { sum += live_value(eng,t,row); ++num; }
-                float v = num ? sum/(float)num : 0.0f;
-                if (!(v >= 0.0f)) v = 0.0f;
-                if (v > 1.0f) v = 1.0f;
-                char val[10]; snprintf(val,sizeof(val),"%s %d",live_rows[row],(int)(v*100.0f));
-                mna_gfx_draw_text(g,x+3u,y+2u,val,row==ui->perf_row?C_TXT:C_MUTED,C_PANEL,1u);
-                mna_gfx_draw_rect(g,x+3u,y+12u,52u,7u,rc);
-                mna_gfx_fill_rect(g,x+5u,y+14u,(uint16_t)(48.0f*v),3u,rc);
-            }
-            bool solo = (ui->perf_solo & (1u << slot)) != 0u;
-            bool mute = (ui->perf_mute & (1u << slot)) != 0u;
-            mna_gfx_fill_rect(g,x+2u,177u,54u,13u,solo?C_ACID:C_BG);
-            mna_gfx_draw_text(g,x+5u,180u,"SOLO",solo?C_BG:C_TXT,solo?C_ACID:C_BG,1u);
-            mna_gfx_fill_rect(g,x+2u,192u,54u,13u,mute?C_MAGENTA:C_BG);
-            mna_gfx_draw_text(g,x+5u,195u,"MUTE",mute?C_BG:C_TXT,mute?C_MAGENTA:C_BG,1u);
-        }
-        mna_gfx_draw_text(g,3u,210u,"K1-4 EDIT / ALG/1-2 ROW / OCT CHN",C_TXT,C_BG,1u);
-        mna_gfx_draw_text(g,3u,219u,"9-16 ASSIGN  3-6 MUTE 18-21 SOLO",C_MUTED,C_BG,1u);
-        mna_gfx_draw_text(g,3u,228u,"AUTO SAVE ASSIGN: STOP + 2S",C_MUTED,C_BG,1u);
+        render_fx_page(g, ui, eng);
+    } else if (ui->page == MNA_PAGE_CHOP) {
+        render_chop_page(g, ui, eng);
     } else if (ui->page == MNA_PAGE_ABOUT) {
-        mna_gfx_draw_text(g, 30u, 30u, "MOONACID V" MNA_VERSION_STRING, C_ACID, C_BG, 2u);
-        mna_gfx_draw_text(g, 45u, 50u, MNA_ABOUT_AUTHOR, C_CYAN, C_BG, 1u);
-        mna_gfx_draw_text(g, 33u, 62u, MNA_ABOUT_TAGLINE, C_MUTED, C_BG, 1u);
-        /* Real ISO/IEC 18004 V3-L QR Code (29x29 + 4 quiet = 33x33 @ scale 4 = 132x132 px) */
-        mna_gfx_draw_qr(g, 54u, 74u, 4u, MNA_ABOUT_PROJECT_URL);
-        mna_gfx_draw_text(g, 36u, 212u, "AUDIOTECH.PROJETOPRIMATA.COM", C_TXT, C_BG, 1u);
-        mna_gfx_draw_text(g, 24u, 224u, "PP.GAMES // PROJETOPRIMATA.COM", C_MAGENTA, C_BG, 1u);
+        render_about_page(g, ui, eng);
+    } else {
+        render_track_page(g, ui, eng);
     }
 
-    draw_toast_overlay(g, ui);
-    draw_hold_bar(g, ui);
-    ui->hold_bar_dirty = false;
+    draw_hold_ring_modal(g, ui);
+    ui->last_playing   = eng->seq.playing;
+    ui->last_auto_mode = (eng->project.auto_mode != 0u);
     ui->needs_full_redraw = false;
+    ui->anim_dirty = false;
+}
+
+/* ==================== 41 PHYSICAL HARDWARE LEDs ==================== */
+
+uint8_t mna_ui_btn_led(const mna_ui_t *ui, const mna_engine_t *eng, uint16_t btn_id)
+{
+    if (!ui || !eng || btn_id >= MNA_BTN_COUNT) return 0u;
+    switch (btn_id) {
+    case MNA_BTN_OCT_PLUS:
+        if (!eng->seq.playing) return 1u;
+        return ((eng->seq.total_steps & 3u) == 0u) ? 3u : 2u;
+    case MNA_BTN_FX:   return (ui->page == MNA_PAGE_FX) ? 3u : 1u;
+    case MNA_BTN_HOME: return (ui->page == MNA_PAGE_MIXER || ui->page == MNA_PAGE_MAIN) ? 3u : 1u;
+    case MNA_BTN_GLO:  return eng->project.auto_mode ? 3u : 1u;
+    case MNA_BTN_REC:  return (ui->page == MNA_PAGE_CHOP || ui->chop_key_mask != 0u) ? 3u : 1u;
+    case MNA_BTN_SEL:  case MNA_BTN_ENV: case MNA_BTN_LFO: case MNA_BTN_EDIT:
+        return ((uint8_t)(btn_id - MNA_BTN_SEL) == ui->selected_track) ? 3u : 1u;
+    case MNA_BTN_SAVE: case MNA_BTN_ARP: case MNA_BTN_SEQ: case MNA_BTN_PLAY:
+        return ((uint8_t)(btn_id - MNA_BTN_SAVE) == ui->selected_track) ? 2u : 1u;
+    default: return 1u;
+    }
+}
+
+uint8_t mna_ui_key_led(const mna_ui_t *ui, const mna_engine_t *eng, uint16_t key_id)
+{
+    if (!ui || !eng || key_id >= 27u) return 0u;
+    if (ui->chop_key_mask & (1u << key_id)) return 3u;
+    bool is_blk = (mna_key_to_black_idx(key_id) >= 0);
+    if (ui->page == MNA_PAGE_CHOP) return is_blk ? 2u : 1u;
+    return is_blk ? 1u : 0u;
 }
