@@ -6,5 +6,7 @@
     "groovebox"
   ],
   "play": "https://audiotech.projetoprimata.com/moonacid/",
-  "verify": "hub-ba5d2778"
+  "verify": "hub-ba5d2778",
+  "image": "docs/card.png",
+  "color": "#39FF14"
 }
