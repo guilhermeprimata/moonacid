@@ -128,18 +128,17 @@ endif()
 if (MNA_BUILD_WEB OR EMSCRIPTEN)
     add_executable(moonacid_web
         "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/main_web.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/mna_hal_web.c"
     )
     target_include_directories(moonacid_web PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/hal"
     )
     target_link_libraries(moonacid_web PRIVATE mna_core)
-    target_compile_options(moonacid_web PRIVATE "-sUSE_SDL=2")
     target_link_options(moonacid_web PRIVATE
-        "-sUSE_SDL=2"
+        "-sMODULARIZE=1"
+        "-sEXPORT_NAME=MoonAcidModule"
         "-sALLOW_MEMORY_GROWTH=1"
-        "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_mna_web_wake','_mna_web_set_page','_mna_web_set_master','_mna_web_btn','_mna_web_btn_down','_mna_web_btn_up','_mna_web_key','_mna_web_key_up','_mna_web_enc','_mna_web_set_acidgen','_mna_web_set_randmix','_mna_web_get_state','_mna_web_get_sysex_max','_mna_web_export_sysex','_mna_web_import_sysex']"
-        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAP32']"
+        "-sEXPORTED_FUNCTIONS=['_malloc','_free','_mna_web_init','_mna_web_process','_mna_web_service','_mna_web_render','_mna_web_fb_rgba','_mna_web_button','_mna_web_key','_mna_web_encoder','_mna_web_btn_led','_mna_web_key_led']"
+        "-sEXPORTED_RUNTIME_METHODS=['HEAPF32','HEAPU8']"
     )
     set_target_properties(moonacid_web PROPERTIES
         OUTPUT_NAME "moonacid"
